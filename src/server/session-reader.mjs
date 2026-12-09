@@ -84,6 +84,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     let cursor = 0;
     const selected = legacy.length ? legacy.map(event => {
       if (responseInvalid) return event;
+      while (cursor < responses.length && responses[cursor].timestamp < event.timestamp-5000) { cursor++; gaps++; }
       const candidate = responses[cursor];
       if (!candidate || candidate.timestamp > event.timestamp ||
           event.timestamp-candidate.timestamp > 5000 ||
