@@ -48,7 +48,24 @@ export async function collectUsage(home) {
     knownParents.set(childId,parentId);
     snapshot.edges.push({childId,parentId});
   }
+  applyAgentFallback(snapshot, knownParents);
   return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed,edgeConflicts,stateAvailable:state.available}};
+}
+
+// Classify only after merging real role evidence and accepted parent edges.
+export function applyAgentFallback(snapshot, knownParents) {
+  const roles = new Map();
+  for (const session of snapshot.sessions) {
+    if ((session.isSubagent || knownParents.has(session.id)) &&
+        (!session.role || session.role === "Main agent")) {
+      session.role = "Subagent (unspecified)";
+    }
+    if (session.role) roles.set(session.id, session.role);
+  }
+  for (const event of snapshot.events) {
+    const role = roles.get(event.sessionId);
+    if (role) event.role = role;
+  }
 }
 
 const periods = new Map([

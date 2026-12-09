@@ -10,6 +10,7 @@ export function extractSessionMetadata(payload) {
   const parentId = nonempty(payload.parent_thread_id) ?? nonempty(spawn?.parent_thread_id);
   const role = nonempty(payload.agent_role) ?? nonempty(spawn?.agent_role) ?? nonempty(payload.source?.subagent?.other);
   if (parentId && parentId !== id) metadata.parentId = parentId;
+  if (payload.source?.subagent != null || metadata.parentId) metadata.isSubagent = true;
   if (role) metadata.role = role;
   else if (!parentId && ["cli","vscode","appServer"].includes(payload.source)) metadata.role = "Main agent";
   return metadata;
@@ -42,7 +43,7 @@ export function reconcileSessions(streams) {
     }
     const meta = {...chosen.metadata};
     for (const s of group) for (const k of ["cwd","parentId","role"]) if (!meta[k] && s.metadata[k]) meta[k]=s.metadata[k];
-    sessions.push({id:meta.id,...(meta.cwd&&!meta.parentId?{projectId:meta.cwd}:{}),...(meta.role?{role:meta.role}:{})});
+    sessions.push({id:meta.id,...(meta.cwd&&!meta.parentId?{projectId:meta.cwd}:{}),...(meta.role?{role:meta.role}:{}),...(group.some(s=>s.metadata.isSubagent)?{isSubagent:true}:{})});
     if (meta.parentId) edges.push({parentId:meta.parentId,childId:meta.id});
     for (const [i,event] of chosen.events.entries()) {
       const models=new Set(group.map(s=>s.events[i]?.model).filter(Boolean));
