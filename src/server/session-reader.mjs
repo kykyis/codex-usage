@@ -32,7 +32,7 @@ export async function* discoverSessions(home = process.env.CODEX_HOME || join(ho
   }
 }
 
-export async function readSession(file, createParser, onUsage) {
+export async function readSession(file, createParser, onUsage, parseResponseUsage) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -42,7 +42,9 @@ export async function readSession(file, createParser, onUsage) {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
     const parse = createParser();
-    let metadata = null, model, gaps = 0, events = 0;
+    let metadata = null, model, gaps = 0;
+    const legacy = [], responses = [], seen = new Map(), turnModels = new Map();
+    let responseInvalid = false;
     stream = handle.createReadStream({autoClose:false,encoding:"utf8"});
     reader = createInterface({input:stream,crlfDelay:Infinity});
     for await (const line of reader) {
@@ -52,15 +54,40 @@ export async function readSession(file, createParser, onUsage) {
       if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
         metadata = extractSessionMetadata(payload);
       }
-      if(record?.type === "turn_context") model = typeof payload?.model === "string" ? payload.model : undefined;
+      if(record?.type === "turn_context") {
+        model = typeof payload?.model === "string" ? payload.model : undefined;
+        if (model && typeof payload.turn_id === "string") turnModels.set(payload.turn_id,model);
+      }
+      if (parseResponseUsage && record?.type === "token_usage_record") {
+        const response = parseResponseUsage(record);
+        if (response.kind !== "usage" || !metadata || payload.thread_id !== metadata.id ||
+            typeof payload.response_id !== "string" || !payload.response_id) {
+          responseInvalid = true;
+        } else {
+          const explicit = typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
+          const event = {sessionId:metadata.id,timestamp:response.timestamp,tokens:response.tokens,...(explicit?{model:explicit}:{})};
+          const previous = seen.get(payload.response_id);
+          if (!previous) { seen.set(payload.response_id,event); responses.push(event); }
+          else if (JSON.stringify(previous) !== JSON.stringify(event)) responseInvalid = true;
+        }
+      }
       const result = parse(line);
       if(result.kind === "invalid" || result.kind === "discontinuity") gaps++;
       if(result.kind === "usage") {
         if(!metadata) { gaps++; continue; }
-        await onUsage({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
-        events++;
+        legacy.push({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
       }
     }
-    return {metadata,gaps,events};
+    // Prefer response records only when their token categories cover the
+    // cumulative stream. Otherwise retain legacy accounting, never add both.
+    const keys = ["input","cached","output","reasoning"];
+    const sums = events => keys.map(k=>events.reduce((sum,e)=>sum+e.tokens[k],0));
+    const a = sums(legacy), b = sums(responses);
+    const useResponses = responses.length > 0 && !responseInvalid &&
+      a.every((value,i)=>b[i]>=value);
+    const selected = useResponses ? responses : legacy;
+    if (responseInvalid || responses.length && !useResponses) gaps++;
+    for (const event of selected) await onUsage(event);
+    return {metadata,gaps,events:selected.length};
   } finally { reader?.close(); stream?.destroy(); await handle.close(); }
 }
