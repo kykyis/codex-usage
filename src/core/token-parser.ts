@@ -63,3 +63,13 @@ export function createTokenParser() {
     } catch { return { kind: "discontinuity" }; }
   };
 }
+
+/** Parse a single response, never a turn or thread accumulator. */
+export function parseResponseUsage(record: unknown): ParseResult {
+  const o = obj(record);
+  if (o?.type !== "token_usage_record") return {kind:"ignored"};
+  const raw = counters(obj(o.payload)?.usage);
+  const timestamp = typeof o.timestamp === "string" ? Date.parse(o.timestamp) : NaN;
+  if (!raw || !Number.isFinite(timestamp)) return {kind:"invalid"};
+  return {kind:"usage",timestamp,tokens:splitTokenUsage(raw)};
+}
