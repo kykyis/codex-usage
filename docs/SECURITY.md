@@ -25,3 +25,6 @@ Default `CODEX_HOME=~/.codex`. Actual paths and capabilities are **unverified**.
 
 ## Static integration probe
 The probe reads stdin and writes stdout using newline-delimited JSON-RPC. It serves embedded HTML only, accepts no filesystem paths, does not read Codex data, and uses no network or child processes. Browser UI messages go only to its parent host. Tests launch the probe as a child process. No additional runtime dependencies.
+
+## 0.0.3 diagnostic
+Extracts only threadId/thread_id from host tool request metadata and returns it to the local UI. No persistence, logging or filesystem access. Direct calls use the existing parent-host message channel.
