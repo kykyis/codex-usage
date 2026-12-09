@@ -4,7 +4,7 @@ import { extractSessionMetadata,reconcileSessions } from "../src/server/session-
 const event=(timestamp,total=10)=>({sessionId:"a",timestamp,tokens:{input:total,cached:0,output:0,reasoning:0,total}});
 const stream=(events,metadata={id:"a",cwd:"/p"},gaps=0)=>({metadata,events,gaps});
 test("extracts only candidate spawn metadata",()=>{
- assert.deepEqual(extractSessionMetadata({id:"b",cwd:"/p",source:{subagent:{thread_spawn:{parent_thread_id:"a",agent_role:"worker",secret:"discard"}}}}),{id:"b",cwd:"/p",parentId:"a",role:"worker"});
+ assert.deepEqual(extractSessionMetadata({id:"b",cwd:"/p",source:{subagent:{thread_spawn:{parent_thread_id:"a",agent_role:"worker",secret:"discard"}}}}),{id:"b",cwd:"/p",parentId:"a",role:"worker",isSubagent:true});
  assert.equal(extractSessionMetadata({}),null);
 });
 test("identical and prefix copies are counted once",()=>{
@@ -28,7 +28,7 @@ test("conflicting metadata is excluded even when longest copy lacks it",()=>{
 
 test("guardian uses top-level parent and explicit source role",()=>{
  const meta=extractSessionMetadata({id:"g",cwd:"/p",parent_thread_id:"a",source:{subagent:{other:"guardian"}}});
- assert.deepEqual(meta,{id:"g",cwd:"/p",parentId:"a",role:"guardian"});
+ assert.deepEqual(meta,{id:"g",cwd:"/p",parentId:"a",role:"guardian",isSubagent:true});
  const result=reconcileSessions([stream([]),stream([{...event(1),sessionId:"g"}],meta)]);
  assert.deepEqual(result.edges,[{parentId:"a",childId:"g"}]);
  assert.equal(result.events[0].role,"guardian");
