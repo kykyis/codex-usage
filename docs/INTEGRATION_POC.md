@@ -23,8 +23,8 @@ The probe advertises the following metadata pattern:
 ## Acceptance gates
 
 - [ ] Verify which Codex Desktop release supports opening a local thread entrypoint.
-- [ ] Register local stdio MCP server and confirm it advertises one `Usage` entrypoint.
-- [ ] Confirm it appears in the actual right-side tab menu and opens without an LLM turn.
+- [x] Register local stdio MCP server and confirm it advertises one `Usage` entrypoint.
+- [x] Confirm it appears in the actual right-side tab menu and opens without an LLM turn.
 - [ ] Confirm current active thread ID can be obtained correctly, including thread switches.
 - [ ] Confirm project resolution and parent-child agent relationships are available or specify fallback.
 - [ ] Confirm UI-to-server direct calls, lifecycle and update interval.
@@ -37,3 +37,6 @@ Do not silently fallback to DOM injection, Electron/app.asar patches or unoffici
 
 ## Packaging diagnosis (2026-12-09)
 The first release used incorrect root-level `plugin.json` and `mcp.json` and marketplace `source.path: "./"`. Codex listed the installed plugin but did not show the Usage entrypoint. We compared with the installable example [nnixaa/codex-usage-plugin](https://github.com/nnixaa/codex-usage-plugin) and updated to `plugins/codex-usage/.codex-plugin/plugin.json`, `plugins/codex-usage/.mcp.json`, `plugins/codex-usage/dist/server.mjs`, and marketplace `source.path: "./plugins/codex-usage"`. This corrects package discovery, but runtime and host functionality remain unverified. Next test: marketplace upgrade + reinstall and restart Codex, then use thread side-panel '+' to add Usage. If absent, inspect Node runtime and replace temporary transport with SDK.
+
+## 0.0.2 host result
+User screenshots confirm marketplace installation, native Usage tab and UI handshake. 0.0.3 adds a manual direct-call probe and extracts only threadId/thread_id from request metadata; no filesystem reads. Host metadata and quota-independent direct calls remain to be verified.
