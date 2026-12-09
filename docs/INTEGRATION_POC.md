@@ -25,7 +25,7 @@ The probe advertises the following metadata pattern:
 - [ ] Verify which Codex Desktop release supports opening a local thread entrypoint.
 - [x] Register local stdio MCP server and confirm it advertises one `Usage` entrypoint.
 - [x] Confirm it appears in the actual right-side tab menu and opens without an LLM turn.
-- [ ] Confirm current active thread ID can be obtained correctly, including thread switches.
+- [x] Confirm current active thread ID can be obtained correctly, including thread switches.
 - [ ] Confirm project resolution and parent-child agent relationships are available or specify fallback.
 - [ ] Confirm UI-to-server direct calls, lifecycle and update interval.
 - [ ] Verify extension still works when user has exhausted their model quota.
@@ -40,3 +40,5 @@ The first release used incorrect root-level `plugin.json` and `mcp.json` and mar
 
 ## 0.0.2 host result
 User screenshots confirm marketplace installation, native Usage tab and UI handshake. 0.0.3 adds a manual direct-call probe and extracts only threadId/thread_id from request metadata; no filesystem reads. Host metadata and quota-independent direct calls remain to be verified.
+
+0.0.3: user screenshots confirmed direct calls and distinct thread IDs in two threads. 0.0.4: mock dashboard, no session reads. Lifecycle and quota checks still pending.
