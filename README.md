@@ -2,7 +2,7 @@
 
 Lightweight, local-first token analytics for Codex Desktop.
 
-**Status:** Bootstrap / Integration PoC pending. This repository does **not** yet provide a working Codex panel or read Codex session data.
+**Status:** Integration PoC — static probe. This repository does **not** yet provide a working Codex panel or read Codex session data.
 
 ## Goal
 
@@ -32,7 +32,7 @@ docs/            integration notes and privacy/access inventory
 
 ## Getting started
 
-Requires Node.js >= 22 and npm. No npm dependencies are required for the initial bootstrap.
+Requires Node.js >= 22 and npm. No runtime npm dependencies are required; TypeScript is a development dependency.
 
 ```bash
 npm install --ignore-scripts
@@ -41,7 +41,7 @@ npm test
 npm run build
 ```
 
-Build output goes to `dist/`. The bootstrap only builds and tests a small dependency-free metric library. There is intentionally no `npm start`: the MCP server and panel are not implemented yet.
+Build output goes to `dist/`. The bootstrap only builds and tests a small dependency-free metric library. Run `node src/server/poc.mjs` for the temporary stdio probe. It serves a static panel; host integration is not yet verified. No build is needed for the probe. Marketplace packaging is next.
 
 ## Security & Privacy
 
