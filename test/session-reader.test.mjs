@@ -4,7 +4,7 @@ import { mkdtemp,mkdir,writeFile,symlink,rm,realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverSessions,readSession } from "../src/server/session-reader.mjs";
-import { createTokenParser } from "../dist/src/core/token-parser.js";
+import { createTokenParser, parseResponseUsage } from "../dist/src/core/token-parser.js";
 test("discovers only rollout files and extracts allowed fields",async()=>{
  const home=await realpath(await mkdtemp(join(tmpdir(),"usage-test-")));
  try {
@@ -20,4 +20,21 @@ test("discovers only rollout files and extracts allowed fields",async()=>{
   assert.equal(events[0].tokens.total,12);assert.equal(events[0].model,"m");
   assert.equal(result.gaps,0);
  }finally{await rm(home,{recursive:true,force:true})}
+});
+
+test("response attribution preserves cumulative totals and recovers after unmatched records",async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),"usage-match-")));
+ try {
+  const path=join(root,"rollout-test.jsonl");
+  const usage=n=>({input_tokens:n,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0,total_tokens:n});
+  const response=(id,n,second,model)=>({type:"token_usage_record",timestamp:"2026-12-09T12:00:"+second+"Z",payload:{thread_id:"a",response_id:id,model,usage:usage(n)}});
+  const count=(n,second)=>({type:"event_msg",timestamp:"2026-12-09T12:00:"+second+"Z",payload:{type:"token_count",info:{total_token_usage:usage(n)}}});
+  await writeFile(path,[{type:"session_meta",payload:{id:"a"}},response("orphan",99,"00","wrong"),count(10,"01"),response("matched",20,"10","actual"),count(30,"11")].map(JSON.stringify).join("\n")+"\n");
+  const events=[];
+  const result=await readSession({root,path},createTokenParser,e=>events.push(e),parseResponseUsage);
+  assert.equal(events.reduce((sum,e)=>sum+e.tokens.total,0),30);
+  assert.equal(events[0].model,undefined);
+  assert.equal(events[1].model,"actual");
+  assert.ok(result.gaps>0);
+ }finally{await rm(root,{recursive:true,force:true})}
 });
