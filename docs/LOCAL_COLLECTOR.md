@@ -4,3 +4,6 @@ Internal, not wired to MCP or UI. Uses Node built-ins; discovers rollout-*.jsonl
 
 ## Second slice
 Candidate session_meta.source.subagent.thread_spawn parent_thread_id and agent_role are extracted; schema not yet verified on real logs. Reconciliation accepts identical normalized event sequences or exact prefixes, chooses the longest, rejects divergent copies and conflicting metadata. Root cwd is a provisional project identity; children inherit via edges. No SQLite access. Reconciliation currently buffers normalized events and is not wired to the live UI. Coverage is explicitly incomplete until real schema and discovery are validated. Five synthetic tests added.
+
+## Third slice
+usage-pipeline.mjs connects discovery, reader, parser, reconciliation, session index and aggregation. Internal snapshot and query APIs; no MCP exposure yet. Rolling periods use fixed durations (year=365 days); All time starts at earliest selected event or now-1ms for empty data. Failed files are excluded with sanitized coverage counters. Missing home is unavailable. Coverage remains incomplete; context is null. Full scan and buffered events are development-only, not suitable for 3-second polling. Two end-to-end synthetic tests added. Runtime packaging and real log validation pending.
