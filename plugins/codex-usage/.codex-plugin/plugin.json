@@ -1,7 +1,7 @@
 {
   "name": "codex-usage",
-  "version": "0.0.4",
-  "description": "Experimental Usage panel integration probe",
+  "version": "0.8.0",
+  "description": "Local token analytics preview",
   "author": {
     "name": "kykyis",
     "url": "https://github.com/kykyis"
@@ -10,8 +10,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Usage",
-    "shortDescription": "Local token analytics integration probe",
-    "longDescription": "A static Usage panel integration probe. Reads no session data.",
+    "shortDescription": "Local token analytics",
+    "longDescription": "Read-only local session usage preview; coverage may be incomplete.",
     "developerName": "kykyis",
     "websiteUrl": "https://github.com/kykyis/codex-usage",
     "category": "Developer Tools",
