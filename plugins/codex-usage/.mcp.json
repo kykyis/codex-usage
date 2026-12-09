@@ -1,12 +1,11 @@
 {
   "mcpServers": {
     "codex-usage": {
-      "type": "stdio",
       "command": "node",
       "args": [
-        "${PLUGIN_ROOT}/src/server/poc.mjs"
+        "./dist/server.mjs"
       ],
-      "cwd": "${PLUGIN_ROOT}"
+      "cwd": "."
     }
   }
 }
