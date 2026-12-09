@@ -1,7 +1,3 @@
-# Codex Usage — integration probe 0.0.2
-
-Install via Git-backed marketplace. Uses Node.js runtime (>=22) on PATH; no npm or local build. Static UI, does not read Codex session data.
-
-Source commit: ba1eeeeb4b68fc36ea20a09282b36ff780b7d952
-
-Package configuration validated by automated tests; Codex Desktop panel still requires manual verification.
+# Codex Usage 0.0.3 diagnostic
+Source: 91d9b33492421837a8027399e3c91735af45e2e8
+Node.js on PATH required; no build or npm. Click Check connection to test direct MCP and thread metadata. No session files read. Tests added, execution not yet verified.
