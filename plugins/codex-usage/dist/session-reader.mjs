@@ -1,0 +1,66 @@
+import { extractSessionMetadata } from "./session-metadata.mjs";
+import { readdir, realpath, open, lstat } from "node:fs/promises";
+import { constants } from "node:fs";
+import { homedir } from "node:os";
+import { join, resolve, relative, isAbsolute, sep } from "node:path";
+import { createInterface } from "node:readline";
+
+const inside = (root, path) => {
+  const rel = relative(root, path);
+  return rel !== "" && rel !== ".." && !rel.startsWith(".."+sep) && !isAbsolute(rel);
+};
+
+// Internal configuration only; never expose a path argument through MCP.
+export async function* discoverSessions(home = process.env.CODEX_HOME || join(homedir(), ".codex")) {
+  const root = await realpath(resolve(home));
+  for (const name of ["sessions", "archived_sessions"]) {
+    const dir = join(root,name);
+    let stat;
+    try { stat = await lstat(dir); } catch (e) { if(e.code==="ENOENT") continue; throw e; }
+    if (!stat.isDirectory() || stat.isSymbolicLink()) throw new Error("Unsafe session directory");
+    const pending = [dir];
+    while (pending.length) {
+      const current = pending.pop();
+      if (await realpath(current) !== current) throw new Error("Unsafe session directory");
+      for (const entry of await readdir(current,{withFileTypes:true})) {
+        const path = join(current,entry.name);
+        if (entry.isSymbolicLink()) continue;
+        if (entry.isDirectory()) pending.push(path);
+        else if (entry.isFile() && /^rollout-.*\.jsonl$/.test(entry.name)) yield {root:dir,path};
+      }
+    }
+  }
+}
+
+export async function readSession(file, createParser, onUsage) {
+  const {root,path} = file;
+  if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
+  const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let stream;
+  let reader;
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new Error("Not a regular session file");
+    const parse = createParser();
+    let metadata = null, model, gaps = 0, events = 0;
+    stream = handle.createReadStream({autoClose:false,encoding:"utf8"});
+    reader = createInterface({input:stream,crlfDelay:Infinity});
+    for await (const line of reader) {
+      let record;
+      try { record = JSON.parse(line); } catch { gaps++; continue; }
+      const payload = record?.payload;
+      if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
+        metadata = extractSessionMetadata(payload);
+      }
+      if(record?.type === "turn_context") model = typeof payload?.model === "string" ? payload.model : undefined;
+      const result = parse(line);
+      if(result.kind === "invalid" || result.kind === "discontinuity") gaps++;
+      if(result.kind === "usage") {
+        if(!metadata) { gaps++; continue; }
+        await onUsage({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
+        events++;
+      }
+    }
+    return {metadata,gaps,events};
+  } finally { reader?.close(); stream?.destroy(); await handle.close(); }
+}
