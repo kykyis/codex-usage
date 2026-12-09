@@ -38,3 +38,29 @@ test("response attribution preserves cumulative totals and recovers after unmatc
   assert.ok(result.gaps>0);
  }finally{await rm(root,{recursive:true,force:true})}
 });
+
+test("isolates malformed and conflicting responses without discarding valid usage",async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),"usage-isolation-")));
+ try {
+  const path=join(root,"rollout-test.jsonl");
+  const response=(id,n,model)=>({type:"token_usage_record",timestamp:"2026-12-09T12:00:00Z",payload:{thread_id:"a",response_id:id,model,usage:{input_tokens:n,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0}}});
+  await writeFile(path,[{type:"session_meta",payload:{id:"a"}},response("good",10,"m"),response("bad",-1,"m"),response("conflict",20,"x"),response("conflict",30,"y"),response("other",40,"n")].map(JSON.stringify).join("\n")+"\n");
+  const events=[];
+  const result=await readSession({root,path},createTokenParser,e=>events.push(e),parseResponseUsage);
+  assert.deepEqual(events.map(e=>[e.tokens.total,e.model]),[[10,"m"],[40,"n"]]);
+  assert.ok(result.gaps>=2);
+ }finally{await rm(root,{recursive:true,force:true})}
+});
+test("ambiguous response matches preserve totals without guessing a model",async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),"usage-ambiguous-")));
+ try {
+  const path=join(root,"rollout-test.jsonl");
+  const usage={input_tokens:10,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0};
+  const timestamp="2026-12-09T12:00:00Z";
+  const response=(id,model)=>({type:"token_usage_record",timestamp,payload:{thread_id:"a",response_id:id,model,usage}});
+  await writeFile(path,[{type:"session_meta",payload:{id:"a"}},response("one","x"),response("two","y"),{type:"event_msg",timestamp,payload:{type:"token_count",info:{total_token_usage:usage}}}].map(JSON.stringify).join("\n")+"\n");
+  const events=[];
+  const result=await readSession({root,path},createTokenParser,e=>events.push(e),parseResponseUsage);
+  assert.equal(events.length,1);assert.equal(events[0].tokens.total,10);assert.equal(events[0].model,undefined);assert.ok(result.gaps>0);
+ }finally{await rm(root,{recursive:true,force:true})}
+});

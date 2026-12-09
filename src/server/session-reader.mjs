@@ -44,7 +44,8 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     const parse = createParser();
     let metadata = null, model, gaps = 0;
     const legacy = [], responses = [], seen = new Map(), turnModels = new Map();
-    let responseInvalid = false;
+    const conflicts = new Set();
+    let hasLegacy = false;
     stream = handle.createReadStream({autoClose:false,encoding:"utf8"});
     reader = createInterface({input:stream,crlfDelay:Infinity});
     for await (const line of reader) {
@@ -62,15 +63,16 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
         const response = parseResponseUsage(record);
         if (response.kind !== "usage" || !metadata || payload.thread_id !== metadata.id ||
             typeof payload.response_id !== "string" || !payload.response_id) {
-          responseInvalid = true;
+          gaps++;
         } else {
           const explicit = typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
           const event = {sessionId:metadata.id,timestamp:response.timestamp,tokens:response.tokens,...(explicit?{model:explicit}:{})};
           const previous = seen.get(payload.response_id);
-          if (!previous) { seen.set(payload.response_id,event); responses.push(event); }
-          else if (JSON.stringify(previous) !== JSON.stringify(event)) responseInvalid = true;
+          if (!previous) { seen.set(payload.response_id,event); responses.push({id:payload.response_id,event}); }
+          else if (JSON.stringify(previous) !== JSON.stringify(event)) { conflicts.add(payload.response_id); gaps++; }
         }
       }
+      if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) hasLegacy = true;
       const result = parse(line);
       if(result.kind === "invalid" || result.kind === "discontinuity") gaps++;
       if(result.kind === "usage") {
@@ -78,21 +80,35 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
         legacy.push({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
       }
     }
-    // Match individual deltas in stream order. Keep unmatched legacy usage.
-    // Never add unmatched response records to an existing cumulative stream.
+    const valid = responses.filter(r=>!conflicts.has(r.id)).map(r=>r.event);
+    // A match must be unique in both directions. Preserve legacy timestamps and totals.
     const keys = ["input","cached","output","reasoning"];
-    let cursor = 0;
-    const selected = legacy.length ? legacy.map(event => {
-      if (responseInvalid) return event;
-      while (cursor < responses.length && responses[cursor].timestamp < event.timestamp-5000) { cursor++; gaps++; }
-      const candidate = responses[cursor];
-      if (!candidate || candidate.timestamp > event.timestamp ||
-          event.timestamp-candidate.timestamp > 5000 ||
-          !keys.every(k=>candidate.tokens[k]===event.tokens[k])) return event;
-      cursor++;
-      return candidate;
-    }) : responseInvalid ? [] : responses;
-    if (responseInvalid || legacy.length && cursor !== responses.length) gaps++;
+    const candidates = legacy.map(()=>[]);
+    const counts = new Map();
+    const ordered = [...valid].sort((a,b)=>a.timestamp-b.timestamp);
+    let first = 0;
+    for (let i=0;i<legacy.length;i++) {
+      const event = legacy[i];
+      while (first<ordered.length && ordered[first].timestamp<event.timestamp-5000) first++;
+      for (let j=first;j<ordered.length && ordered[j].timestamp<=event.timestamp;j++) {
+        const candidate=ordered[j];
+        if (!keys.every(k=>candidate.tokens[k]===event.tokens[k])) continue;
+        candidates[i].push(candidate);
+        counts.set(candidate,(counts.get(candidate)??0)+1);
+      }
+    }
+    const matched = new Set();
+    const selected = hasLegacy ? legacy.map((event,i)=>{
+      const matches=candidates[i];
+      if (matches.length===1 && counts.get(matches[0])===1) {
+        const candidate=matches[0];
+        matched.add(candidate);
+        return {...event,model:candidate.model};
+      }
+      if (matches.length) { gaps++; return {...event,model:undefined}; }
+      return event;
+    }) : valid;
+    if (hasLegacy) gaps += valid.length-matched.size;
     for (const event of selected) await onUsage(event);
     return {metadata,gaps,events:selected.length};
   } finally { reader?.close(); stream?.destroy(); await handle.close(); }
