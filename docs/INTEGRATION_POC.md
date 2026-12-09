@@ -34,3 +34,6 @@ The probe advertises the following metadata pattern:
 - [ ] Confirm no direct network traffic/telemetry from our plugin.
 
 Do not silently fallback to DOM injection, Electron/app.asar patches or unofficial HTTP endpoints. If the desired tab position or active thread context is unsupported, report this as a product blocker before continuing.
+
+## Packaging diagnosis (2026-12-09)
+The first release used incorrect root-level `plugin.json` and `mcp.json` and marketplace `source.path: "./"`. Codex listed the installed plugin but did not show the Usage entrypoint. We compared with the installable example [nnixaa/codex-usage-plugin](https://github.com/nnixaa/codex-usage-plugin) and updated to `plugins/codex-usage/.codex-plugin/plugin.json`, `plugins/codex-usage/.mcp.json`, `plugins/codex-usage/dist/server.mjs`, and marketplace `source.path: "./plugins/codex-usage"`. This corrects package discovery, but runtime and host functionality remain unverified. Next test: marketplace upgrade + reinstall and restart Codex, then use thread side-panel '+' to add Usage. If absent, inspect Node runtime and replace temporary transport with SDK.
