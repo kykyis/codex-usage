@@ -1,0 +1,17 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "codex-usage",
+  "version": "0.0.1",
+  "description": "Experimental local Usage panel integration probe",
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Codex Usage",
+        "shortDescription": "Local token analytics integration probe",
+        "longDescription": "Experimental static panel. Does not read session data.",
+        "developerName": "kykyis",
+        "category": "Productivity"
+      }
+    }
+  }
+}
