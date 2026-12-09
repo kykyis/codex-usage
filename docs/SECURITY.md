@@ -22,3 +22,6 @@ Default `CODEX_HOME=~/.codex`. Actual paths and capabilities are **unverified**.
 - If an official Codex model catalog API is used, note that the Codex host may perform its own remote requests.
 - Any locally persisted preferences, caches, subprocesses and read paths must be added to README before enabling them.
 - No claims of OS-level sandboxing without proof.
+
+## Static integration probe
+The probe reads stdin and writes stdout using newline-delimited JSON-RPC. It serves embedded HTML only, accepts no filesystem paths, does not read Codex data, and uses no network or child processes. Browser UI messages go only to its parent host. Tests launch the probe as a child process. No additional runtime dependencies.
