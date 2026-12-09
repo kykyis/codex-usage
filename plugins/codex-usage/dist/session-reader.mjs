@@ -32,7 +32,7 @@ export async function* discoverSessions(home = process.env.CODEX_HOME || join(ho
   }
 }
 
-export async function readSession(file, createParser, onUsage) {
+export async function readSession(file, createParser, onUsage, parseResponseUsage) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -42,7 +42,10 @@ export async function readSession(file, createParser, onUsage) {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
     const parse = createParser();
-    let metadata = null, model, gaps = 0, events = 0;
+    let metadata = null, model, gaps = 0, boundary, context = null;
+    const legacy = [], responses = [], seen = new Map(), turnModels = new Map();
+    const conflicts = new Set();
+    let hasLegacy = false;
     stream = handle.createReadStream({autoClose:false,encoding:"utf8"});
     reader = createInterface({input:stream,crlfDelay:Infinity});
     for await (const line of reader) {
@@ -51,16 +54,75 @@ export async function readSession(file, createParser, onUsage) {
       const payload = record?.payload;
       if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
         metadata = extractSessionMetadata(payload);
+        if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) boundary = payload.subagent_history_start_ordinal;
       }
-      if(record?.type === "turn_context") model = typeof payload?.model === "string" ? payload.model : undefined;
+      // Inherited records are not requests made by this thread.
+      if (boundary !== undefined && record.type !== "session_meta") {
+        if (!Number.isSafeInteger(record.ordinal)) { gaps++; continue; }
+        if (record.ordinal < boundary) continue;
+      }
+      if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) context = null;
+      if (record.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
+        const used=payload.info.last_token_usage?.total_tokens, capacity=payload.info.model_context_window;
+        const timestamp=Date.parse(record.timestamp);
+        context=Number.isSafeInteger(used)&&used>=0&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isFinite(timestamp)
+          ? {used,capacity,timestamp,percent:capacity<=12000?100:100-Math.round(100*Math.max(0,capacity-Math.max(12000,used))/(capacity-12000))} : null;
+      }
+      if(record?.type === "turn_context") {
+        model = typeof payload?.model === "string" ? payload.model : undefined;
+        if (model && typeof payload.turn_id === "string") turnModels.set(payload.turn_id,model);
+      }
+      if (parseResponseUsage && record?.type === "token_usage_record") {
+        const response = parseResponseUsage(record);
+        if (response.kind !== "usage" || !metadata || payload.thread_id !== metadata.id ||
+            typeof payload.response_id !== "string" || !payload.response_id) {
+          gaps++;
+        } else {
+          const explicit = typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
+          const event = {sessionId:metadata.id,timestamp:response.timestamp,tokens:response.tokens,...(explicit?{model:explicit}:{})};
+          const previous = seen.get(payload.response_id);
+          if (!previous) { seen.set(payload.response_id,event); responses.push({id:payload.response_id,event}); }
+          else if (JSON.stringify(previous) !== JSON.stringify(event)) { conflicts.add(payload.response_id); gaps++; }
+        }
+      }
+      if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) hasLegacy = true;
       const result = parse(line);
       if(result.kind === "invalid" || result.kind === "discontinuity") gaps++;
       if(result.kind === "usage") {
         if(!metadata) { gaps++; continue; }
-        await onUsage({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
-        events++;
+        legacy.push({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
       }
     }
-    return {metadata,gaps,events};
+    const valid = responses.filter(r=>!conflicts.has(r.id)).map(r=>r.event);
+    // A match must be unique in both directions. Preserve legacy timestamps and totals.
+    const keys = ["input","cached","output","reasoning"];
+    const candidates = legacy.map(()=>[]);
+    const counts = new Map();
+    const ordered = [...valid].sort((a,b)=>a.timestamp-b.timestamp);
+    let first = 0;
+    for (let i=0;i<legacy.length;i++) {
+      const event = legacy[i];
+      while (first<ordered.length && ordered[first].timestamp<event.timestamp-5000) first++;
+      for (let j=first;j<ordered.length && ordered[j].timestamp<=event.timestamp;j++) {
+        const candidate=ordered[j];
+        if (!keys.every(k=>candidate.tokens[k]===event.tokens[k])) continue;
+        candidates[i].push(candidate);
+        counts.set(candidate,(counts.get(candidate)??0)+1);
+      }
+    }
+    const matched = new Set();
+    const selected = hasLegacy ? legacy.map((event,i)=>{
+      const matches=candidates[i];
+      if (matches.length===1 && counts.get(matches[0])===1) {
+        const candidate=matches[0];
+        matched.add(candidate);
+        return {...event,model:candidate.model};
+      }
+      if (matches.length) { gaps++; return {...event,model:undefined}; }
+      return event;
+    }) : valid;
+    if (hasLegacy) gaps += valid.length-matched.size;
+    for (const event of selected) await onUsage(event);
+    return {metadata,gaps,events:selected.length,context};
   } finally { reader?.close(); stream?.destroy(); await handle.close(); }
 }

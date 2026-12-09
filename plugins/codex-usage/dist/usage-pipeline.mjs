@@ -1,6 +1,7 @@
+import { readStateMetadata } from "./state-metadata.mjs";
 import { discoverSessions, readSession } from "./session-reader.mjs";
 import { reconcileSessions } from "./session-metadata.mjs";
-import { createTokenParser } from "./core/token-parser.ts";
+import { createTokenParser, parseResponseUsage } from "./core/token-parser.ts";
 import { createSessionIndex } from "./core/session-index.ts";
 import { aggregateUsage } from "./core/aggregate.ts";
 
@@ -12,7 +13,7 @@ export async function collectUsage(home) {
     for await (const file of discoverSessions(home)) {
       const events = [];
       try {
-        const result = await readSession(file, createTokenParser, event => events.push(event));
+        const result = await readSession(file, createTokenParser, event => events.push(event), parseResponseUsage);
         streams.push({...result, events});
       } catch {
         // Never expose filesystem paths or raw error messages.
@@ -20,8 +21,34 @@ export async function collectUsage(home) {
       }
     }
   } catch { discoveryFailed = true; }
+  const state = await readStateMetadata(home);
+  for (const stream of streams) {
+    const meta = stream.metadata;
+    if (!meta) continue;
+    const row = state.threads.get(meta.id);
+    const parent = state.parents.get(meta.id);
+    if (parent && !meta.parentId) meta.parentId = parent;
+    if (row?.agent_role && (!meta.role || meta.role === "Main agent")) meta.role = row.agent_role;
+    else if (meta.parentId && meta.role === "Main agent") delete meta.role;
+    if (!meta.cwd && row?.cwd) meta.cwd = row.cwd;
+  }
   const snapshot = reconcileSessions(streams);
-  return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed}};
+  const knownParents=new Map(snapshot.edges.map(e=>[e.childId,e.parentId]));
+  let edgeConflicts=0;
+  for (const [childId,parentId] of state.parents) {
+    if (knownParents.has(childId)) {
+      if (knownParents.get(childId)!==parentId) edgeConflicts++;
+      continue;
+    }
+    // Reject cycles rather than attaching unrelated trees.
+    const seen=new Set([childId]);
+    let cursor=parentId;
+    while (cursor && !seen.has(cursor)) { seen.add(cursor); cursor=knownParents.get(cursor); }
+    if (cursor) { edgeConflicts++; continue; }
+    knownParents.set(childId,parentId);
+    snapshot.edges.push({childId,parentId});
+  }
+  return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed,edgeConflicts,stateAvailable:state.available}};
 }
 
 const periods = new Map([
@@ -50,5 +77,5 @@ export function queryUsage(snapshot, {scope,period,activeId}, now = Date.now()) 
   }
   const bucketCount = period === "1 hour" || period === "3 hours" ? 12 : period === "12 hours" ? 18 : 24;
   const stats = aggregateUsage(snapshot.events,selection.ids,start,now,bucketCount);
-  return {available:true,coverage,...stats,context:null,updatedAt:now};
+  return {available:true,coverage,...stats,context:scope==="Session"?snapshot.contexts?.get(activeId)??null:null,updatedAt:now};
 }
