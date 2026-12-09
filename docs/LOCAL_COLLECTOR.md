@@ -10,3 +10,9 @@ usage-pipeline.mjs connects discovery, reader, parser, reconciliation, session i
 
 ## 0.8.0 Desktop smoke acceptance (2026-12-09)
 User screenshots confirm installed release renders non-mock local statistics in Session, Project and Global, All time and 12 hours. Model IDs gpt-6.2-sol and codex-auto-review are observed. Main agent and Unknown roles appear; auto-review usage matches Unknown totals in shown project/global views, but parent linkage and role semantics remain unverified. Context unavailable as designed. Absolute accuracy, complete coverage, recursive descendants, refresh cadence and CI are not yet verified. Next: incremental collector, sanitized schema diagnostics, context snapshot and role attribution. No raw user logs or screenshots committed.
+
+## 0.8.1 development: agent and response metadata
+
+The collector optionally opens `$CODEX_HOME/state_5.sqlite` with Node's built-in SQLite driver in read-only mode. It queries only `threads(id, agent_role, cwd)` and `thread_spawn_edges(parent_thread_id, child_thread_id)`. SQLite may access its WAL and shared-memory sidecars; the plugin does not issue database writes. Missing database, unsupported runtime or incompatible schema falls back to JSONL. No nickname, conversation text, credentials or historical model inference from the current thread model is requested.
+
+JSONL response records contribute model attribution using explicit response model or matching turn metadata. Response IDs are deduplicated within each stream. When cumulative deltas exist, response records replace matching deltas only (same token categories, ordered timestamps within five seconds); unmatched cumulative usage is retained. This is a conservative heuristic, not verified request identity. Response-only streams use validated response records. No summation of both sources. Context remains unavailable pending verification of its semantics. Tests and release acceptance are pending.
