@@ -7,11 +7,11 @@ export function extractSessionMetadata(payload) {
   const cwd = nonempty(payload.cwd);
   if (cwd) metadata.cwd = cwd;
   const spawn = payload.source?.subagent?.thread_spawn;
-  const parentId = nonempty(spawn?.parent_thread_id);
-  const role = nonempty(spawn?.agent_role);
+  const parentId = nonempty(payload.parent_thread_id) ?? nonempty(spawn?.parent_thread_id);
+  const role = nonempty(payload.agent_role) ?? nonempty(spawn?.agent_role) ?? nonempty(payload.source?.subagent?.other);
   if (parentId && parentId !== id) metadata.parentId = parentId;
   if (role) metadata.role = role;
-  else if (["cli","vscode","appServer"].includes(payload.source)) metadata.role = "Main agent";
+  else if (!parentId && ["cli","vscode","appServer"].includes(payload.source)) metadata.role = "Main agent";
   return metadata;
 }
 
