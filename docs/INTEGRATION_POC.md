@@ -1,6 +1,6 @@
 # Integration PoC checklist
 
-**Status: NOT STARTED.** The current repository contains only the TypeScript bootstrap and metric tests.
+**Status: static stdio probe implemented; host verification pending.** Run `node src/server/poc.mjs`. The temporary dependency-free transport implements the legacy MCP 2025-11-25 handshake, tool discovery/call and static UI resource. It is not a full SDK or a production server. The UI attempts the MCP Apps handshake; thread identity is not yet available. Next: marketplace packaging and runtime verification.
 
 ## Official mechanism to verify
 
@@ -9,7 +9,7 @@ OpenAI MCP Extensions specify a thread entrypoint using tool metadata `openai/ui
 - https://github.com/openai/mcp-extensions/blob/main/docs/spec.md
 - https://developers.openai.com/plugins/build/app-quickstart
 
-A hypothetical descriptor (illustrative, **not installed or executable**):
+The probe advertises the following metadata pattern:
 
 ```json
 {
