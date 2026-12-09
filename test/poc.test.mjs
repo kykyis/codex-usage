@@ -10,6 +10,8 @@ test("probe advertises a thread entrypoint and serves only its static resource",
     ["tools/call", { name: "usage_probe", arguments: {} }],
     ["resources/read", { uri: "file:///etc/passwd" }],
     ["tools/call", { name: "usage_probe", arguments: { path: "/tmp" } }],
+    ["tools/call", { name: "usage_probe", arguments: {}, _meta: { threadId: "test-thread" } }],
+    ["tools/call", { name: "usage_probe", arguments: {}, _meta: { thread_id: "alternate" } }],
   ];
   const child = spawnSync(process.execPath, ["src/server/poc.mjs"], {
     encoding: "utf8", timeout: 5000,
@@ -24,4 +26,7 @@ test("probe advertises a thread entrypoint and serves only its static resource",
   assert.equal(replies[3].result.content[0].text, "Integration probe ready.");
   assert.equal(replies[4].error.code, -32602);
   assert.equal(replies[5].error.code, -32602);
+  assert.deepEqual(replies[3].result.structuredContent, {ok:true,threadId:null});
+  assert.equal(replies[6].result.structuredContent.threadId, "test-thread");
+  assert.equal(replies[7].result.structuredContent.threadId, "alternate");
 });
