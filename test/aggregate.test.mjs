@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { aggregateUsage } from "../dist/src/core/aggregate.js";
+const e=(sessionId,timestamp,role,model)=>({sessionId,timestamp,role,model,tokens:{input:10,cached:80,output:5,reasoning:5,total:100}});
+test("scope, half-open time window and bucket boundaries reconcile",()=>{
+ const a=aggregateUsage([e("a",0,"Main","M"),e("b",50,"Worker","N"),e("a",99,"Main","M"),e("a",100),e("a",-1),e("c",20)],new Set(["a","b"]),0,100,2);
+ assert.equal(a.total.total,300);
+ assert.deepEqual(a.buckets.map(b=>b.tokens.total),[100,200]);
+ assert.deepEqual(a.agents.map(b=>b.tokens.total),[200,100]);
+ assert.deepEqual(a.models.map(b=>b.tokens.total),[200,100]);
+ assert.equal(a.cacheHitRatio,800/9);
+});
+test("unknown metadata remains visible",()=>{
+ const a=aggregateUsage([e("a",1)],new Set(["a"]),0,10,1);
+ assert.equal(a.agents[0].name,"Unknown");
+ assert.equal(a.models[0].share,100);
+});
+test("empty interval has zero counts and unavailable ratio",()=>{
+ const a=aggregateUsage([],new Set(),0,10,2);
+ assert.equal(a.total.total,0);assert.equal(a.cacheHitRatio,null);
+ assert.deepEqual(a.agents,[]);
+});
+test("rejects invalid intervals and inconsistent counters",()=>{
+ assert.throws(()=>aggregateUsage([],new Set(),10,10));
+ assert.throws(()=>aggregateUsage([],new Set(),0,10,0));
+ const event=e("a",1);event.tokens.total=99;
+ assert.throws(()=>aggregateUsage([event],new Set(["a"]),0,10));
+});
