@@ -32,5 +32,5 @@ test("packaged server advertises thread UI from its published path", () => {
   const response = child.stdout.trim().split("\n").map(JSON.parse);
   assert.equal(response[0].result.serverInfo.name, "codex-usage-probe");
   assert.deepEqual(response[1].result.tools[0]._meta["openai/ui"].entrypoints, [{ type: "thread" }]);
-  assert.match(response[2].result.contents[0].text, /Integration probe loaded/);
+  assert.match(response[2].result.contents[0].text, /Demo data/);
 });
