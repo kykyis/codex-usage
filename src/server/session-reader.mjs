@@ -1,3 +1,4 @@
+import { extractSessionMetadata } from "./session-metadata.mjs";
 import { readdir, realpath, open, lstat } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
@@ -49,8 +50,7 @@ export async function readSession(file, createParser, onUsage) {
       try { record = JSON.parse(line); } catch { gaps++; continue; }
       const payload = record?.payload;
       if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
-        metadata = {id:payload.id};
-        if(typeof payload.cwd === "string") metadata.cwd = payload.cwd;
+        metadata = extractSessionMetadata(payload);
       }
       if(record?.type === "turn_context") model = typeof payload?.model === "string" ? payload.model : undefined;
       const result = parse(line);
