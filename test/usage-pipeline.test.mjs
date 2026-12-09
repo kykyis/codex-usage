@@ -39,3 +39,25 @@ test("missing home is unavailable, not a successful zero",async()=>{
  assert.equal(s.coverage.discoveryFailed,true);
  assert.equal(queryUsage(s,{scope:"Global",period:"1 hour"},now).available,false);
 });
+
+test("SQLite bridges a missing intermediate agent and context is period independent",async t=>{
+ let DatabaseSync;try{({DatabaseSync}=await import("node:sqlite"))}catch{t.skip("SQLite unavailable");return}
+ const home=await mkdtemp(join(tmpdir(),"usage-bridge-"));
+ try{
+  await mkdir(join(home,"sessions"));
+  const db=new DatabaseSync(join(home,"state_5.sqlite"));
+  try{db.exec("CREATE TABLE threads(id TEXT PRIMARY KEY, agent_role TEXT, cwd TEXT); CREATE TABLE thread_spawn_edges(parent_thread_id TEXT, child_thread_id TEXT PRIMARY KEY); INSERT INTO thread_spawn_edges VALUES ('a','b'),('b','c');")}finally{db.close()}
+  const records=log("a","/p",100).trim().split("\n").map(JSON.parse);
+  records[2].payload.info.last_token_usage={total_tokens:50000};
+  records[2].payload.info.model_context_window=100000;
+  await writeFile(join(home,"sessions","rollout-a.jsonl"),records.map(JSON.stringify).join("\n")+"\n");
+  await writeFile(join(home,"sessions","rollout-c.jsonl"),log("c","/other",20));
+  const snapshot=await collectUsage(home);
+  for(const period of ["1 hour","All time"]){
+   const result=queryUsage(snapshot,{scope:"Session",period,activeId:"a"},now);
+   assert.equal(result.total.total,120);assert.equal(result.context.used,50000);assert.equal(result.context.percent,43);
+  }
+  assert.equal(queryUsage(snapshot,{scope:"Project",period:"All time",activeId:"a"},now).total.total,120);
+  assert.equal(queryUsage(snapshot,{scope:"Global",period:"All time"},now).context,null);
+ }finally{await rm(home,{recursive:true,force:true})}
+});

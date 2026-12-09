@@ -33,7 +33,22 @@ export async function collectUsage(home) {
     if (!meta.cwd && row?.cwd) meta.cwd = row.cwd;
   }
   const snapshot = reconcileSessions(streams);
-  return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed,stateAvailable:state.available}};
+  const knownParents=new Map(snapshot.edges.map(e=>[e.childId,e.parentId]));
+  let edgeConflicts=0;
+  for (const [childId,parentId] of state.parents) {
+    if (knownParents.has(childId)) {
+      if (knownParents.get(childId)!==parentId) edgeConflicts++;
+      continue;
+    }
+    // Reject cycles rather than attaching unrelated trees.
+    const seen=new Set([childId]);
+    let cursor=parentId;
+    while (cursor && !seen.has(cursor)) { seen.add(cursor); cursor=knownParents.get(cursor); }
+    if (cursor) { edgeConflicts++; continue; }
+    knownParents.set(childId,parentId);
+    snapshot.edges.push({childId,parentId});
+  }
+  return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed,edgeConflicts,stateAvailable:state.available}};
 }
 
 const periods = new Map([
@@ -62,5 +77,5 @@ export function queryUsage(snapshot, {scope,period,activeId}, now = Date.now()) 
   }
   const bucketCount = period === "1 hour" || period === "3 hours" ? 12 : period === "12 hours" ? 18 : 24;
   const stats = aggregateUsage(snapshot.events,selection.ids,start,now,bucketCount);
-  return {available:true,coverage,...stats,context:null,updatedAt:now};
+  return {available:true,coverage,...stats,context:scope==="Session"?snapshot.contexts?.get(activeId)??null:null,updatedAt:now};
 }

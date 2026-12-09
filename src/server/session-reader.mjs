@@ -42,7 +42,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
     const parse = createParser();
-    let metadata = null, model, gaps = 0;
+    let metadata = null, model, gaps = 0, boundary, context = null;
     const legacy = [], responses = [], seen = new Map(), turnModels = new Map();
     const conflicts = new Set();
     let hasLegacy = false;
@@ -54,6 +54,19 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
       const payload = record?.payload;
       if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
         metadata = extractSessionMetadata(payload);
+        if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) boundary = payload.subagent_history_start_ordinal;
+      }
+      // Inherited records are not requests made by this thread.
+      if (boundary !== undefined && record.type !== "session_meta") {
+        if (!Number.isSafeInteger(record.ordinal)) { gaps++; continue; }
+        if (record.ordinal < boundary) continue;
+      }
+      if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) context = null;
+      if (record.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
+        const used=payload.info.last_token_usage?.total_tokens, capacity=payload.info.model_context_window;
+        const timestamp=Date.parse(record.timestamp);
+        context=Number.isSafeInteger(used)&&used>=0&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isFinite(timestamp)
+          ? {used,capacity,timestamp,percent:capacity<=12000?100:100-Math.round(100*Math.max(0,capacity-Math.max(12000,used))/(capacity-12000))} : null;
       }
       if(record?.type === "turn_context") {
         model = typeof payload?.model === "string" ? payload.model : undefined;
@@ -110,6 +123,6 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     }) : valid;
     if (hasLegacy) gaps += valid.length-matched.size;
     for (const event of selected) await onUsage(event);
-    return {metadata,gaps,events:selected.length};
+    return {metadata,gaps,events:selected.length,context};
   } finally { reader?.close(); stream?.destroy(); await handle.close(); }
 }

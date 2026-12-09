@@ -64,3 +64,14 @@ test("ambiguous response matches preserve totals without guessing a model",async
   assert.equal(events.length,1);assert.equal(events[0].tokens.total,10);assert.equal(events[0].model,undefined);assert.ok(result.gaps>0);
  }finally{await rm(root,{recursive:true,force:true})}
 });
+
+test("inherited ordinal prefix is not counted and compaction invalidates context",async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),"usage-inherited-")));
+ try{
+  const path=join(root,"rollout-test.jsonl");
+  const count=(ordinal,n)=>({ordinal,type:"event_msg",timestamp:"2026-12-09T12:00:00Z",payload:{type:"token_count",info:{total_token_usage:{input_tokens:n,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0},last_token_usage:{total_tokens:n},model_context_window:100000}}});
+  await writeFile(path,[{ordinal:0,type:"session_meta",payload:{id:"a",subagent_history_start_ordinal:3}},count(1,100),count(3,20),{ordinal:4,type:"compacted"}].map(JSON.stringify).join("\n")+"\n");
+  const events=[];const result=await readSession({root,path},createTokenParser,e=>events.push(e),parseResponseUsage);
+  assert.equal(events.reduce((n,e)=>n+e.tokens.total,0),20);assert.equal(result.context,null);
+ }finally{await rm(root,{recursive:true,force:true})}
+});

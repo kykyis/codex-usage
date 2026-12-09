@@ -26,9 +26,9 @@ export function reconcileSessions(streams) {
     group.push(stream);
     groups.set(stream.metadata.id, group);
   }
-  const sessions = [], edges = [], events = [];
+  const sessions = [], edges = [], events = [], contexts = new Map();
   let conflicts = 0, gaps = missing;
-  const same = (a,b) => a.timestamp === b.timestamp && a.model === b.model &&
+  const same = (a,b) => a.timestamp === b.timestamp &&
     ["input","cached","output","reasoning","total"].every(k => a.tokens[k] === b.tokens[k]);
   for (const group of groups.values()) {
     group.sort((a,b)=>b.events.length-a.events.length || a.gaps-b.gaps);
@@ -44,8 +44,15 @@ export function reconcileSessions(streams) {
     for (const s of group) for (const k of ["cwd","parentId","role"]) if (!meta[k] && s.metadata[k]) meta[k]=s.metadata[k];
     sessions.push({id:meta.id,...(meta.cwd&&!meta.parentId?{projectId:meta.cwd}:{}),...(meta.role?{role:meta.role}:{})});
     if (meta.parentId) edges.push({parentId:meta.parentId,childId:meta.id});
-    for (const event of chosen.events) events.push({...event,...(meta.role?{role:meta.role}:{})});
+    for (const [i,event] of chosen.events.entries()) {
+      const models=new Set(group.map(s=>s.events[i]?.model).filter(Boolean));
+      if (models.size>1) gaps++;
+      events.push({...event,model:models.size===1?[...models][0]:undefined,...(meta.role?{role:meta.role}:{})});
+    }
+    // A longer copy may invalidate an older context after compaction.
+    const latest=group.filter(s=>s.events.length===chosen.events.length);
+    if (chosen.context && latest.every(s=>JSON.stringify(s.context)===JSON.stringify(chosen.context))) contexts.set(meta.id,chosen.context);
     gaps += chosen.gaps;
   }
-  return {sessions,edges,events,coverage:{missing,conflicts,gaps,complete:false}};
+  return {sessions,edges,events,contexts,coverage:{missing,conflicts,gaps,complete:false}};
 }
