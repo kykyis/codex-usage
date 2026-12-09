@@ -31,3 +31,9 @@ Extracts only threadId/thread_id from host tool request metadata and returns it 
 
 ## 0.8.0 development collector (not enabled in release)
 Reads rollout-*.jsonl under sessions and archived_sessions using internal CODEX_HOME configuration. Extracts session ID, cwd, candidate model and usage counters; raw lines transiently pass through JSON parsing. No SQLite, writes, network or subprocesses. Symlink checks are best effort, not a sandbox. See LOCAL_COLLECTOR.md for outstanding safeguards.
+
+## 0.8.1 development: agent and response metadata
+
+The collector optionally opens `$CODEX_HOME/state_5.sqlite` with Node's built-in SQLite driver in read-only mode. It queries only `threads(id, agent_role, cwd)` and `thread_spawn_edges(parent_thread_id, child_thread_id)`. SQLite may access its WAL and shared-memory sidecars; the plugin does not issue database writes. Missing database, unsupported runtime or incompatible schema falls back to JSONL. No nickname, conversation text, credentials or historical model inference from the current thread model is requested.
+
+JSONL response records contribute model attribution using explicit response model or matching turn metadata. Response IDs are deduplicated within each stream. When cumulative deltas exist, response records replace matching deltas only (same token categories, ordered timestamps within five seconds); unmatched cumulative usage is retained. This is a conservative heuristic, not verified request identity. Response-only streams use validated response records. No summation of both sources. Context remains unavailable pending verification of its semantics. Tests and release acceptance are pending.
