@@ -34,3 +34,6 @@ Never claim that milestone 1 works until verified in Codex Desktop.
 
 ## Distribution
 Install through Git-backed marketplace from prebuilt release artifacts, without npm or local build for end users. See analytics docs/DISTRIBUTION.md. The temporary dependency-free stdio probe is not a production MCP SDK replacement.
+
+## Versioning
+Use 0.x.0 for functional development milestones, 0.x.y for fixes, and 1.0.0 for the first complete working release. Do not rename published versions. Synchronize package, lockfile and plugin manifest when publishing a release.
