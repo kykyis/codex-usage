@@ -1,6 +1,6 @@
 import { discoverSessions, readSession } from "./session-reader.mjs";
 import { reconcileSessions } from "./session-metadata.mjs";
-import { createTokenParser } from "../../dist/src/core/token-parser.js";
+import { createTokenParser, parseResponseUsage } from "../../dist/src/core/token-parser.js";
 import { createSessionIndex } from "../../dist/src/core/session-index.js";
 import { aggregateUsage } from "../../dist/src/core/aggregate.js";
 
@@ -12,7 +12,7 @@ export async function collectUsage(home) {
     for await (const file of discoverSessions(home)) {
       const events = [];
       try {
-        const result = await readSession(file, createTokenParser, event => events.push(event));
+        const result = await readSession(file, createTokenParser, event => events.push(event), parseResponseUsage);
         streams.push({...result, events});
       } catch {
         // Never expose filesystem paths or raw error messages.
