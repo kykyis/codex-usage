@@ -20,3 +20,7 @@ JSONL response records contribute model attribution using explicit response mode
 ## Graph, inherited history and context snapshot
 
 SQLite edges bridge missing rollout files without inventing usage. JSONL parent evidence takes precedence on conflicts, which are counted. Duplicate streams reconcile token amounts independently of model labels. Paginated child records below subagent_history_start_ordinal are excluded (upstream rollout/src/ordinal.rs). Context uses the latest last_token_usage.total_tokens and model_context_window with the upstream TUI 12000-token baseline; compaction invalidates the snapshot until a new count. Context is session-only and independent of the selected period. Legacy inherited history without an ordinal boundary remains unverified. Full coverage is not claimed.
+
+## 0.8.2 — compressed rollouts
+
+Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.zst. Native Node Zstandard streaming (Node >=22.15.0) requires no external process, temporary files or additional dependency. Failed decompression excludes the entire file and increments readFailures. Existing thread reconciliation deduplicates copies across formats. Physically deleted history is intentionally not retained. Coverage remains partial.
