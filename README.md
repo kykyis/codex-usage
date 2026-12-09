@@ -2,7 +2,7 @@
 
 Lightweight, local-first token analytics for Codex Desktop.
 
-**Status:** Integration PoC — static probe. This repository does **not** yet provide a working Codex panel or read Codex session data.
+**Status:** Integration PoC — packaged static probe (0.0.2). Codex Desktop panel functionality is not yet verified; no Codex session data is read.
 
 ## Goal
 
@@ -59,7 +59,7 @@ Build output goes to `dist/`. The bootstrap only builds and tests a small depend
 
 ## Integration
 
-The proposed mechanism is OpenAI MCP Extensions **thread entrypoint** (`openai/ui.entrypoints: [{type: "thread"}]`) with an MCP App. The host must actually support this in the installed desktop version. The first implementation milestone is to verify real panel placement, current-thread identity, lifecycle and operation without model quota. **Do not assume these are solved.**
+The marketplace in the `release` branch now uses the standard `plugins/codex-usage/.codex-plugin/plugin.json` and `.mcp.json` layout. To test, update the marketplace, reinstall Codex Usage, fully restart the desktop app and choose **Usage** from the thread side-panel `+` menu. The current probe still requires Node.js >=22 on `PATH`; no npm or local build is required.\n\nThe proposed mechanism is OpenAI MCP Extensions **thread entrypoint** (`openai/ui.entrypoints: [{type: "thread"}]`) with an MCP App. The host must actually support this in the installed desktop version. The first implementation milestone is to verify real panel placement, current-thread identity, lifecycle and operation without model quota. **Do not assume these are solved.**
 
 - [Integration PoC](docs/INTEGRATION_POC.md)
 - [OpenAI MCP Extensions spec](https://github.com/openai/mcp-extensions/blob/main/docs/spec.md)
