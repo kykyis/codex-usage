@@ -31,3 +31,6 @@ Run npm run check, npm test and npm run build on every completed change. Add foc
 4. Wire live data, model catalog and package for installation.
 
 Never claim that milestone 1 works until verified in Codex Desktop.
+
+## Distribution
+Install through Git-backed marketplace from prebuilt release artifacts, without npm or local build for end users. See analytics docs/DISTRIBUTION.md. The temporary dependency-free stdio probe is not a production MCP SDK replacement.
