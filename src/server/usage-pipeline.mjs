@@ -1,3 +1,6 @@
+import { createHash } from "node:crypto";
+import { lstat, realpath, open } from "node:fs/promises";
+import { constants } from "node:fs";
 import { readStateMetadata } from "./state-metadata.mjs";
 import { discoverSessions, readSession } from "./session-reader.mjs";
 import { reconcileSessions } from "./session-metadata.mjs";
@@ -6,15 +9,15 @@ import { createSessionIndex } from "../../dist/src/core/session-index.js";
 import { aggregateUsage } from "../../dist/src/core/aggregate.js";
 
 // Internal API only. No user-supplied filesystem paths.
-export async function collectUsage(home) {
+export async function collectUsage(home, readCached) {
   const streams = [];
   let readFailures = 0, discoveryFailed = false;
   try {
     for await (const file of discoverSessions(home)) {
       const events = [];
       try {
-        const result = await readSession(file, createTokenParser, event => events.push(event), parseResponseUsage);
-        streams.push({...result, events});
+        const result = readCached ? await readCached(file) : {...await readSession(file, createTokenParser, event => events.push(event), parseResponseUsage),events};
+        streams.push({...result,metadata:result.metadata ? {...result.metadata}:null});
       } catch {
         // Never expose filesystem paths or raw error messages.
         readFailures++;
@@ -66,6 +69,50 @@ export function applyAgentFallback(snapshot, knownParents) {
     const role = roles.get(event.sessionId);
     if (role) event.role = role;
   }
+}
+
+// Cache is process-local, scoped to one home, and replaced on every discovery.
+export function createIncrementalCollector(home) {
+  let cache = new Map(), pending;
+  const metrics = {hits:0,fullReads:0,appendReads:0};
+  const identity = s => [s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs].join(":");
+  async function signature(file, offset) {
+    if (await realpath(file.path) !== file.path) throw new Error("Unsafe session file");
+    const h = await open(file.path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    try {
+      const st=await h.stat();
+      if (!st.isFile() || st.size<offset) throw new Error("Changed session file");
+      const size=Math.min(4096,offset), first=Buffer.alloc(size), last=Buffer.alloc(size);
+      if ((await h.read(first,0,size,0)).bytesRead!==size ||
+          (await h.read(last,0,size,offset-size)).bytesRead!==size) throw new Error("Changed session file");
+      // Hash only boundary samples, never retain conversation bytes.
+      return createHash("sha256").update(first).update(last).digest("hex");
+    } finally {await h.close()}
+  }
+  async function scan() {
+    const next=new Map();
+    const snapshot=await collectUsage(home,async file=>{
+      const st=await lstat(file.path);
+      if (!st.isFile() || await realpath(file.path)!==file.path) throw new Error("Unsafe session file");
+      const old=cache.get(file.path), key=identity(st);
+      if(old?.key===key){metrics.hits++;next.set(file.path,old);return old.result}
+      const plain=!file.path.endsWith(".zst");
+      let checkpoint=plain?{}:undefined;
+      if(plain && old?.checkpoint && st.dev===old.dev && st.ino===old.ino && st.size>old.size &&
+          await signature(file,old.checkpoint.offset)===old.signature){
+        checkpoint=old.checkpoint;metrics.appendReads++;
+      }else metrics.fullReads++;
+      const events=[];
+      const result={...await readSession(file,createTokenParser,e=>events.push(e),parseResponseUsage,checkpoint),events};
+      const sig=checkpoint?await signature(file,checkpoint.offset):undefined;
+      const after=await lstat(file.path);
+      if(identity(after)===key)next.set(file.path,{key,dev:st.dev,ino:st.ino,size:st.size,checkpoint,signature:sig,result});
+      return result;
+    });
+    cache=next;
+    return snapshot;
+  }
+  return {metrics,collect(){if(!pending)pending=scan().finally(()=>{pending=undefined});return pending}};
 }
 
 const periods = new Map([

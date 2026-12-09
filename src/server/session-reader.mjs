@@ -34,7 +34,7 @@ export async function* discoverSessions(home = process.env.CODEX_HOME || join(ho
   }
 }
 
-export async function readSession(file, createParser, onUsage, parseResponseUsage) {
+export async function readSession(file, createParser, onUsage, parseResponseUsage, checkpoint) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -45,22 +45,37 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
-    const parse = createParser();
-    let metadata = null, model, gaps = 0, boundary, context = null;
-    const legacy = [], responses = [], seen = new Map(), turnModels = new Map();
-    const conflicts = new Set();
-    let hasLegacy = false;
-    stream = handle.createReadStream({autoClose:false});
+    const parse = checkpoint?.parse ?? createParser();
+    let {metadata = null, model, gaps = 0, boundary, context = null, hasLegacy = false} = checkpoint ?? {};
+    const {legacy = [], responses = [], seen = new Map(), turnModels = new Map(), conflicts = new Set()} = checkpoint ?? {};
+    const incremental = checkpoint !== undefined;
+    const start = checkpoint?.offset ?? 0;
+    let end = stat.size;
+    if (incremental) {
+      if (path.endsWith(".zst") || start > end) throw new Error("Invalid checkpoint");
+      // Only commit complete newline-terminated records; never retain raw tails.
+      const buf = Buffer.alloc(65536);
+      let found = false;
+      while (end > start && !found) {
+        const pos = Math.max(start,end-buf.length);
+        const {bytesRead} = await handle.read(buf,0,end-pos,pos);
+        if (bytesRead !== end-pos) throw new Error("File changed during scan");
+        const i = buf.subarray(0,bytesRead).lastIndexOf(10);
+        if (i >= 0) { end = pos+i+1; found=true; } else end=pos;
+      }
+    }
+    stream = end > start ? handle.createReadStream({autoClose:false,start,end:end-1}) : null;
     if (path.endsWith(".zst")) {
       if (typeof zlib.createZstdDecompress !== "function") throw new Error("Zstandard unavailable");
       decoded = zlib.createZstdDecompress();
       // Attach rejection handler immediately; await before emitting any usage.
       completion = pipeline(stream,decoded).then(()=>null,error=>error);
     }
-    reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
-    for await (const line of reader) {
+    if (stream) reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
+    for await (const line of reader ?? []) {
       let record;
       try { record = JSON.parse(line); } catch { gaps++; continue; }
+      if (!record || typeof record !== "object") { gaps++; continue; }
       const payload = record?.payload;
       if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
         metadata = extractSessionMetadata(payload);
@@ -107,6 +122,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
       const error = await completion;
       if (error) throw error;
     }
+    if (incremental) Object.assign(checkpoint,{parse,metadata,model,gaps,boundary,context,hasLegacy,legacy,responses,seen,turnModels,conflicts,offset:end});
     const valid = responses.filter(r=>!conflicts.has(r.id)).map(r=>r.event);
     // A match must be unique in both directions. Preserve legacy timestamps and totals.
     const keys = ["input","cached","output","reasoning"];
