@@ -7,3 +7,6 @@ Candidate session_meta.source.subagent.thread_spawn parent_thread_id and agent_r
 
 ## Third slice
 usage-pipeline.mjs connects discovery, reader, parser, reconciliation, session index and aggregation. Internal snapshot and query APIs; no MCP exposure yet. Rolling periods use fixed durations (year=365 days); All time starts at earliest selected event or now-1ms for empty data. Failed files are excluded with sanitized coverage counters. Missing home is unavailable. Coverage remains incomplete; context is null. Full scan and buffered events are development-only, not suitable for 3-second polling. Two end-to-end synthetic tests added. Runtime packaging and real log validation pending.
+
+## 0.8.0 Desktop smoke acceptance (2026-12-09)
+User screenshots confirm installed release renders non-mock local statistics in Session, Project and Global, All time and 12 hours. Model IDs gpt-6.2-sol and codex-auto-review are observed. Main agent and Unknown roles appear; auto-review usage matches Unknown totals in shown project/global views, but parent linkage and role semantics remain unverified. Context unavailable as designed. Absolute accuracy, complete coverage, recursive descendants, refresh cadence and CI are not yet verified. Next: incremental collector, sanitized schema diagnostics, context snapshot and role attribution. No raw user logs or screenshots committed.
