@@ -4,6 +4,8 @@ import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve, relative, isAbsolute, sep } from "node:path";
 import { createInterface } from "node:readline";
+import * as zlib from "node:zlib";
+import { pipeline } from "node:stream/promises";
 
 const inside = (root, path) => {
   const rel = relative(root, path);
@@ -26,7 +28,7 @@ export async function* discoverSessions(home = process.env.CODEX_HOME || join(ho
         const path = join(current,entry.name);
         if (entry.isSymbolicLink()) continue;
         if (entry.isDirectory()) pending.push(path);
-        else if (entry.isFile() && /^rollout-.*\.jsonl$/.test(entry.name)) yield {root:dir,path};
+        else if (entry.isFile() && /^rollout-.*\.jsonl(?:\.zst)?$/.test(entry.name)) yield {root:dir,path};
       }
     }
   }
@@ -38,6 +40,8 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
   let stream;
   let reader;
+  let decoded;
+  let completion;
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
@@ -46,8 +50,14 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     const legacy = [], responses = [], seen = new Map(), turnModels = new Map();
     const conflicts = new Set();
     let hasLegacy = false;
-    stream = handle.createReadStream({autoClose:false,encoding:"utf8"});
-    reader = createInterface({input:stream,crlfDelay:Infinity});
+    stream = handle.createReadStream({autoClose:false});
+    if (path.endsWith(".zst")) {
+      if (typeof zlib.createZstdDecompress !== "function") throw new Error("Zstandard unavailable");
+      decoded = zlib.createZstdDecompress();
+      // Attach rejection handler immediately; await before emitting any usage.
+      completion = pipeline(stream,decoded).then(()=>null,error=>error);
+    }
+    reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
     for await (const line of reader) {
       let record;
       try { record = JSON.parse(line); } catch { gaps++; continue; }
@@ -93,6 +103,10 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
         legacy.push({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
       }
     }
+    if (completion) {
+      const error = await completion;
+      if (error) throw error;
+    }
     const valid = responses.filter(r=>!conflicts.has(r.id)).map(r=>r.event);
     // A match must be unique in both directions. Preserve legacy timestamps and totals.
     const keys = ["input","cached","output","reasoning"];
@@ -124,5 +138,5 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     if (hasLegacy) gaps += valid.length-matched.size;
     for (const event of selected) await onUsage(event);
     return {metadata,gaps,events:selected.length,context};
-  } finally { reader?.close(); stream?.destroy(); await handle.close(); }
+  } finally { reader?.close(); decoded?.destroy(); stream?.destroy(); if (completion) await completion; await handle.close(); }
 }

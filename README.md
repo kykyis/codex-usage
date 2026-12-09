@@ -1,5 +1,3 @@
-# Codex Usage 0.8.1
+# Codex Usage 0.8.2
 
-Install via the Git marketplace on the release branch. Requires Node >=22.13.0 for SQLite support. Local read-only preview; coverage remains partial. Source: https://github.com/kykyis/codex-usage/commit/7c1f636a52dce4d19a1060d783455d474037a7d8
-
-See source README and security documentation for details.
+Install via Git marketplace, release branch. Node >=22.15.0. Supports plain and Zstandard-compressed active and archived rollouts. Deleted history is not retained. Coverage remains partial. Source: https://github.com/kykyis/codex-usage/commit/e909a5ede97d6ca3c7cdc9ad09f7e1d22e0ca9ba
