@@ -25,3 +25,15 @@ test("conflicting metadata is excluded even when longest copy lacks it",()=>{
  const r=reconcileSessions([stream([event(1),event(2)],{id:"a"}),stream([],{id:"a",cwd:"/p"}),stream([],{id:"a",cwd:"/q"})]);
  assert.equal(r.coverage.conflicts,1);
 });
+
+test("guardian uses top-level parent and explicit source role",()=>{
+ const meta=extractSessionMetadata({id:"g",cwd:"/p",parent_thread_id:"a",source:{subagent:{other:"guardian"}}});
+ assert.deepEqual(meta,{id:"g",cwd:"/p",parentId:"a",role:"guardian"});
+ const result=reconcileSessions([stream([]),stream([{...event(1),sessionId:"g"}],meta)]);
+ assert.deepEqual(result.edges,[{parentId:"a",childId:"g"}]);
+ assert.equal(result.events[0].role,"guardian");
+});
+test("explicit child role takes precedence and child is not main",()=>{
+ assert.equal(extractSessionMetadata({id:"b",parent_thread_id:"a",agent_role:"explorer",source:"vscode"}).role,"explorer");
+ assert.equal(extractSessionMetadata({id:"b",parent_thread_id:"a",source:"vscode"}).role,undefined);
+});
