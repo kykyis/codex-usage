@@ -1,0 +1,24 @@
+# Security and privacy inventory
+
+## Current (bootstrap)
+
+No Codex filesystem reads or writes. No auth access. No external network calls in application code. No child processes. No runtime telemetry. The developer can run `npm install` to install build tooling; package installation can use the configured npm registry.
+
+## Proposed read-only allowlist for later milestones
+
+| Source | Intended fields | Why |
+| --- | --- | --- |
+| `$CODEX_HOME/sessions/` | Usage counters, timestamps, thread ID, project metadata | Current usage |
+| `$CODEX_HOME/archived_sessions/` | Usage counters and metadata | Historical usage |
+| `$CODEX_HOME/state_*.sqlite` | Thread metadata, agent edges (if supported) | Project and recursive agent grouping |
+
+Default `CODEX_HOME=~/.codex`. Actual paths and capabilities are **unverified**. No `auth.json`/API keys/OAuth. JSONL can contain prompts, responses, tool outputs and code, but only allowlisted analytics fields may be extracted; never retain raw conversations.
+
+## Future extension constraints
+
+- No arbitrary paths passed through MCP calls; canonicalize/validate read paths and symlinks.
+- All access read-only. Source files are never modified.
+- No analytics endpoints, CDN assets or external network calls from the plugin.
+- If an official Codex model catalog API is used, note that the Codex host may perform its own remote requests.
+- Any locally persisted preferences, caches, subprocesses and read paths must be added to README before enabling them.
+- No claims of OS-level sandboxing without proof.
