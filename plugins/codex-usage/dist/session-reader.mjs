@@ -34,7 +34,7 @@ export async function* discoverSessions(home = process.env.CODEX_HOME || join(ho
   }
 }
 
-export async function readSession(file, createParser, onUsage, parseResponseUsage, checkpoint) {
+export async function readSession(file, createParser, onUsage, parseResponseUsage, checkpoint, onBytes = ()=>{}) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -59,12 +59,14 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
       while (end > start && !found) {
         const pos = Math.max(start,end-buf.length);
         const {bytesRead} = await handle.read(buf,0,end-pos,pos);
+        onBytes(bytesRead);
         if (bytesRead !== end-pos) throw new Error("File changed during scan");
         const i = buf.subarray(0,bytesRead).lastIndexOf(10);
         if (i >= 0) { end = pos+i+1; found=true; } else end=pos;
       }
     }
     stream = end > start ? handle.createReadStream({autoClose:false,start,end:end-1}) : null;
+    if (stream) stream.on("data",chunk=>onBytes(chunk.length));
     if (path.endsWith(".zst")) {
       if (typeof zlib.createZstdDecompress !== "function") throw new Error("Zstandard unavailable");
       decoded = zlib.createZstdDecompress();

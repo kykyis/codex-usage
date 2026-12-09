@@ -74,7 +74,9 @@ export function applyAgentFallback(snapshot, knownParents) {
 // Cache is process-local, scoped to one home, and replaced on every discovery.
 export function createIncrementalCollector(home) {
   let cache = new Map(), pending;
-  const metrics = {hits:0,fullReads:0,appendReads:0};
+  const metrics = {hits:0,fullReads:0,appendReads:0,bytesRead:0,scans:0};
+  let lastScan=null;
+  const diagnostics=()=>({totals:{...metrics},lastScan: lastScan&&{...lastScan},cachedFiles:cache.size,cachedEvents:[...cache.values()].reduce((n,e)=>n+e.result.events.length,0),heapUsedBytes:process.memoryUsage().heapUsed});
   const identity = s => [s.dev,s.ino,s.size,s.mtimeMs,s.ctimeMs].join(":");
   async function signature(file, offset) {
     if (await realpath(file.path) !== file.path) throw new Error("Unsafe session file");
@@ -83,13 +85,15 @@ export function createIncrementalCollector(home) {
       const st=await h.stat();
       if (!st.isFile() || st.size<offset) throw new Error("Changed session file");
       const size=Math.min(4096,offset), first=Buffer.alloc(size), last=Buffer.alloc(size);
-      if ((await h.read(first,0,size,0)).bytesRead!==size ||
-          (await h.read(last,0,size,offset-size)).bytesRead!==size) throw new Error("Changed session file");
+      const a=await h.read(first,0,size,0), b=await h.read(last,0,size,offset-size);
+      metrics.bytesRead+=a.bytesRead+b.bytesRead;
+      if (a.bytesRead!==size || b.bytesRead!==size) throw new Error("Changed session file");
       // Hash only boundary samples, never retain conversation bytes.
       return createHash("sha256").update(first).update(last).digest("hex");
     } finally {await h.close()}
   }
   async function scan() {
+    const started=performance.now(), before={...metrics};
     const next=new Map();
     const snapshot=await collectUsage(home,async file=>{
       const st=await lstat(file.path);
@@ -103,16 +107,18 @@ export function createIncrementalCollector(home) {
         checkpoint=old.checkpoint;metrics.appendReads++;
       }else metrics.fullReads++;
       const events=[];
-      const result={...await readSession(file,createTokenParser,e=>events.push(e),parseResponseUsage,checkpoint),events};
+      const result={...await readSession(file,createTokenParser,e=>events.push(e),parseResponseUsage,checkpoint,n=>{metrics.bytesRead+=n}),events};
       const sig=checkpoint?await signature(file,checkpoint.offset):undefined;
       const after=await lstat(file.path);
       if(identity(after)===key)next.set(file.path,{key,dev:st.dev,ino:st.ino,size:st.size,checkpoint,signature:sig,result});
       return result;
     });
     cache=next;
+    metrics.scans++;
+    lastScan={durationMs:Math.round((performance.now()-started)*100)/100,...Object.fromEntries(Object.keys(metrics).map(k=>[k,metrics[k]-before[k]]))};
     return snapshot;
   }
-  return {metrics,collect(){if(!pending)pending=scan().finally(()=>{pending=undefined});return pending}};
+  return {metrics,diagnostics,async fullReload(){if(pending)await pending;cache.clear();return this.collect()},collect(){if(!pending)pending=scan().finally(()=>{pending=undefined});return pending}};
 }
 
 const periods = new Map([
