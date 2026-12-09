@@ -1,3 +1,4 @@
+import { readStateMetadata } from "./state-metadata.mjs";
 import { discoverSessions, readSession } from "./session-reader.mjs";
 import { reconcileSessions } from "./session-metadata.mjs";
 import { createTokenParser, parseResponseUsage } from "../../dist/src/core/token-parser.js";
@@ -20,8 +21,19 @@ export async function collectUsage(home) {
       }
     }
   } catch { discoveryFailed = true; }
+  const state = await readStateMetadata(home);
+  for (const stream of streams) {
+    const meta = stream.metadata;
+    if (!meta) continue;
+    const row = state.threads.get(meta.id);
+    const parent = state.parents.get(meta.id);
+    if (parent && !meta.parentId) meta.parentId = parent;
+    if (row?.agent_role && (!meta.role || meta.role === "Main agent")) meta.role = row.agent_role;
+    else if (meta.parentId && meta.role === "Main agent") delete meta.role;
+    if (!meta.cwd && row?.cwd) meta.cwd = row.cwd;
+  }
   const snapshot = reconcileSessions(streams);
-  return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed}};
+  return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed,stateAvailable:state.available}};
 }
 
 const periods = new Map([
