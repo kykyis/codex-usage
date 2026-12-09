@@ -1,0 +1,3 @@
+# Local collector — 0.8.0 first slice
+
+Internal, not wired to MCP or UI. Uses Node built-ins; discovers rollout-*.jsonl under CODEX_HOME/sessions and archived_sessions only. Reads streams from the beginning, extracts session ID, cwd, candidate turn_context.model and normalized usage. No raw conversation retention. Symlinks skipped/rejected, regular files only; checks are best effort and not an OS sandbox or race-proof against concurrent directory replacement. No SQLite yet. Actual log format and model attribution remain unverified. Full scan, final unterminated line handling, cross-file deduplication, bounded line size, coverage reporting, incremental offsets and project/agent resolution need further work before enabling live totals. No release change.
