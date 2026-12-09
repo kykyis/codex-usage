@@ -1,6 +1,6 @@
 {
   "name": "codex-usage",
-  "version": "0.9.1",
+  "version": "1.0.0",
   "private": true,
   "description": "Local-first Codex usage analytics — bootstrap",
   "type": "module",

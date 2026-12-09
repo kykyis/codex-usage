@@ -44,3 +44,7 @@ Agent graph uses JSONL and optional read-only state_5.sqlite metadata; response 
 ## 0.8.2 — compressed rollouts
 
 Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.zst. Native Node Zstandard streaming (Node >=22.15.0) requires no external process, temporary files or additional dependency. Failed decompression excludes the entire file and increments readFailures. Existing thread reconciliation deduplicates copies across formats. Physically deleted history is intentionally not retained. Coverage remains partial.
+
+## 1.0.0 model awareness
+
+For Session periods up to seven days, launches the official `codex app-server --listen stdio://` executable from PATH (no shell), sends initialize/initialized/model/list only, and terminates the child after completion or five seconds. Catalog is in memory for one hour; failed requests retry after one minute. Reads catalog id, model, displayName, hidden and upgrade only. No direct plugin network requests or credential reads; the official child may use its normal configuration, credentials, local storage and service requests. Catalog is not proof of account entitlement. Missing CLI, unsupported names or unavailable catalog suppress warnings. No inference turns or automatic model switching. Desktop catalog integration remains to be verified.

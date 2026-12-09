@@ -1,3 +1,8 @@
+# 1.0.0
+
+- Model awareness: explicit same-class catalog upgrades in Session periods up to seven days; fail closed on unavailable catalog.
+- Incremental collector manually validated on 88 rollouts, 3575 events, 52 scans. Full reload 730.70–839.74 ms; unchanged scans 9.18–22.39 ms; append 17.96–23.69 ms. Three forced reloads; 352 full reads total. Short heap observation only; no end-to-end benchmark.
+
 
 ## 0.8.1
 - Recursive agent graph with SQLite fallback.
