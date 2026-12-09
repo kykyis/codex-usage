@@ -78,15 +78,20 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
         legacy.push({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
       }
     }
-    // Prefer response records only when their token categories cover the
-    // cumulative stream. Otherwise retain legacy accounting, never add both.
+    // Match individual deltas in stream order. Keep unmatched legacy usage.
+    // Never add unmatched response records to an existing cumulative stream.
     const keys = ["input","cached","output","reasoning"];
-    const sums = events => keys.map(k=>events.reduce((sum,e)=>sum+e.tokens[k],0));
-    const a = sums(legacy), b = sums(responses);
-    const useResponses = responses.length > 0 && !responseInvalid &&
-      a.every((value,i)=>b[i]>=value);
-    const selected = useResponses ? responses : legacy;
-    if (responseInvalid || responses.length && !useResponses) gaps++;
+    let cursor = 0;
+    const selected = legacy.length ? legacy.map(event => {
+      if (responseInvalid) return event;
+      const candidate = responses[cursor];
+      if (!candidate || candidate.timestamp > event.timestamp ||
+          event.timestamp-candidate.timestamp > 5000 ||
+          !keys.every(k=>candidate.tokens[k]===event.tokens[k])) return event;
+      cursor++;
+      return candidate;
+    }) : responseInvalid ? [] : responses;
+    if (responseInvalid || legacy.length && cursor !== responses.length) gaps++;
     for (const event of selected) await onUsage(event);
     return {metadata,gaps,events:selected.length};
   } finally { reader?.close(); stream?.destroy(); await handle.close(); }
