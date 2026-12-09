@@ -28,3 +28,6 @@ The probe reads stdin and writes stdout using newline-delimited JSON-RPC. It ser
 
 ## 0.0.3 diagnostic
 Extracts only threadId/thread_id from host tool request metadata and returns it to the local UI. No persistence, logging or filesystem access. Direct calls use the existing parent-host message channel.
+
+## 0.8.0 development collector (not enabled in release)
+Reads rollout-*.jsonl under sessions and archived_sessions using internal CODEX_HOME configuration. Extracts session ID, cwd, candidate model and usage counters; raw lines transiently pass through JSON parsing. No SQLite, writes, network or subprocesses. Symlink checks are best effort, not a sandbox. See LOCAL_COLLECTOR.md for outstanding safeguards.
