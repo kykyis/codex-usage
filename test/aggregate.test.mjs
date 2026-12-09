@@ -8,7 +8,7 @@ test("scope, half-open time window and bucket boundaries reconcile",()=>{
  assert.deepEqual(a.buckets.map(b=>b.tokens.total),[100,200]);
  assert.deepEqual(a.agents.map(b=>b.tokens.total),[200,100]);
  assert.deepEqual(a.models.map(b=>b.tokens.total),[200,100]);
- assert.equal(a.cacheHitRatio,800/9);
+ assert.ok(Math.abs(a.cacheHitRatio-800/9)<1e-10);
 });
 test("unknown metadata remains visible",()=>{
  const a=aggregateUsage([e("a",1)],new Set(["a"]),0,10,1);
