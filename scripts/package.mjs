@@ -11,6 +11,7 @@ if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pkg.version)) throw Error
 const sha = execFileSync("git", ["rev-parse","HEAD"], {cwd:root,encoding:"utf8"}).trim();
 await rm(out,{recursive:true,force:true});
 await mkdir(join(plugin,"src/server"),{recursive:true});
+await cp(join(root,"src/collector"),join(plugin,"src/collector"),{recursive:true});
 await cp(join(root,"src/shared"),join(plugin,"src/shared"),{recursive:true});
 await cp(join(root,"src/ui"),join(plugin,"src/ui"),{recursive:true});
 await mkdir(join(plugin,"dist/src/core"),{recursive:true});
