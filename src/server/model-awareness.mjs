@@ -1,9 +1,10 @@
+import { periods as periodConfig } from "../shared/usage-config.mjs";
 import { lstat, realpath, open } from "node:fs/promises";
 import { constants } from "node:fs";
 import { homedir } from "node:os";
 import { resolve, join } from "node:path";
 
-const periods = new Set(["1 hour","3 hours","12 hours","24 hours","7 days"]);
+const periods = new Set(periodConfig.filter(p => p.duration !== null && p.duration <= 604800000).map(p => p.label));
 export const eligible = ({scope,period}) => scope === "Session" && periods.has(period);
 const maxAge=3600000, maxBytes=2_000_000;
 function family(name) {

@@ -32,6 +32,9 @@ try {
  const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
  assert.ok(script);
  new Script(script);
+ assert.equal(html,readFileSync(join(plugin,"dist/ui/index.html"),"utf8"));
+ assert.doesNotMatch(html,/<(?:script|link)\b[^>]*(?:src|href)=/i);
+ assert.doesNotMatch(html,/__VERSION__|<!-- (?:SCOPE|PERIOD|REFRESH)_OPTIONS -->/);
  assert.ok(script.includes("function createPolling"));
  const stats=replies.find(x=>x.id===4).result.structuredContent;
  assert.equal(stats.debug.lifecycle.collectorGeneration,1);
