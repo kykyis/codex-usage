@@ -53,3 +53,6 @@ Polling stops on observable hidden/Sleep/pagehide states; active visibility rest
 
 ## 1.0.2 — Dashboard states (development)
 Loading and refreshing are distinct; same-filter refresh keeps the last snapshot, while filter changes clear it and invalidate older responses by revision. Successful zero totals mean no recorded usage, not proof of complete history. Unavailable data clears the dashboard; transport errors/timeouts label retained data as previous and hide outdated-model warnings. Invalid responses are errors. No aggregation changes.
+
+## 1.0.2 — Compact token formatting (development)
+Token counts use K/M/B/T with up to two decimals, trailing zeros removed and promotion at rounded 1000. Exact chart tooltip counts are unchanged. Invalid or unsafe integer counts display a dash. T is the largest supported suffix; accounting is unchanged.
