@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtemp,mkdir,writeFile,appendFile,rename,rm} from "node:fs/promises";
+import {readSession} from "../src/server/session-reader.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
 import {collectUsage,createIncrementalCollector,queryUsage} from "../src/server/usage-pipeline.mjs";
@@ -66,5 +67,33 @@ test("long unterminated tail spanning read blocks is deferred until newline",asy
   await appendFile(p,"\n");
   assert.deepEqual((await c.collect()).events.map(e=>e.tokens.total),[42]);
   assert.deepEqual((await c.collect()).events.map(e=>e.tokens.total),[42]);
+ }finally{await rm(home,{recursive:true,force:true})}
+});
+
+test("mutation during read retries from scratch; repeated failures evict cache and recover",async()=>{
+ const home=await mkdtemp(join(tmpdir(),"usage-mutation-"));
+ try{
+  await mkdir(join(home,"sessions"));
+  const p=join(home,"sessions","rollout-a.jsonl");
+  const meta=JSON.stringify({type:"session_meta",payload:{id:"a"}})+"\n";
+  const token=n=>JSON.stringify({type:"event_msg",timestamp:"2026-12-09T12:00:00Z",payload:{type:"token_count",info:{total_token_usage:{input_tokens:n,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0}}}})+"\n";
+  let mode="normal",calls=0;
+  const c=createIncrementalCollector(home,{read:async(...args)=>{
+   calls++;
+   const result=await readSession(...args);
+   if(mode==="append"){mode="normal";await appendFile(p,token(30))}
+   else if(mode==="fail")throw Error("Injected read failure");
+   return result;
+  }});
+  const sum=s=>s.events.reduce((n,e)=>n+e.tokens.total,0);
+  await writeFile(p,meta+token(10));assert.equal(sum(await c.collect()),10);
+  await appendFile(p,token(20));mode="append";calls=0;
+  assert.equal(sum(await c.collect()),30);assert.equal(calls,2);
+  assert.deepEqual((await c.collect()).events,(await collectUsage(home)).events);
+  await appendFile(p,token(40));mode="fail";calls=0;
+  const failed=await c.collect();assert.equal(calls,2);assert.equal(failed.coverage.readFailures,1);
+  assert.equal(c.diagnostics().cachedFiles,0);
+  mode="normal";assert.equal(sum(await c.collect()),40);
+  assert.deepEqual((await c.collect()).events,(await collectUsage(home)).events);
  }finally{await rm(home,{recursive:true,force:true})}
 });

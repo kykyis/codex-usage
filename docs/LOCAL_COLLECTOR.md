@@ -24,3 +24,6 @@ SQLite edges bridge missing rollout files without inventing usage. JSONL parent 
 ## 0.8.2 — compressed rollouts
 
 Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.zst. Native Node Zstandard streaming (Node >=22.15.0) requires no external process, temporary files or additional dependency. Failed decompression excludes the entire file and increments readFailures. Existing thread reconciliation deduplicates copies across formats. Physically deleted history is intentionally not retained. Coverage remains partial.
+
+### Concurrent file changes
+Plain JSONL readers defer unterminated records. The incremental collector retries a failed or changed read once from a fresh checkpoint, then reports a read failure and evicts the entry. Boundary hashes detect many rewrites but cannot prove an unchanged middle when a file grows; arbitrary in-place middle edits combined with append are outside the append-only optimization contract. No atomic snapshot across files is promised.
