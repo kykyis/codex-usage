@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createIncrementalCollector } from "../src/collector/incremental-collector.mjs";
+import { scopes, periods } from "../src/shared/usage-config.mjs";
 import { queryUsage } from "../src/server/usage-query.mjs";
 
 const baseline = await import(pathToFileURL(resolve(process.argv[2], "src/server/usage-pipeline.mjs")).href);
@@ -24,14 +25,18 @@ try {
   const archive = join(home, "archived_sessions", "rollout-a.jsonl");
   const old = baseline.createIncrementalCollector(home);
   const current = createIncrementalCollector(home);
-  const args = { scope: "Global", period: "All time" };
   const now = Date.parse("2026-12-10");
 
   async function compare(label, reload = false) {
     const a = await (reload ? old.fullReload() : old.collect());
     const b = await (reload ? current.fullReload() : current.collect());
     assert.deepEqual(b, a, label);
-    assert.deepEqual(queryUsage(b, args, now), baseline.queryUsage(a, args, now), label);
+    for (const scope of scopes) {
+      for (const period of periods) {
+        const args = { scope, period: period.label, activeId: "a" };
+        assert.deepEqual(queryUsage(b, args, now), baseline.queryUsage(a, args, now), label + ": " + scope + "/" + period.label);
+      }
+    }
     assert.deepEqual(current.metrics, old.metrics, label);
     console.log(JSON.stringify({ label, baseline: old.diagnostics().lastScan, current: current.diagnostics().lastScan }));
   }

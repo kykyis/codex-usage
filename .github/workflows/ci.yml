@@ -24,8 +24,7 @@ jobs:
       - run: node scripts/smoke-package.mjs
       - name: Compare collector with pre-refactor baseline
         run: |
-          git fetch --depth=1 origin 855ffdbc6f3743e4aa26c9934b155dfa94954f51
+          git fetch --depth=1 origin 75baf6cfb0a67ad92b45803415a186e67cedd314
           git worktree add --detach "$RUNNER_TEMP/collector-baseline" FETCH_HEAD
-          mkdir -p "$RUNNER_TEMP/collector-baseline/dist/src"
-          cp -R dist/src/core "$RUNNER_TEMP/collector-baseline/dist/src/"
+          node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/collector-baseline/tsconfig.json"
           node scripts/compare-collector.mjs "$RUNNER_TEMP/collector-baseline"

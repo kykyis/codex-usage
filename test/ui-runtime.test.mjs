@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../dist/ui/index.html", import.meta.url), "utf8");
@@ -118,4 +122,39 @@ test("embedded UI handles host error and retains previous data on refresh failur
   receive({ id: messages.at(-1).id, error: {} });
   assert.equal(nodes.get("status").dataset.state, "error");
   assert.equal(nodes.get("total").textContent, "3.7K");
+});
+
+test("production MCP response renders in the generated UI", () => {
+  const home = mkdtempSync(join(tmpdir(), "usage-ui-e2e-"));
+  try {
+    mkdirSync(join(home, "sessions"));
+    mkdirSync(join(home, "archived_sessions"));
+    const records = [
+      { type: "session_meta", payload: { id: "a", source: "cli" } },
+      { type: "turn_context", payload: { model: "<script>unsafe</script>" } },
+      { type: "event_msg", timestamp: new Date(Date.now() - 60000).toISOString(),
+        payload: { type: "token_count", info: { total_token_usage: {
+          input_tokens: 3000, cached_input_tokens: 2000, output_tokens: 700, reasoning_output_tokens: 400
+        } } } }
+    ];
+    writeFileSync(join(home, "sessions", "rollout-a.jsonl"), records.map(JSON.stringify).join("\n") + "\n");
+
+    const ui = fixture();
+    ui.receive({ id: 1, result: {} });
+    const request = ui.messages.at(-1);
+    const child = spawnSync(process.execPath, [fileURLToPath(new URL("../src/server/live-preview.mjs", import.meta.url))], {
+      encoding: "utf8", timeout: 10000, input: JSON.stringify(request) + "\n",
+      env: { ...process.env, CODEX_HOME: home }
+    });
+    assert.equal(child.status, 0, child.stderr);
+    const reply = JSON.parse(child.stdout.trim());
+    assert.equal(reply.result.structuredContent.total.total, 3700);
+    ui.receive(reply);
+    assert.equal(ui.nodes.get("status").dataset.state, "ready");
+    assert.equal(ui.nodes.get("total").textContent, "3.7K");
+    assert.equal(ui.nodes.get("chart").children.length, 20);
+    assert.equal(ui.nodes.get("models").children[0].children[0].children[0].textContent, "<script>unsafe</script>");
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+  }
 });
