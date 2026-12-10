@@ -19,3 +19,52 @@ test("incremental collector matches full scan across append, archive, rewrite an
   await rename(p,q);await check();await writeFile(q,meta+token(5));await check();await rm(q);await check();
  }finally{await rm(home,{recursive:true,force:true})}
 });
+
+test("partial records, concurrent collection, truncation and replacement preserve exact usage",async()=>{
+ const home=await mkdtemp(join(tmpdir(),"usage-races-"));
+ try {
+  await mkdir(join(home,"sessions"));
+  const p=join(home,"sessions","rollout-a.jsonl");
+  const meta=JSON.stringify({type:"session_meta",payload:{id:"a"}})+"\n";
+  const token=n=>JSON.stringify({type:"event_msg",timestamp:"2026-12-09T12:00:00Z",payload:{type:"token_count",info:{total_token_usage:{input_tokens:n,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0}}}});
+  const c=createIncrementalCollector(home);
+  const sum=s=>s.events.reduce((n,e)=>n+e.tokens.total,0);
+  const check=async expected=>{
+   const a=await c.collect(),b=await collectUsage(home);
+   assert.equal(sum(a),expected);assert.equal(sum(b),expected);
+   assert.deepEqual(a.events,b.events);assert.deepEqual(a.coverage,b.coverage);
+  };
+  await writeFile(p,meta+token(10)+"\n"+token(20).slice(0,30));
+  await check(10);
+  await appendFile(p,token(20).slice(30));await check(10);
+  await appendFile(p,"\n");await check(20);
+  await appendFile(p,token(30)+"\n");
+  const before=c.metrics.scans;
+  const a=c.collect(),b=c.collect();assert.equal(a,b);
+  assert.equal(sum(await a),30);assert.equal(c.metrics.scans,before+1);
+  await check(30);
+  await writeFile(p,meta+token(5)+"\n");await check(5);
+  await writeFile(p,meta+token(7)+"\n"+token(15)+"\n");await check(15);
+  const replacement=join(home,"replacement");
+  await writeFile(replacement,meta+token(9)+"\n");
+  await rename(replacement,p);await check(9);
+  await rm(p);await check(0);
+  assert.equal(c.diagnostics().cachedFiles,0);
+ }finally{await rm(home,{recursive:true,force:true})}
+});
+test("long unterminated tail spanning read blocks is deferred until newline",async()=>{
+ const home=await mkdtemp(join(tmpdir(),"usage-tail-"));
+ try{
+  await mkdir(join(home,"sessions"));
+  const p=join(home,"sessions","rollout-a.jsonl");
+  const meta=JSON.stringify({type:"session_meta",payload:{id:"a"}})+"\n";
+  const record=JSON.stringify({type:"event_msg",timestamp:"2026-12-09T12:00:00Z",padding:"x".repeat(150000),payload:{type:"token_count",info:{total_token_usage:{input_tokens:42,cached_input_tokens:0,output_tokens:0,reasoning_output_tokens:0}}}});
+  const c=createIncrementalCollector(home);
+  await writeFile(p,meta+record);
+  assert.equal((await c.collect()).events.length,0);
+  assert.equal((await collectUsage(home)).events.length,0);
+  await appendFile(p,"\n");
+  assert.deepEqual((await c.collect()).events.map(e=>e.tokens.total),[42]);
+  assert.deepEqual((await c.collect()).events.map(e=>e.tokens.total),[42]);
+ }finally{await rm(home,{recursive:true,force:true})}
+});

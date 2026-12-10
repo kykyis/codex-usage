@@ -51,8 +51,8 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     const incremental = checkpoint !== undefined;
     const start = checkpoint?.offset ?? 0;
     let end = stat.size;
-    if (incremental) {
-      if (path.endsWith(".zst") || start > end) throw new Error("Invalid checkpoint");
+    if (incremental && (path.endsWith(".zst") || start > end)) throw new Error("Invalid checkpoint");
+    if (!path.endsWith(".zst")) {
       // Only commit complete newline-terminated records; never retain raw tails.
       const buf = Buffer.alloc(65536);
       let found = false;
