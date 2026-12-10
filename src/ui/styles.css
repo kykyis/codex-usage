@@ -74,7 +74,6 @@ section { border-bottom: 1px solid var(--line); padding: 13px 0; }
 .entry .row > :last-child { text-align: right; flex-shrink: 0; max-width: 60%; }
 .entry .track { margin: 4px 0; }
 .warning { color: var(--warn); margin-top: 12px; line-height: 1.5; }
-.legend { display: flex; gap: 4px 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
 #chart { width: 100%; height: auto; max-height: 200px; display: block; margin: 8px 0; }
 #chart g:focus { outline: none; }
 #chart g:focus-visible rect, #chart g[data-pinned=true] rect { stroke: var(--fg); stroke-width: 1px; vector-effect: non-scaling-stroke; }

@@ -23,6 +23,15 @@ let activeTooltipAnchor = null;
 let pinned = false;
 let pinnedKey = null;
 let restoreKey = null;
+let repositionPinned = null;
+
+function viewportChanged() {
+  if (pinned) repositionPinned?.();
+  else hideTooltip();
+}
+
+window.addEventListener("scroll", viewportChanged, { capture: true, passive: true });
+window.addEventListener("resize", viewportChanged);
 
 export function beginTooltipRender() {
   restoreKey = pinnedKey;
@@ -43,6 +52,7 @@ export function hideTooltip() {
   activeTooltipAnchor = null;
   pinned = false;
   pinnedKey = null;
+  repositionPinned = null;
   const tip = $("tooltip");
   tip.hidden = true;
   tip.replaceChildren();
@@ -53,17 +63,23 @@ export function bindTooltip(anchor, content, description, key = null) {
   function position(event) {
     const tip = $("tooltip");
     const rect = anchor.getBoundingClientRect();
-    const bounds = tip.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
     const height = document.documentElement.clientHeight;
+    if (pinned && (rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width)) {
+      tip.hidden = true;
+      return;
+    }
+    tip.hidden = false;
+    const size = tip.getBoundingClientRect();
     const pointer = !pinned && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY);
     const x = pointer ? event.clientX : (rect.left + rect.right) / 2;
     const y = pointer ? event.clientY : rect.top;
-    const gap = 6;
-    const left = pointer ? (x + gap + bounds.width <= width - 8 ? x + gap : x - gap - bounds.width) : x - bounds.width / 2;
-    const top = pointer ? (y + gap + bounds.height <= height - 8 ? y + gap : y - gap - bounds.height) : y - gap - bounds.height;
-    tip.style.left = Math.max(8, Math.min(left, width - bounds.width - 8)) + "px";
-    tip.style.top = Math.max(8, Math.min(top, height - bounds.height - 8)) + "px";
+    const gap = 4;
+    const left = x - size.width / 2;
+    const above = y - gap - size.height;
+    const top = above >= 8 ? above : (pointer ? y : rect.bottom) + gap;
+    tip.style.left = Math.max(8, Math.min(left, width - size.width - 8)) + "px";
+    tip.style.top = Math.max(8, Math.min(top, height - size.height - 8)) + "px";
   }
   function show(event) {
     if (pinned && activeTooltipAnchor !== anchor) return;
@@ -95,6 +111,7 @@ export function bindTooltip(anchor, content, description, key = null) {
     show();
     pinned = true;
     pinnedKey = key;
+    repositionPinned = () => position();
     anchor.setAttribute("data-pinned", "true");
     position();
   }
@@ -106,5 +123,7 @@ export function bindTooltip(anchor, content, description, key = null) {
       event.preventDefault();
       toggle();
     }
-  });  if (key !== null && key === restoreKey) toggle();
+  });
+
+  if (key !== null && key === restoreKey) toggle();
 }

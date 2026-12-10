@@ -101,6 +101,7 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
   assert.equal(nodes.get("tooltip").hidden, false);
   assert.equal(nodes.get("tooltip").children.at(-1).children[0].textContent, "Total");
   assert.equal(nodes.has("chartHint"), false);
+  assert.equal(nodes.has("legend"), false);
   bar.listeners.get("blur")();
   assert.equal(nodes.get("tooltip").hidden, true);
 
@@ -216,10 +217,11 @@ test("chart tooltip follows pointer and pins until toggled or escaped", () => {
   const bar = ui.nodes.get("chart").children[0];
   const tip = ui.nodes.get("tooltip");
   bar.listeners.get("mouseenter")({ clientX: 30, clientY: 100 });
-  assert.equal(tip.style.left, "36px");
-  assert.equal(tip.style.top, "106px");
+  assert.equal(tip.style.left, "8px");
+  assert.equal(tip.style.top, "46px");
   bar.listeners.get("mousemove")({ clientX: 40, clientY: 110 });
-  assert.equal(tip.style.left, "46px");
+  assert.equal(tip.style.left, "8px");
+  assert.equal(tip.style.top, "56px");
   bar.listeners.get("click")();
   assert.equal(bar["data-pinned"], "true");
   const top = tip.style.top;
@@ -246,4 +248,34 @@ test("pinned chart slot survives refresh and dismisses on outside click", () => 
   assert.equal(ui.nodes.get("tooltip").hidden, false);
   ui.listeners.get("click")({ target: ui.nodes.get("total") });
   assert.equal(ui.nodes.get("tooltip").hidden, true);
+});
+
+test("tooltip scroll and resize lifecycle tracks pinned anchor and hides hover", () => {
+  const ui = fixture();
+  ui.receive({ id: 1, result: {} });
+  ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
+  const bar = ui.nodes.get("chart").children[0];
+  const tip = ui.nodes.get("tooltip");
+  bar.listeners.get("mouseenter")({ clientX: 160, clientY: 100 });
+  assert.equal(tip.style.left, "85px");
+  ui.listeners.get("scroll")();
+  assert.equal(tip.hidden, true);
+  const info = ui.nodes.get("metrics").children[0].children[0].children.at(-1);
+  info.listeners.get("mouseenter")({ clientX: 310, clientY: 20 });
+  assert.equal(tip.style.left, "162px");
+  assert.equal(tip.style.top, "24px");
+  ui.listeners.get("resize")();
+  assert.equal(tip.hidden, true);
+  bar.listeners.get("click")();
+  bar.getBoundingClientRect = () => ({ left: 20, right: 170, top: 300, bottom: 320 });
+  ui.listeners.get("scroll")();
+  assert.equal(tip.style.top, "246px");
+  bar.getBoundingClientRect = () => ({ left: 20, right: 170, top: -50, bottom: -30 });
+  ui.listeners.get("scroll")();
+  assert.equal(tip.hidden, true);
+  assert.equal(bar["data-pinned"], "true");
+  bar.getBoundingClientRect = () => ({ left: 20, right: 170, top: 100, bottom: 120 });
+  ui.listeners.get("scroll")();
+  assert.equal(tip.hidden, false);
+  assert.equal(tip.style.top, "46px");
 });

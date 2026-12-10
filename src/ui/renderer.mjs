@@ -33,7 +33,6 @@ function renderMetrics(data) {
   $("total").textContent = fmt(total);
   $("stack").replaceChildren();
   $("metrics").replaceChildren();
-  $("legend").replaceChildren();
 
   names.forEach((name, i) => {
     bar($("stack"), total ? 100 * values[i] / total : 0, colors[i]);
@@ -56,9 +55,6 @@ function renderMetrics(data) {
 
     row.append(label, el("strong", fmt(values[i])));
     $("metrics").append(row);
-    const legend = el("span");
-    legend.append(dot.cloneNode(), document.createTextNode(name));
-    $("legend").append(legend);
   });
 }
 
@@ -93,7 +89,7 @@ export function clear() {
   $("scopeName").textContent = scopeNames[$("scope").selectedIndex];
 
   for (const id of ["total", "hit", "bucket", "modelCount"]) $(id).textContent = "—";
-  for (const id of ["stack", "metrics", "chart", "agents", "models", "legend"]) $(id).replaceChildren();
+  for (const id of ["stack", "metrics", "chart", "agents", "models"]) $(id).replaceChildren();
 
   hideTooltip();
   $("hitBar").style.width = "0%";

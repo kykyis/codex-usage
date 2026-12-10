@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.4 — final UI polish
+
+- Center hover tooltips above the pointer with a 4px gap and viewport fallback.
+- Hide hover tooltips on scroll/resize; reposition pinned tooltips and hide offscreen anchors until visible.
+- Remove redundant chart legend; retain metric and tooltip colors.
+
 ## 1.1.3 — tooltip polish
 
 - Preserve pinned chart slot across refresh; dismiss on outside click or Escape.

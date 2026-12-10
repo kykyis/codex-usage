@@ -1,6 +1,6 @@
 # Codex Usage
 
-Local-first token analytics for Codex Desktop. Published version: 1.1.2; source candidate: 1.1.3 (tooltip polish).
+Local-first token analytics for Codex Desktop. Published version: 1.1.3; source candidate: 1.1.4 (final UI polish).
 
 ## Installation
 
