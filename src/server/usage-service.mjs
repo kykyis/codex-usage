@@ -2,7 +2,10 @@ import { createIdleResource } from "./idle-resource.mjs";
 import { createModelAwareness } from "./model-awareness.mjs";
 
 export function createUsageService({
-  loadPipeline = () => import("./usage-pipeline.mjs"),
+  loadPipeline = async () => ({
+    ...await import("../collector/incremental-collector.mjs"),
+    ...await import("./usage-query.mjs")
+  }),
   awareness = createModelAwareness()
 } = {}) {
   let lifecycle;

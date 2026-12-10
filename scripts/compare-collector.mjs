@@ -1,0 +1,55 @@
+import assert from "node:assert/strict";
+import { mkdtemp, mkdir, writeFile, appendFile, rename, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { createIncrementalCollector } from "../src/collector/incremental-collector.mjs";
+import { queryUsage } from "../src/server/usage-query.mjs";
+
+const baseline = await import(pathToFileURL(resolve(process.argv[2], "src/server/usage-pipeline.mjs")).href);
+const home = await mkdtemp(join(tmpdir(), "collector-differential-"));
+const line = value => JSON.stringify(value) + "\n";
+const meta = line({ type: "session_meta", payload: { id: "a", source: "cli" } });
+const token = n => line({
+  type: "event_msg", timestamp: "2026-12-09T12:00:00Z",
+  payload: { type: "token_count", info: { total_token_usage: {
+    input_tokens: n, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0
+  } } }
+});
+
+try {
+  await mkdir(join(home, "sessions"));
+  await mkdir(join(home, "archived_sessions"));
+  const file = join(home, "sessions", "rollout-a.jsonl");
+  const archive = join(home, "archived_sessions", "rollout-a.jsonl");
+  const old = baseline.createIncrementalCollector(home);
+  const current = createIncrementalCollector(home);
+  const args = { scope: "Global", period: "All time" };
+  const now = Date.parse("2026-12-10");
+
+  async function compare(label, reload = false) {
+    const a = await (reload ? old.fullReload() : old.collect());
+    const b = await (reload ? current.fullReload() : current.collect());
+    assert.deepEqual(b, a, label);
+    assert.deepEqual(queryUsage(b, args, now), baseline.queryUsage(a, args, now), label);
+    assert.deepEqual(current.metrics, old.metrics, label);
+    console.log(JSON.stringify({ label, baseline: old.diagnostics().lastScan, current: current.diagnostics().lastScan }));
+  }
+
+  await writeFile(file, meta + token(10));
+  await compare("cold");
+  await compare("warm");
+  await appendFile(file, token(20).slice(0, -1));
+  await compare("partial");
+  await appendFile(file, "\n");
+  await compare("append");
+  await rename(file, archive);
+  await compare("archive");
+  await writeFile(archive, meta + token(5));
+  await compare("rewrite");
+  await compare("reload", true);
+  await rm(archive);
+  await compare("delete");
+} finally {
+  await rm(home, { recursive: true, force: true });
+}
