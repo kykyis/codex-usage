@@ -50,7 +50,13 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     const { metadata, context, selected, gaps } = parser.finish(end);
     for (const event of selected) await onUsage(event);
     return {metadata,gaps,events:selected.length,context};
-  } finally { reader?.close(); decoded?.destroy(); stream?.destroy(); if (completion) await completion; await handle.close(); }
+  } finally {
+    reader?.close();
+    decoded?.destroy();
+    stream?.destroy();
+    if (completion) await completion;
+    await handle.close();
+  }
 }
 
 async function findCompleteRecordBoundary(handle, start, end, onBytes) {
@@ -63,7 +69,12 @@ async function findCompleteRecordBoundary(handle, start, end, onBytes) {
     onBytes(bytesRead);
     if (bytesRead !== end-pos) throw new Error("File changed during scan");
     const i = buf.subarray(0,bytesRead).lastIndexOf(10);
-    if (i >= 0) { end = pos+i+1; found=true; } else end=pos;
+    if (i >= 0) {
+      end = pos + i + 1;
+      found = true;
+    } else {
+      end = pos;
+    }
   }
   return end;
 }

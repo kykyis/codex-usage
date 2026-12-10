@@ -49,7 +49,8 @@ export function parseCatalog(raw,now=Date.now()){
 export async function readCatalog(home=getCodexHome(),now=Date.now()){
   let h;
   try{
-    const root=await realpath(resolve(home)),path=join(root,"models_cache.json");
+    const root = await realpath(resolve(home));
+    const path = join(root, "models_cache.json");
     const st=await lstat(path);
     if(!st.isFile()||st.size>CATALOG_MAX_BYTES||await realpath(path)!==path)return null;
     h=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
@@ -57,22 +58,50 @@ export async function readCatalog(home=getCodexHome(),now=Date.now()){
     if(!actual.isFile()||actual.size>CATALOG_MAX_BYTES)return null;
     const buffer=Buffer.alloc(actual.size+1);
     let offset=0;
-    while(offset<buffer.length){const {bytesRead}=await h.read(buffer,offset,buffer.length-offset,offset);if(!bytesRead)break;offset+=bytesRead}
+    while (offset < buffer.length) {
+      const { bytesRead } = await h.read(buffer, offset, buffer.length - offset, offset);
+      if (!bytesRead) break;
+      offset += bytesRead;
+    }
     if(offset!==actual.size)return null;
     return parseCatalog(JSON.parse(buffer.subarray(0,offset).toString("utf8")),now);
-  }catch{return null}finally{await h?.close().catch(()=>{})}
+  } catch {
+    return null;
+  } finally {
+    await h?.close().catch(() => {});
+  }
 }
-export function createModelAwareness(load=readCatalog,now=Date.now){
-  let catalog=null,retryAt=0,pending,status="not-requested";
-  return {diagnostics(){return {status,models:catalog?.models.length??0,expiresAt:catalog?.expires??null}},async warnings(models,filters){
-    if(!eligible(filters)||!models.length)return [];
-    if(now()>=retryAt){
-      if(!pending)pending=Promise.resolve().then(()=>load()).catch(()=>null).then(value=>{
-        catalog=value;status=catalog?"available":"unavailable-or-stale";retryAt=now() + CATALOG_RETRY_INTERVAL_MS;
-      }).finally(()=>{pending=undefined});
-      await pending;
+export function createModelAwareness(load = readCatalog, now = Date.now) {
+  let catalog = null, retryAt = 0, pending, status = "not-requested";
+
+  async function refreshCatalog() {
+    if (!pending) {
+      pending = Promise.resolve()
+        .then(() => load())
+        .catch(() => null)
+        .then(value => {
+          catalog = value;
+          status = catalog ? "available" : "unavailable-or-stale";
+          retryAt = now() + CATALOG_RETRY_INTERVAL_MS;
+        })
+        .finally(() => { pending = undefined; });
     }
-    if(!catalog||now()>=catalog.expires){if(catalog)status="stale";return []}
-    return outdatedModels(models,catalog.models,filters);
-  }};
+    await pending;
+  }
+
+  return {
+    diagnostics() {
+      return { status, models: catalog?.models.length ?? 0, expiresAt: catalog?.expires ?? null };
+    },
+    async warnings(models, filters) {
+      if (!eligible(filters) || !models.length) return [];
+      if (now() >= retryAt) await refreshCatalog();
+
+      if (!catalog || now() >= catalog.expires) {
+        if (catalog) status = "stale";
+        return [];
+      }
+      return outdatedModels(models, catalog.models, filters);
+    }
+  };
 }
