@@ -158,3 +158,22 @@ test("production MCP response renders in the generated UI", () => {
     rmSync(home, { recursive: true, force: true });
   }
 });
+
+test("session context, model warnings and exact chart details survive rendering", () => {
+  const ui = fixture();
+  ui.nodes.get("scope").value = "Session";
+  ui.receive({ id: 1, result: {} });
+  const request = ui.messages.at(-1);
+  ui.receive({ id: request.id, result: { structuredContent: {
+    ...data, context: { used: 12000, capacity: 100000, percent: 12 },
+    models: [{ name: "old-model", tokens, share: 100 }],
+    agents: [{ name: "main", tokens, share: 100 }],
+    outdatedModels: ["old-model"]
+  } } });
+  assert.equal(ui.nodes.get("context").hidden, false);
+  assert.equal(ui.nodes.get("context").querySelector(".fill").style.width, "12%");
+  assert.equal(ui.nodes.get("warning").hidden, false);
+  assert.equal(ui.nodes.get("models").children[0].children[0].children[0].style.color, "var(--warn)");
+  ui.nodes.get("chart").children[0].listeners.get("focus")();
+  assert.ok(ui.nodes.get("chartHint").textContent.includes(tokens.total.toLocaleString()));
+});

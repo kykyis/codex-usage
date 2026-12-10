@@ -1,5 +1,8 @@
 name: Collector benchmark
 on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/benchmark.yml']
   workflow_dispatch:
     inputs:
       profile:
@@ -28,7 +31,10 @@ jobs:
           PROFILE: ${{ inputs.profile }}
         run: |
           set -o pipefail
-          if [ "$PROFILE" = large ]; then
+          if [ -z "$PROFILE" ]; then
+            node scripts/benchmark-collector.mjs "$RUNNER_TEMP/baseline" 1000 100 | tee benchmark-medium.json
+            node scripts/benchmark-collector.mjs "$RUNNER_TEMP/baseline" 5000 200 | tee benchmark-large.json
+          elif [ "$PROFILE" = large ]; then
             node scripts/benchmark-collector.mjs "$RUNNER_TEMP/baseline" 5000 200 | tee benchmark.json
           else
             node scripts/benchmark-collector.mjs "$RUNNER_TEMP/baseline" 1000 100 | tee benchmark.json
@@ -36,4 +42,4 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: collector-benchmark
-          path: benchmark.json
+          path: benchmark*.json
