@@ -1,0 +1,53 @@
+import { readFile, writeFile, mkdir } from "node:fs/promises";
+import ts from "typescript";
+
+const root = new URL("../", import.meta.url);
+const read = path => readFile(new URL(path, root), "utf8");
+const { version } = JSON.parse(await read("package.json"));
+if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) throw Error("Invalid package version");
+
+const paths = [
+  "src/ui/dom.mjs", "src/ui/chart.mjs", "src/ui/renderer.mjs",
+  "src/ui/preferences.mjs", "src/server/format.mjs",
+  "src/server/polling.mjs", "src/server/usage-state.mjs", "src/ui/app.mjs"
+];
+
+const modules = [];
+for (const path of paths) {
+  const source = await read(path);
+  const compiled = ts.transpileModule(source, {
+    fileName: path.replace(/\.mjs$/, ".js"),
+    compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
+  }).outputText;
+  modules.push(JSON.stringify(path) + ": function(module, exports, require) {\n" + compiled + "\n}");
+}
+
+const script = `(() => {
+  const modules = {${modules.join(",\n")}};
+  const cache = Object.create(null);
+
+  function load(id) {
+    if (cache[id]) return cache[id].exports;
+    if (!Object.hasOwn(modules, id)) throw Error("Unknown UI module: " + id);
+    const module = { exports: {} };
+    cache[id] = module;
+    modules[id](module, module.exports, specifier => {
+      const path = new URL(specifier, "https://local.invalid/" + id).pathname.slice(1);
+      return load(path);
+    });
+    return module.exports;
+  }
+
+  load("src/ui/app.mjs");
+})();`;
+
+const css = await read("src/ui/styles.css");
+const template = await read("src/ui/index.html");
+if (/<\/script/i.test(script) || /<\/style/i.test(css)) throw Error("Unsafe inline asset");
+const html = template
+  .replace('<link rel="stylesheet" href="./styles.css">', () => "<style>\n" + css + "</style>")
+  .replace('<script type="module" src="./app.mjs"></script>', () => "<script>\n" + script + "</script>")
+  .replaceAll("__VERSION__", version);
+
+await mkdir(new URL("dist/ui/", root), { recursive: true });
+await writeFile(new URL("dist/ui/index.html", root), html);

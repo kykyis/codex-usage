@@ -12,6 +12,7 @@ const sha = execFileSync("git", ["rev-parse","HEAD"], {cwd:root,encoding:"utf8"}
 await rm(out,{recursive:true,force:true});
 await mkdir(join(plugin,"src/server"),{recursive:true});
 await mkdir(join(plugin,"dist/src/core"),{recursive:true});
+await cp(join(root,"dist/ui"),join(plugin,"dist/ui"),{recursive:true});
 await mkdir(join(plugin,".codex-plugin"),{recursive:true});
 await mkdir(join(out,".agents/plugins"),{recursive:true});
 for (const name of await readdir(join(root,"src/server"))) {

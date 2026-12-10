@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="./styles.css">
+<div class="row">
+<h1>Usage</h1>
+<select id="refreshRate" aria-label="Refresh interval" style="width:auto">
+<option value="5000">5s</option>
+<option value="30000" selected>30s</option>
+<option value="60000">1m</option>
+<option value="300000">5m</option>
+<option value="900000">15m</option>
+<option value="0">Sleep</option></select></div>
+<div class="filters">
+<label>Scope<select id="scope">
+<option>Session</option>
+<option>Project</option>
+<option>Global</option></select></label>
+<label>Period<select id="period">
+<option>1 hour</option>
+<option>3 hours</option>
+<option selected>12 hours</option>
+<option>24 hours</option>
+<option>7 days</option>
+<option>30 days</option>
+<option>1 year</option>
+<option>All time</option></select></label></div>
+<section>
+<div class="row muted">
+<span id="scopeName">Current session</span>
+<span class="demo">Local data · preview</span></div>
+<div class="row">
+<h2>Total tokens</h2>
+<span class="total" id="total"></span></div>
+<div class="stack" id="stack"></div>
+<div class="metrics" id="metrics"></div></section>
+<section>
+<div class="row">
+<h2>Cache hit ratio</h2>
+<span id="hit"></span></div>
+<div class="track">
+<div class="fill" id="hitBar" style="background:#A78BFA"></div></div>
+<div id="context">
+<div class="row">
+<h2>Context window</h2>
+<span>Unavailable</span></div>
+<div class="track">
+<div class="fill" style="width:0%;background:#60A5FA"></div></div></div></section>
+<section>
+<div class="row">
+<h2>Token consumption</h2>
+<small id="bucket"></small></div>
+<svg id="chart" viewBox="0 0 320 125" role="img" aria-label="Stacked token consumption"></svg>
+<div class="legend" id="legend"></div>
+<div id="chartHint">Hover or focus a bar for details.</div></section>
+<section>
+<div class="row">
+<h2>Agent breakdown</h2>
+<small>By role</small></div>
+<div id="agents"></div></section>
+<section>
+<div class="row">
+<h2>Model breakdown</h2>
+<small id="modelCount"></small></div>
+<div id="models"></div>
+<div id="warning" class="warning"></div></section>
+<footer class="row muted">
+<span>
+<span id="status" role="status" aria-live="polite">Connecting…</span>
+<br>
+<small id="version" data-version="__VERSION__">v__VERSION__</small></span>
+<span id="refreshLabel">30s refresh</span></footer>
+<script type="module" src="./app.mjs"></script>
+</html>
