@@ -1,6 +1,6 @@
-# Codex Usage 1.0.0
+# Codex Usage 1.0.1
 
-Install via Git marketplace, release branch. Node >=22.15.0. Source: https://github.com/kykyis/codex-usage/commit/9126057716f328f5ed1ec2ee67a18f1befc9762b
+Install via Git marketplace, release branch. Node >=22.15.0. Source: https://github.com/kykyis/codex-usage/commit/92479b15a463e73df72d61b2e5c07fdfafc93ecd
 
 # Codex Usage
 
@@ -43,9 +43,9 @@ The footer, MCP server and app initialization use the package.json version read 
 
 Process-local cache of normalized usage; unchanged files are reused, growing plain rollouts resume from complete newline boundaries, changed compressed files are reread, and deleted files are evicted. Append detection assumes append-only rollout writers and checks inode and hashed boundary samples; arbitrary middle rewrites combined with growth are not guaranteed detectable. Refresh options: 5s, 30s, 1m, 5m, 15m, Sleep. Preferences use UI localStorage when available. No raw conversation cache.
 
-## 1.0.0 model awareness
 
-For Session periods up to seven days, launches the official `codex app-server --listen stdio://` executable from PATH (no shell), sends initialize/initialized/model/list only, and terminates the child after completion or five seconds. Catalog is in memory for one hour; failed requests retry after one minute. Reads catalog id, model, displayName, hidden and upgrade only. No direct plugin network requests or credential reads; the official child may use its normal configuration, credentials, local storage and service requests. Catalog is not proof of account entitlement. Missing CLI, unsupported names or unavailable catalog suppress warnings. No inference turns or automatic model switching. Desktop catalog integration remains to be verified.
+## 1.0.1 Model Awareness
+Replaces the 1.0.0 subprocess entirely with read-only `$CODEX_HOME/models_cache.json` (default ~/.codex). Reads only fetched_at, models[].slug and visibility for analytics; other fields transiently parsed but not retained. Rejects symlinks, oversized (>2MB), malformed, duplicate or stale (>1h) catalog. Refresh at most once per minute; no child process or direct network. Compare numeric versions within known classes, including major-only versions; visible list targets only. Debug adds modelAwareness status/count/expiry. Catalog availability is not entitlement proof. Live acceptance pending.
 
 # Collector diagnostics
 

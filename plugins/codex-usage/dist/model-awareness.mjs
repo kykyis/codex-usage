@@ -1,85 +1,72 @@
-import { spawn } from "node:child_process";
+import { lstat, realpath, open } from "node:fs/promises";
+import { constants } from "node:fs";
+import { homedir } from "node:os";
+import { resolve, join } from "node:path";
 
 const periods = new Set(["1 hour","3 hours","12 hours","24 hours","7 days"]);
 export const eligible = ({scope,period}) => scope === "Session" && periods.has(period);
-
-// Compare only explicit upgrades between recognizable versions of the same class.
+const maxAge=3600000, maxBytes=2_000_000;
 function family(name) {
-  const m = /^(?:gpt[- ]?)?(\d+)\.(\d+)[- ](sol|luna|astra(?: pro)?|codex)$/i.exec(name);
-  return m && {major:Number(m[1]),minor:Number(m[2]),kind:m[3].toLowerCase()};
+  const m = /^gpt-(\d+)(?:\.(\d+))?-(sol|luna|astra|terra|codex)$/.exec(name);
+  return m && {major:Number(m[1]),minor:Number(m[2]??0),kind:m[3]};
+}
+function newer(a,b) {
+  return a.major>b.major||a.major===b.major&&a.minor>b.minor;
 }
 export function outdatedModels(models, catalog, filters) {
   if (!eligible(filters) || !Array.isArray(catalog)) return [];
-  const find = name => {
-    const matches=catalog.filter(m=>m.model===name||m.id===name);
-    return matches.length===1?matches[0]:null;
-  };
+  const latestByClass=new Map();
+  for(const entry of catalog){
+    if(entry.visibility!=="list")continue;
+    const version=family(entry.slug);
+    if(!version)continue;
+    const latest=latestByClass.get(version.kind);
+    if(!latest||newer(version,latest))latestByClass.set(version.kind,version);
+  }
   return models.filter(entry=>{
-    const old=find(entry.name);
-    if (!old || typeof old.upgrade!=="string") return false;
-    const next=find(old.upgrade);
-    if (!next || next.hidden!==false) return false;
-    const a=family(old.displayName)||family(old.model), b=family(next.displayName)||family(next.model);
-    return a&&b&&a.kind===b.kind&&(b.major>a.major||b.major===a.major&&b.minor>a.minor);
+    const current=family(entry.name);
+    if(!current)return false;
+    const latest=latestByClass.get(current.kind);
+    return latest&&newer(latest,current);
   }).map(entry=>entry.name);
 }
-
-export function readCatalog() {
-  return new Promise(resolve=>{
-    let child, done=false, timer, buffer="", bytes=0, cursor=null, pages=0, id=2;
-    const models=[];
-    function finish(value) {
-      if(done)return;done=true;clearTimeout(timer);
-      if(child){child.stdin.destroy();child.kill("SIGKILL");}
-      resolve(value);
-    }
-    function send(value){if(!done)child.stdin.write(JSON.stringify(value)+"\n")}
-    function list(){send({id:id++,method:"model/list",params:{includeHidden:true,limit:100,...(cursor?{cursor}:{})}})}
-    try {
-      child=spawn("codex",["app-server","--listen","stdio://"],{stdio:["pipe","pipe","ignore"],shell:false,windowsHide:true});
-      timer=setTimeout(()=>finish(null),5000);
-      child.on("error",()=>finish(null));child.on("exit",()=>finish(null));child.stdin.on("error",()=>finish(null));
-      child.stdout.setEncoding("utf8");
-      child.stdout.on("data",chunk=>{
-        if(done)return;
-        bytes+=Buffer.byteLength(chunk);if(bytes>2_000_000){finish(null);return}
-        buffer+=chunk;
-        let pos;
-        while(!done&&(pos=buffer.indexOf("\n"))>=0){
-          const line=buffer.slice(0,pos);buffer=buffer.slice(pos+1);
-          let msg;try{msg=JSON.parse(line)}catch{finish(null);return}
-          if(msg.id===1){
-            if(msg.error||!msg.result){finish(null);return}
-            send({method:"initialized"});list();
-          }else if(msg.id===id-1&&msg.id>=2){
-            const result=msg.result;
-            if(msg.error||!Array.isArray(result?.data)||++pages>20){finish(null);return}
-            for(const m of result.data){
-              if(!m||typeof m.id!=="string"||typeof m.model!=="string"||typeof m.displayName!=="string"||typeof m.hidden!=="boolean"){finish(null);return}
-              models.push({id:m.id,model:m.model,displayName:m.displayName,hidden:m.hidden,upgrade:typeof m.upgrade==="string"?m.upgrade:null});
-            }
-            if(result.nextCursor===null){finish(models);return}
-            if(typeof result.nextCursor!=="string"||!result.nextCursor||result.nextCursor===cursor){finish(null);return}
-            cursor=result.nextCursor;list();
-          }
-        }
-      });
-      send({id:1,method:"initialize",params:{clientInfo:{name:"codex-usage",title:"Codex Usage",version:"1.0.0"}}});
-    }catch{finish(null)}
-  });
+export function parseCatalog(raw,now=Date.now()){
+  const fetched=Date.parse(raw?.fetched_at);
+  if(!Number.isFinite(fetched)||fetched>now||now-fetched>=maxAge||!Array.isArray(raw?.models))return null;
+  const seen=new Set(),models=[];
+  for(const m of raw.models){
+    if(!m||typeof m.slug!=="string"||typeof m.visibility!=="string"||seen.has(m.slug))return null;
+    seen.add(m.slug);models.push({slug:m.slug,visibility:m.visibility});
+  }
+  return {models,expires:fetched+maxAge};
 }
-
-export function createModelAwareness(load=readCatalog, now=Date.now) {
-  let catalog=null, expires=0, retryAt=0, pending;
-  return {async warnings(models,filters){
+export async function readCatalog(home=process.env.CODEX_HOME||join(homedir(),".codex"),now=Date.now()){
+  let h;
+  try{
+    const root=await realpath(resolve(home)),path=join(root,"models_cache.json");
+    const st=await lstat(path);
+    if(!st.isFile()||st.size>maxBytes||await realpath(path)!==path)return null;
+    h=await open(path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+    const actual=await h.stat();
+    if(!actual.isFile()||actual.size>maxBytes)return null;
+    const buffer=Buffer.alloc(actual.size+1);
+    let offset=0;
+    while(offset<buffer.length){const {bytesRead}=await h.read(buffer,offset,buffer.length-offset,offset);if(!bytesRead)break;offset+=bytesRead}
+    if(offset!==actual.size)return null;
+    return parseCatalog(JSON.parse(buffer.subarray(0,offset).toString("utf8")),now);
+  }catch{return null}finally{await h?.close().catch(()=>{})}
+}
+export function createModelAwareness(load=readCatalog,now=Date.now){
+  let catalog=null,retryAt=0,pending,status="not-requested";
+  return {diagnostics(){return {status,models:catalog?.models.length??0,expiresAt:catalog?.expires??null}},async warnings(models,filters){
     if(!eligible(filters)||!models.length)return [];
-    if(now()>=expires&&now()>=retryAt){
-      if(!pending)pending=Promise.resolve().then(load).catch(()=>null).then(value=>{
-        catalog=Array.isArray(value)?value:null;
-        expires=now()+(catalog?3600000:0);retryAt=now()+60000;
+    if(now()>=retryAt){
+      if(!pending)pending=Promise.resolve().then(()=>load()).catch(()=>null).then(value=>{
+        catalog=value;status=catalog?"available":"unavailable-or-stale";retryAt=now()+60000;
       }).finally(()=>{pending=undefined});
       await pending;
     }
-    return now()<expires?outdatedModels(models,catalog,filters):[];
+    if(!catalog||now()>=catalog.expires){if(catalog)status="stale";return []}
+    return outdatedModels(models,catalog.models,filters);
   }};
 }
