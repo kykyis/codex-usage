@@ -1,10 +1,10 @@
-# Codex Usage 1.1.3
+# Codex Usage 1.1.4
 
-Source: https://github.com/kykyis/codex-usage/commit/23ec466c4c59389a6469f8390df76f4ee9c11424
+Source: https://github.com/kykyis/codex-usage/commit/f0a12ee8e7fe5f10828f8e55edbea91e6e4b3b2c
 
 # Codex Usage
 
-Local-first token analytics for Codex Desktop. Published version: 1.1.2; source candidate: 1.1.3 (tooltip polish).
+Local-first token analytics for Codex Desktop. Published version: 1.1.3; source candidate: 1.1.4 (final UI polish).
 
 ## Installation
 

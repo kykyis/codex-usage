@@ -79,7 +79,6 @@ section { border-bottom: 1px solid var(--line); padding: 13px 0; }
 .entry .row > :last-child { text-align: right; flex-shrink: 0; max-width: 60%; }
 .entry .track { margin: 4px 0; }
 .warning { color: var(--warn); margin-top: 12px; line-height: 1.5; }
-.legend { display: flex; gap: 4px 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
 #chart { width: 100%; height: auto; max-height: 200px; display: block; margin: 8px 0; }
 #chart g:focus { outline: none; }
 #chart g:focus-visible rect, #chart g[data-pinned=true] rect { stroke: var(--fg); stroke-width: 1px; vector-effect: non-scaling-stroke; }
@@ -142,7 +141,6 @@ footer { padding: 12px 0 18px; }
 <h2>Token consumption</h2>
 <small id="bucket"></small></div>
 <svg id="chart" viewBox="0 0 320 105" role="img" aria-label="Stacked token consumption"></svg>
-<div class="legend" id="legend"></div>
 </section>
 <section>
 <div class="row">
@@ -160,7 +158,7 @@ footer { padding: 12px 0 18px; }
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.1.3">v1.1.3</small></span>
+<small id="version" data-version="1.1.4">v1.1.4</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -200,6 +198,15 @@ let activeTooltipAnchor = null;
 let pinned = false;
 let pinnedKey = null;
 let restoreKey = null;
+let repositionPinned = null;
+function viewportChanged() {
+    if (pinned)
+        repositionPinned?.();
+    else
+        hideTooltip();
+}
+window.addEventListener("scroll", viewportChanged, { capture: true, passive: true });
+window.addEventListener("resize", viewportChanged);
 function beginTooltipRender() {
     restoreKey = pinnedKey;
     hideTooltip();
@@ -218,6 +225,7 @@ function hideTooltip() {
     activeTooltipAnchor = null;
     pinned = false;
     pinnedKey = null;
+    repositionPinned = null;
     const tip = (0, exports.$)("tooltip");
     tip.hidden = true;
     tip.replaceChildren();
@@ -227,17 +235,23 @@ function bindTooltip(anchor, content, description, key = null) {
     function position(event) {
         const tip = (0, exports.$)("tooltip");
         const rect = anchor.getBoundingClientRect();
-        const bounds = tip.getBoundingClientRect();
         const width = document.documentElement.clientWidth;
         const height = document.documentElement.clientHeight;
+        if (pinned && (rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width)) {
+            tip.hidden = true;
+            return;
+        }
+        tip.hidden = false;
+        const size = tip.getBoundingClientRect();
         const pointer = !pinned && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY);
         const x = pointer ? event.clientX : (rect.left + rect.right) / 2;
         const y = pointer ? event.clientY : rect.top;
-        const gap = 6;
-        const left = pointer ? (x + gap + bounds.width <= width - 8 ? x + gap : x - gap - bounds.width) : x - bounds.width / 2;
-        const top = pointer ? (y + gap + bounds.height <= height - 8 ? y + gap : y - gap - bounds.height) : y - gap - bounds.height;
-        tip.style.left = Math.max(8, Math.min(left, width - bounds.width - 8)) + "px";
-        tip.style.top = Math.max(8, Math.min(top, height - bounds.height - 8)) + "px";
+        const gap = 4;
+        const left = x - size.width / 2;
+        const above = y - gap - size.height;
+        const top = above >= 8 ? above : (pointer ? y : rect.bottom) + gap;
+        tip.style.left = Math.max(8, Math.min(left, width - size.width - 8)) + "px";
+        tip.style.top = Math.max(8, Math.min(top, height - size.height - 8)) + "px";
     }
     function show(event) {
         if (pinned && activeTooltipAnchor !== anchor)
@@ -272,6 +286,7 @@ function bindTooltip(anchor, content, description, key = null) {
         show();
         pinned = true;
         pinnedKey = key;
+        repositionPinned = () => position();
         anchor.setAttribute("data-pinned", "true");
         position();
     }
@@ -384,7 +399,6 @@ function renderMetrics(data) {
     (0, dom_mjs_1.$)("total").textContent = (0, format_mjs_1.formatTokens)(total);
     (0, dom_mjs_1.$)("stack").replaceChildren();
     (0, dom_mjs_1.$)("metrics").replaceChildren();
-    (0, dom_mjs_1.$)("legend").replaceChildren();
     dom_mjs_1.names.forEach((name, i) => {
         (0, dom_mjs_1.bar)((0, dom_mjs_1.$)("stack"), total ? 100 * values[i] / total : 0, dom_mjs_1.colors[i]);
         const row = (0, dom_mjs_1.el)("div");
@@ -404,9 +418,6 @@ function renderMetrics(data) {
         }
         row.append(label, (0, dom_mjs_1.el)("strong", (0, format_mjs_1.formatTokens)(values[i])));
         (0, dom_mjs_1.$)("metrics").append(row);
-        const legend = (0, dom_mjs_1.el)("span");
-        legend.append(dot.cloneNode(), document.createTextNode(name));
-        (0, dom_mjs_1.$)("legend").append(legend);
     });
 }
 function render(data) {
@@ -436,7 +447,7 @@ function clear() {
     (0, dom_mjs_1.$)("scopeName").textContent = scopeNames[(0, dom_mjs_1.$)("scope").selectedIndex];
     for (const id of ["total", "hit", "bucket", "modelCount"])
         (0, dom_mjs_1.$)(id).textContent = "—";
-    for (const id of ["stack", "metrics", "chart", "agents", "models", "legend"])
+    for (const id of ["stack", "metrics", "chart", "agents", "models"])
         (0, dom_mjs_1.$)(id).replaceChildren();
     (0, dom_mjs_1.hideTooltip)();
     (0, dom_mjs_1.$)("hitBar").style.width = "0%";
