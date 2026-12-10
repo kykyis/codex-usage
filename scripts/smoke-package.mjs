@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { Script } from "node:vm";
-import { readFileSync, mkdtempSync, cpSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, cpSync, rmSync, existsSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 import { tmpdir } from "node:os";
@@ -13,6 +13,10 @@ try {
  const market=read(join(root,".agents/plugins/marketplace.json"));
  const plugin=join(root,market.plugins[0].source.path);
  const manifest=read(join(plugin,".codex-plugin/plugin.json"));
+ for (const path of ["src/ui", "src/server/poc.mjs", "src/server/usage-pipeline.mjs", "node_modules", "test", "src/core"]) {
+   assert.equal(existsSync(join(plugin,path)),false,"Unexpected packaged path: "+path);
+ }
+ assert.ok(readdirSync(join(plugin,"dist/ui")).includes("index.html"));
  const pkg=read(join(plugin,"package.json"));
  const metadata=read(join(root,"release-metadata.json"));
  assert.equal(manifest.version,pkg.version);
