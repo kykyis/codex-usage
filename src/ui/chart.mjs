@@ -1,4 +1,4 @@
-import { $, keys, names, colors, sum } from "./dom.mjs";
+import { $, keys, names, colors, sum, el, bindTooltip } from "./dom.mjs";
 
 export function renderChart(data) {
   const count = data.buckets.length;
@@ -13,11 +13,11 @@ export function renderChart(data) {
 
   for (let i = 0; i < count; i++) {
     const group = shape("g", { tabindex: 0 });
-    let y = 100;
+    let y = 80;
     const amounts = keys.map(key => data.buckets[i].tokens[key]);
 
     amounts.forEach((value, j) => {
-      const height = 95 * value / max;
+      const height = 75 * value / max;
       y -= height;
       group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: colors[j] }));
     });
@@ -27,17 +27,31 @@ export function renderChart(data) {
       names.map((name, j) => name + ": " + amounts[j].toLocaleString()).join(" · ") +
       " · Total: " + sum(amounts).toLocaleString();
 
-    group.append(shape("title", {}, detail));
-    group.addEventListener("mouseenter", () => { $("chartHint").textContent = detail; });
-    group.addEventListener("focus", () => { $("chartHint").textContent = detail; });
+    bindTooltip(group, () => {
+      const period = el("div", detail.split(" | ")[0]);
+      const rows = names.map((name, j) => {
+        const row = el("div");
+        row.className = "row";
+        const label = el("span", name);
+        const dot = el("i");
+        dot.className = "dot";
+        dot.style.background = colors[j];
+        label.append(dot);
+        row.append(label, el("span", amounts[j].toLocaleString()));
+        return row;
+      });
+      const total = el("div");
+      total.className = "row tip-total";
+      total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
+      return [period, ...rows, total];
+    }, detail);
     svg.append(group);
   }
 
   svg.append(
-    shape("text", { x: 0, y: 119, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()),
-    shape("text", { x: 320, y: 119, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now")
+    shape("text", { x: 0, y: 99, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()),
+    shape("text", { x: 320, y: 99, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now")
   );
-  $("chartHint").textContent = "Hover or focus a bar for details.";
 }
 
 function shape(tag, attrs, text) {

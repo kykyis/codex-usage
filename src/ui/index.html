@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./styles.css">
-<div class="row">
+<div class="row header">
 <h1>Usage</h1>
 <select id="refreshRate" aria-label="Refresh interval" style="width:auto"><!-- REFRESH_OPTIONS --></select></div>
 <div class="filters">
@@ -12,7 +12,7 @@
 <section>
 <div class="row muted">
 <span id="scopeName">Current session</span>
-<span class="demo">Local data · preview</span></div>
+<span class="demo">Local data</span></div>
 <div class="row">
 <h2>Total tokens</h2>
 <span class="total" id="total"></span></div>
@@ -34,9 +34,9 @@
 <div class="row">
 <h2>Token consumption</h2>
 <small id="bucket"></small></div>
-<svg id="chart" viewBox="0 0 320 125" role="img" aria-label="Stacked token consumption"></svg>
+<svg id="chart" viewBox="0 0 320 105" role="img" aria-label="Stacked token consumption"></svg>
 <div class="legend" id="legend"></div>
-<div id="chartHint">Hover or focus a bar for details.</div></section>
+</section>
 <section>
 <div class="row">
 <h2>Agent breakdown</h2>
@@ -48,6 +48,7 @@
 <small id="modelCount"></small></div>
 <div id="models"></div>
 <div id="warning" class="warning"></div></section>
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>

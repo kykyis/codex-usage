@@ -18,3 +18,36 @@ export function bar(parent, width, color) {
   e.style.background = color;
   parent.append(e);
 }
+
+export function hideTooltip() {
+  const tip = $("tooltip");
+  tip.hidden = true;
+  tip.replaceChildren();
+}
+
+export function bindTooltip(anchor, content, description) {
+  anchor.setAttribute("aria-label", description);
+  function show() {
+    const tip = $("tooltip");
+    tip.replaceChildren();
+    tip.append(...content());
+    tip.hidden = false;
+    const rect = anchor.getBoundingClientRect();
+    const bounds = tip.getBoundingClientRect();
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    const left = Math.max(8, Math.min(rect.left, width - bounds.width - 8));
+    const top = rect.top >= bounds.height + 8
+      ? rect.top - bounds.height - 6
+      : Math.max(8, Math.min(rect.bottom + 6, height - bounds.height - 8));
+    tip.style.left = left + "px";
+    tip.style.top = top + "px";
+  }
+  anchor.addEventListener("mouseenter", show);
+  anchor.addEventListener("focus", show);
+  anchor.addEventListener("mouseleave", hideTooltip);
+  anchor.addEventListener("blur", hideTooltip);
+  anchor.addEventListener("keydown", event => {
+    if (event.key === "Escape") hideTooltip();
+  });
+}

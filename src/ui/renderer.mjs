@@ -1,4 +1,4 @@
-import { $, keys, names, colors, pct, el, bar } from "./dom.mjs";
+import { $, keys, names, colors, pct, el, bar, bindTooltip, hideTooltip } from "./dom.mjs";
 import { formatTokens as fmt } from "./format.mjs";
 import { renderChart } from "./chart.mjs";
 
@@ -13,7 +13,7 @@ function breakdown(id, entries, outdated = []) {
     entry.className = "entry";
     const row = el("div");
     row.className = "row";
-    const label = el("span", item.name);
+    const label = el("span", id === "agents" && item.name === "Subagent (unspecified)" ? "Subagent" : item.name);
     const stale = outdated.includes(item.name);
     if (stale) label.style.color = "var(--warn)";
 
@@ -46,11 +46,11 @@ function renderMetrics(data) {
     label.append(dot, document.createTextNode(name));
 
     if (i === 0 || i === 2) {
-      const info = el("span", " ⓘ");
+      const info = el("button", "ⓘ");
       info.className = "info";
-      info.tabIndex = 0;
-      info.title = i === 0 ? "Input tokens excluding cached input tokens." : "Output tokens excluding reasoning tokens.";
-      info.setAttribute("aria-label", info.title);
+      info.setAttribute("type", "button");
+      const description = i === 0 ? "Input tokens excluding cached tokens." : "Output tokens excluding reasoning tokens.";
+      bindTooltip(info, () => [el("span", description)], description);
       label.append(info);
     }
 
@@ -63,6 +63,7 @@ function renderMetrics(data) {
 }
 
 export function render(data) {
+  hideTooltip();
   const scope = $("scope").selectedIndex;
   $("scopeName").textContent = scopeNames[scope];
   renderMetrics(data);
@@ -93,7 +94,7 @@ export function clear() {
   for (const id of ["total", "hit", "bucket", "modelCount"]) $(id).textContent = "—";
   for (const id of ["stack", "metrics", "chart", "agents", "models", "legend"]) $(id).replaceChildren();
 
-  $("chartHint").textContent = "";
+  hideTooltip();
   $("hitBar").style.width = "0%";
   $("context").hidden = true;
   $("context").querySelector(".row span").textContent = "Unavailable";

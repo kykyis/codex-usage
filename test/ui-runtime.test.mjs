@@ -18,6 +18,7 @@ function fixture() {
   function element() {
     return {
       children: [], style: {}, dataset: {}, listeners: new Map(),
+      getBoundingClientRect() { return { left: 20, top: 200, bottom: 220, width: 150, height: 50 }; },
       append(...children) { this.children.push(...children); },
       replaceChildren() { this.children = []; },
       cloneNode() { return element(); },
@@ -46,6 +47,7 @@ function fixture() {
   const window = { parent, addEventListener(name, fn) { listeners.set(name, fn); } };
   const document = {
     hidden: false,
+    documentElement: { clientWidth: 320, clientHeight: 600 },
     getElementById: id => nodes.get(id),
     createElement: element,
     createElementNS: element,
@@ -95,7 +97,11 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
   assert.equal(nodes.get("chart").children.length, 3);
   const bar = nodes.get("chart").children[0];
   bar.listeners.get("focus")();
-  assert.match(nodes.get("chartHint").textContent, /Total:/);
+  assert.equal(nodes.get("tooltip").hidden, false);
+  assert.equal(nodes.get("tooltip").children.at(-1).children[0].textContent, "Total");
+  assert.equal(nodes.has("chartHint"), false);
+  bar.listeners.get("blur")();
+  assert.equal(nodes.get("tooltip").hidden, true);
 
   const scope = nodes.get("scope");
   scope.value = "Session";
@@ -175,5 +181,29 @@ test("session context, model warnings and exact chart details survive rendering"
   assert.equal(ui.nodes.get("warning").hidden, false);
   assert.equal(ui.nodes.get("models").children[0].children[0].children[0].style.color, "var(--warn)");
   ui.nodes.get("chart").children[0].listeners.get("focus")();
-  assert.ok(ui.nodes.get("chartHint").textContent.includes(tokens.total.toLocaleString()));
+  assert.equal(ui.nodes.get("tooltip").children.at(-1).children[1].textContent, tokens.total.toLocaleString());
+});
+
+test("polished labels and metric tooltip lifecycle preserve original data", () => {
+  const ui = fixture();
+  ui.receive({ id: 1, result: {} });
+  ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: {
+    ...data, agents: [{ name: "Subagent (unspecified)", tokens, share: 50 }, { name: "guardian", tokens, share: 50 }],
+    models: [{ name: "Subagent (unspecified)", tokens, share: 100 }]
+  } } });
+  const label = (id, index) => ui.nodes.get(id).children[index].children[0].children[0].textContent;
+  assert.equal(label("agents", 0), "Subagent");
+  assert.equal(label("agents", 1), "guardian");
+  assert.equal(label("models", 0), "Subagent (unspecified)");
+  for (const [index, description] of [[0, "Input tokens excluding cached tokens."], [2, "Output tokens excluding reasoning tokens."]]) {
+    const info = ui.nodes.get("metrics").children[index].children[0].children.at(-1);
+    info.listeners.get("mouseenter")();
+    assert.equal(ui.nodes.get("tooltip").children[0].textContent, description);
+    info.listeners.get("mouseleave")();
+    assert.equal(ui.nodes.get("tooltip").hidden, true);
+  }
+  ui.nodes.get("chart").children[0].listeners.get("focus")();
+  ui.nodes.get("scope").value = "Session";
+  ui.nodes.get("scope").onchange();
+  assert.equal(ui.nodes.get("tooltip").hidden, true);
 });
