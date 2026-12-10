@@ -207,3 +207,26 @@ test("polished labels and metric tooltip lifecycle preserve original data", () =
   ui.nodes.get("scope").onchange();
   assert.equal(ui.nodes.get("tooltip").hidden, true);
 });
+
+test("chart tooltip follows pointer and pins until toggled or escaped", () => {
+  const ui = fixture();
+  ui.receive({ id: 1, result: {} });
+  ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
+  const bar = ui.nodes.get("chart").children[0];
+  const tip = ui.nodes.get("tooltip");
+  bar.listeners.get("mouseenter")({ clientX: 30, clientY: 100 });
+  assert.equal(tip.style.left, "42px");
+  assert.equal(tip.style.top, "112px");
+  bar.listeners.get("mousemove")({ clientX: 40, clientY: 110 });
+  assert.equal(tip.style.left, "52px");
+  bar.listeners.get("click")();
+  assert.equal(bar["data-pinned"], "true");
+  const top = tip.style.top;
+  bar.listeners.get("mousemove")({ clientX: 90, clientY: 150 });
+  bar.listeners.get("mouseleave")();
+  assert.equal(tip.style.top, top);
+  assert.equal(tip.hidden, false);
+  bar.listeners.get("keydown")({ key: "Escape" });
+  assert.equal(tip.hidden, true);
+  assert.equal(bar["data-pinned"], "false");
+});

@@ -25,7 +25,7 @@
 [hidden] { display: none !important; }
 body {
   margin: 0;
-  padding: 18px 14px 14px;
+  padding: 0 14px;
   background: var(--bg);
   color: var(--fg);
   font: 13px/1.45 system-ui;
@@ -35,7 +35,8 @@ h1 { font-size: 17px; margin: 0; }
 h2 { font-size: 13px; margin: 0; font-weight: 600; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .row > * { min-width: 0; overflow-wrap: anywhere; }
-.header { margin-bottom: 12px; }
+.header { padding-top: 16px; margin-bottom: 12px; }
+.header select { flex-shrink: 0; max-width: 45%; }
 .muted, small { color: var(--muted); }
 .filters, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 label { display: grid; gap: 4px; min-width: 0; }
@@ -74,7 +75,8 @@ section { border-bottom: 1px solid var(--line); padding: 13px 0; }
 .warning { color: var(--warn); margin-top: 12px; line-height: 1.5; }
 .legend { display: flex; gap: 4px 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
 #chart { width: 100%; height: auto; max-height: 200px; display: block; margin: 8px 0; }
-#chart g:focus-visible { outline: 1px solid var(--muted); }
+#chart g:focus { outline: none; }
+#chart g:focus-visible rect, #chart g[data-pinned=true] rect { stroke: var(--fg); stroke-width: 1px; vector-effect: non-scaling-stroke; }
 .tooltip {
   position: fixed;
   z-index: 10;
@@ -91,8 +93,10 @@ section { border-bottom: 1px solid var(--line); padding: 13px 0; }
   box-shadow: 0 3px 12px #0002;
 }
 .tooltip .row { gap: 12px; }
+.tooltip .tip-label { display: inline-flex; align-items: center; gap: 6px; }
+.tooltip .tip-label .dot { margin: 0; flex-shrink: 0; }
 .tooltip .tip-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; font-weight: 600; }
-footer { padding-top: 12px; }
+footer { padding: 12px 0 18px; }
 .demo { color: var(--muted); font-size: 11px; }
 #status[data-state=error] { color: var(--warn); }
 @media (max-width: 290px) {

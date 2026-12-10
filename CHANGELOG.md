@@ -1,11 +1,16 @@
 # Changelog
 
-## 1.1.1 — UI polish candidate
+## 1.1.2 — desktop layout fixes
+
+- Header/footer spacing, cursor-relative tooltips, chart click pinning and thin focus indicator.
+- Chart legend dots precede labels. No accounting changes.
+
+## 1.1.1 — published UI polish
 
 - Improved header spacing, native select chevrons, consistent progress indicators and responsive layout.
 - Custom token and chart tooltips; removed duplicate chart details.
 - Display unspecified subagents as Subagent; no accounting changes.
-- Desktop visual acceptance pending.
+- Desktop feedback identified spacing and tooltip positioning issues addressed in 1.1.2.
 
 ## 1.1.0 — published
 

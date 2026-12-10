@@ -20,44 +20,72 @@ export function bar(parent, width, color) {
 }
 
 let activeTooltipAnchor = null;
+let pinned = false;
 
 export function hideTooltip() {
+  activeTooltipAnchor?.setAttribute("data-pinned", "false");
   activeTooltipAnchor = null;
+  pinned = false;
   const tip = $("tooltip");
   tip.hidden = true;
   tip.replaceChildren();
 }
 
-export function bindTooltip(anchor, content, description) {
+export function bindTooltip(anchor, content, description, pinnable = false) {
   anchor.setAttribute("aria-label", description);
-  let hovered = false;
-  let focused = false;
-  function show() {
-    activeTooltipAnchor = anchor;
+  function position(event) {
     const tip = $("tooltip");
-    tip.replaceChildren();
-    tip.append(...content());
-    tip.hidden = false;
     const rect = anchor.getBoundingClientRect();
     const bounds = tip.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
     const height = document.documentElement.clientHeight;
-    const preferredLeft = rect.right + bounds.width + 14 <= width ? rect.right + 6 : rect.left - bounds.width - 6;
-    const left = Math.max(8, Math.min(preferredLeft, width - bounds.width - 8));
-    const top = rect.top >= bounds.height + 8
-      ? rect.top - bounds.height - 6
-      : Math.max(8, Math.min(rect.bottom + 6, height - bounds.height - 8));
-    tip.style.left = left + "px";
-    tip.style.top = top + "px";
+    const pointer = !pinned && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY);
+    const x = pointer ? event.clientX : (rect.left + rect.right) / 2;
+    const y = pointer ? event.clientY : rect.top;
+    const gap = 12;
+    const left = pointer ? (x + gap + bounds.width <= width - 8 ? x + gap : x - gap - bounds.width) : x - bounds.width / 2;
+    const top = pointer ? (y + gap + bounds.height <= height - 8 ? y + gap : y - gap - bounds.height) : y - gap - bounds.height;
+    tip.style.left = Math.max(8, Math.min(left, width - bounds.width - 8)) + "px";
+    tip.style.top = Math.max(8, Math.min(top, height - bounds.height - 8)) + "px";
+  }
+  function show(event) {
+    if (pinned && activeTooltipAnchor !== anchor) return;
+    if (activeTooltipAnchor !== anchor) {
+      hideTooltip();
+      activeTooltipAnchor = anchor;
+      const tip = $("tooltip");
+      tip.append(...content());
+      tip.hidden = false;
+    }
+    position(event);
   }
   function dismiss() {
-    if (!hovered && !focused && activeTooltipAnchor === anchor) hideTooltip();
+    if (!pinned && activeTooltipAnchor === anchor) hideTooltip();
   }
-  anchor.addEventListener("mouseenter", () => { hovered = true; show(); });
-  anchor.addEventListener("focus", () => { focused = true; show(); });
-  anchor.addEventListener("mouseleave", () => { hovered = false; dismiss(); });
-  anchor.addEventListener("blur", () => { focused = false; dismiss(); });
+  anchor.addEventListener("mouseenter", show);
+  anchor.addEventListener("mousemove", event => {
+    if (!pinned) show(event);
+  });
+  anchor.addEventListener("focus", () => show());
+  anchor.addEventListener("mouseleave", dismiss);
+  anchor.addEventListener("blur", dismiss);
+  function toggle() {
+    if (pinned && activeTooltipAnchor === anchor) {
+      hideTooltip();
+      return;
+    }
+    hideTooltip();
+    show();
+    pinned = true;
+    anchor.setAttribute("data-pinned", "true");
+    position();
+  }
+  if (pinnable) anchor.addEventListener("click", toggle);
   anchor.addEventListener("keydown", event => {
-    if (event.key === "Escape" && activeTooltipAnchor === anchor) hideTooltip();
+    if (event.key === "Escape") hideTooltip();
+    if (pinnable && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      toggle();
+    }
   });
 }

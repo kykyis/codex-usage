@@ -32,11 +32,12 @@ export function renderChart(data) {
       const rows = names.map((name, j) => {
         const row = el("div");
         row.className = "row";
-        const label = el("span", name);
+        const label = el("span");
+        label.className = "tip-label";
         const dot = el("i");
         dot.className = "dot";
         dot.style.background = colors[j];
-        label.append(dot);
+        label.append(dot, document.createTextNode(name));
         row.append(label, el("span", amounts[j].toLocaleString()));
         return row;
       });
@@ -44,7 +45,7 @@ export function renderChart(data) {
       total.className = "row tip-total";
       total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
       return [period, ...rows, total];
-    }, detail);
+    }, detail, true);
     svg.append(group);
   }
 
