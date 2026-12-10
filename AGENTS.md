@@ -24,7 +24,7 @@ Read the agreed requirements and UI/data/security specs in https://github.com/ky
 Run npm run check, npm test and npm run build on every completed change. Add focused node:test cases for parsing, aggregation and validation. If unable to run gates, report that explicitly. Prefer minimal diffs.
 
 ## Milestones
-0. Bootstrap (this state).
+0. Bootstrap (historical).
 1. Verify native thread entrypoint and current-thread integration using official host SDK. Do not patch Electron/app.asar or use private HTTP APIs.
 2. Implement Compact telemetry UI with mock data.
 3. Add local read-only collector and tested aggregation.
@@ -33,7 +33,7 @@ Run npm run check, npm test and npm run build on every completed change. Add foc
 Never claim that milestone 1 works until verified in Codex Desktop.
 
 ## Distribution
-Install through Git-backed marketplace from prebuilt release artifacts, without npm or local build for end users. See analytics docs/DISTRIBUTION.md. The temporary dependency-free stdio probe is not a production MCP SDK replacement.
+Install through Git-backed marketplace from prebuilt release artifacts, without npm or local build for end users. See analytics docs/DISTRIBUTION.md. The historical probe is retired. Test the production MCP entrypoint and isolated release package. Keep collector, core, server and UI dependencies directional.
 
 ## Versioning
 Use 0.x.0 for functional development milestones, 0.x.y for fixes, and 1.0.0 for the first complete working release. Do not rename published versions. Synchronize package, lockfile and plugin manifest when publishing a release.

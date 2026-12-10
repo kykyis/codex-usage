@@ -1,6 +1,6 @@
 # Integration PoC checklist
 
-**Status: static stdio probe implemented; host verification pending.** Run `node src/server/poc.mjs`. The temporary dependency-free transport implements the legacy MCP 2025-11-25 handshake, tool discovery/call and static UI resource. It is not a full SDK or a production server. The UI attempts the MCP Apps handshake; thread identity is not yet available. Next: marketplace packaging and runtime verification.
+**Historical record:** the static stdio probe was retired during 1.1.0 refactoring. Run the production server via `node src/server/live-preview.mjs` after building. The following notes describe the original experiment. The temporary dependency-free transport implements the legacy MCP 2025-11-25 handshake, tool discovery/call and static UI resource. It is not a full SDK or a production server. The UI attempts the MCP Apps handshake; thread identity is not yet available. Next: marketplace packaging and runtime verification.
 
 ## Official mechanism to verify
 

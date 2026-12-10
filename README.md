@@ -59,3 +59,6 @@ Token counts use K/M/B/T with up to two decimals, trailing zeros removed and pro
 
 ## Current development baseline
 Published version: 1.0.1. Next planned release: 1.1.0 (previously planned as 1.0.2). Earlier version-specific sections are historical, not current requirements. Runtime reads plain and Zstandard rollouts, optional state_5.sqlite and models_cache.json; no direct credentials, network or subprocess. UI preferences are stored in localStorage. Core 1.0.1 acceptance passed; 1.1.0 package and host acceptance pending.
+
+## 1.1.0 — Architecture cleanup (development)
+Production modules are separated into core, collector, server, shared and UI. The release package contains the generated self-contained UI, not browser source modules. Install from the prebuilt release ref, not the source tree. The historical POC has been retired; the production MCP entrypoint remains src/server/live-preview.mjs. CI compares collector snapshots and read counters against the pre-collector-refactor baseline. Host acceptance remains pending.

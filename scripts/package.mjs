@@ -13,13 +13,12 @@ await rm(out,{recursive:true,force:true});
 await mkdir(join(plugin,"src/server"),{recursive:true});
 await cp(join(root,"src/collector"),join(plugin,"src/collector"),{recursive:true});
 await cp(join(root,"src/shared"),join(plugin,"src/shared"),{recursive:true});
-await cp(join(root,"src/ui"),join(plugin,"src/ui"),{recursive:true});
 await mkdir(join(plugin,"dist/src/core"),{recursive:true});
 await cp(join(root,"dist/ui"),join(plugin,"dist/ui"),{recursive:true});
 await mkdir(join(plugin,".codex-plugin"),{recursive:true});
 await mkdir(join(out,".agents/plugins"),{recursive:true});
 for (const name of await readdir(join(root,"src/server"))) {
-  if (name.endsWith(".mjs") && name !== "poc.mjs") await cp(join(root,"src/server",name),join(plugin,"src/server",name));
+  if (name.endsWith(".mjs")) await cp(join(root,"src/server",name),join(plugin,"src/server",name));
 }
 for (const name of await readdir(join(root,"dist/src/core"))) {
   if (name.endsWith(".js")) await cp(join(root,"dist/src/core",name),join(plugin,"dist/src/core",name));
@@ -29,7 +28,6 @@ manifest.version = pkg.version;
 await write(join(plugin,".codex-plugin/plugin.json"),manifest);
 await write(join(plugin,"package.json"),{name:pkg.name,version:pkg.version,private:true,type:"module",engines:pkg.engines});
 const mcp = await read(join(root,"plugins/codex-usage/.mcp.json"));
-mcp.mcpServers["codex-usage"].args=["./src/server/live-preview.mjs"];
 await write(join(plugin,".mcp.json"),mcp);
 await cp(join(root,".agents/plugins/marketplace.json"),join(out,".agents/plugins/marketplace.json"));
 await write(join(out,"release-metadata.json"),{version:pkg.version,sourceSha:sha});
