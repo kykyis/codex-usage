@@ -1,0 +1,39 @@
+name: Collector benchmark
+on:
+  workflow_dispatch:
+    inputs:
+      profile:
+        type: choice
+        options: [medium, large]
+        default: medium
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: |
+          git fetch --depth=1 origin 75baf6cfb0a67ad92b45803415a186e67cedd314
+          git worktree add --detach "$RUNNER_TEMP/baseline" FETCH_HEAD
+          node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/baseline/tsconfig.json"
+      - env:
+          PROFILE: ${{ inputs.profile }}
+        run: |
+          set -o pipefail
+          if [ "$PROFILE" = large ]; then
+            node scripts/benchmark-collector.mjs "$RUNNER_TEMP/baseline" 5000 200 | tee benchmark.json
+          else
+            node scripts/benchmark-collector.mjs "$RUNNER_TEMP/baseline" 1000 100 | tee benchmark.json
+          fi
+      - uses: actions/upload-artifact@v6
+        with:
+          name: collector-benchmark
+          path: benchmark.json

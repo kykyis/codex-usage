@@ -28,3 +28,4 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/collector-baseline" FETCH_HEAD
           node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/collector-baseline/tsconfig.json"
           node scripts/compare-collector.mjs "$RUNNER_TEMP/collector-baseline"
+          node scripts/benchmark-collector.mjs "$RUNNER_TEMP/collector-baseline" 100 100

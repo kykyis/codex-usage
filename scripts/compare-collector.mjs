@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, appendFile, rename, rm } from "node:fs/promises";
+import { zstdCompressSync } from "node:zlib";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -55,6 +56,23 @@ try {
   await compare("reload", true);
   await rm(archive);
   await compare("delete");
+
+  const root = meta + token(100);
+  const child = line({ type: "session_meta", payload: {
+    id: "b", cwd: "/p", source: { subagent: { thread_spawn: {
+      parent_thread_id: "a", agent_role: "explorer"
+    } } }
+  } }) + line({ type: "turn_context", payload: { model: "luna" } }) + token(20);
+  await writeFile(file, root);
+  await writeFile(join(home, "sessions", "rollout-b.jsonl.zst"), zstdCompressSync(child));
+  await compare("compressed-subagent");
+  await writeFile(join(home, "archived_sessions", "rollout-a.jsonl.zst"), zstdCompressSync(root));
+  await compare("duplicate");
+  await writeFile(join(home, "archived_sessions", "rollout-bad.jsonl.zst"), "invalid archive");
+  await appendFile(file, "{invalid json}\n");
+  await compare("damaged-records");
+  await writeFile(file, meta + token(7));
+  await compare("truncate");
 } finally {
   await rm(home, { recursive: true, force: true });
 }
