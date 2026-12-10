@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Script } from "node:vm";
 import { readFileSync, mkdtempSync, cpSync, rmSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
@@ -20,11 +21,21 @@ try {
  const config=read(join(plugin,manifest.mcpServers)).mcpServers["codex-usage"];
  assert.equal(config.command,"node");
  const req=[{jsonrpc:"2.0",id:1,method:"initialize",params:{}},{jsonrpc:"2.0",id:2,method:"tools/list",params:{}},{jsonrpc:"2.0",id:3,method:"resources/read",params:{uri:"ui://codex-usage/probe"}}];
+ req.push({jsonrpc:"2.0",id:4,method:"tools/call",params:{name:"usage_stats",arguments:{scope:"Global",period:"All time",debug:true}}});
  const child=spawnSync(process.execPath,config.args,{cwd:join(plugin,config.cwd),encoding:"utf8",timeout:10000,input:req.map(JSON.stringify).join("\n")+"\n",env:{...process.env,CODEX_HOME:join(tmp,"empty")}});
  assert.equal(child.status,0,child.stderr);
  const replies=child.stdout.trim().split("\n").map(JSON.parse);
  assert.equal(replies.find(x=>x.id===1).result.serverInfo.version,pkg.version);
  assert.ok(replies.find(x=>x.id===2).result.tools.some(t=>t.name==="usage_stats"));
  assert.ok(replies.find(x=>x.id===3).result.contents[0].text.includes('data-version="'+pkg.version+'"'));
+ const html=replies.find(x=>x.id===3).result.contents[0].text;
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ new Script(script);
+ assert.ok(script.includes("function createPolling"));
+ const stats=replies.find(x=>x.id===4).result.structuredContent;
+ assert.equal(stats.debug.lifecycle.collectorGeneration,1);
+ assert.equal(stats.debug.lifecycle.cacheState,"warm");
+ assert.ok(Number.isInteger(stats.debug.lifecycle.pid));
  console.log("Packaged runtime smoke test passed");
 } finally {rmSync(tmp,{recursive:true,force:true});}
