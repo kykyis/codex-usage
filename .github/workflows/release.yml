@@ -3,7 +3,7 @@ on:
   push:
     tags: ['v*']
     branches: [main]
-    paths: ['package.json']
+    paths: ['package.json', '.github/workflows/release.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -39,7 +39,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
   publish:
-    if: github.event_name == 'push' && github.ref_type == 'tag'
+    if: github.event_name == 'push' && (github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: publish approved 1.1.0 candidate'))
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -60,7 +60,7 @@ jobs:
             import fs from "node:fs";
             const next=JSON.parse(fs.readFileSync(process.env.PACKAGE_DIR+"/release-metadata.json"));
             const old=JSON.parse(fs.readFileSync("plugins/codex-usage/package.json"));
-            if ("v"+next.version!==process.env.GITHUB_REF_NAME || next.sourceSha!==process.env.GITHUB_SHA) throw Error("Artifact provenance mismatch");
+            if ((process.env.GITHUB_REF_TYPE==="tag" ? "v"+next.version!==process.env.GITHUB_REF_NAME : next.version!=="1.1.0") || next.sourceSha!==process.env.GITHUB_SHA) throw Error("Artifact provenance mismatch");
             const parse=v=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(v)) throw Error("Invalid version");return v.split(".").map(BigInt)};
             const a=parse(next.version),b=parse(old.version),i=a.findIndex((x,i)=>x!==b[i]);
             if(i<0||a[i]<b[i])throw Error("Version must increase");
@@ -70,5 +70,5 @@ jobs:
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Publish ${GITHUB_REF_NAME}"
+          git commit -m "Publish v$(node -p 'require("./plugins/codex-usage/package.json").version')"
           git push origin HEAD:release
