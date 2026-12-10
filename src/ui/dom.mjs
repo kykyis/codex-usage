@@ -19,7 +19,10 @@ export function bar(parent, width, color) {
   parent.append(e);
 }
 
+let activeTooltipAnchor = null;
+
 export function hideTooltip() {
+  activeTooltipAnchor = null;
   const tip = $("tooltip");
   tip.hidden = true;
   tip.replaceChildren();
@@ -27,7 +30,10 @@ export function hideTooltip() {
 
 export function bindTooltip(anchor, content, description) {
   anchor.setAttribute("aria-label", description);
+  let hovered = false;
+  let focused = false;
   function show() {
+    activeTooltipAnchor = anchor;
     const tip = $("tooltip");
     tip.replaceChildren();
     tip.append(...content());
@@ -36,18 +42,22 @@ export function bindTooltip(anchor, content, description) {
     const bounds = tip.getBoundingClientRect();
     const width = document.documentElement.clientWidth;
     const height = document.documentElement.clientHeight;
-    const left = Math.max(8, Math.min(rect.left, width - bounds.width - 8));
+    const preferredLeft = rect.right + bounds.width + 14 <= width ? rect.right + 6 : rect.left - bounds.width - 6;
+    const left = Math.max(8, Math.min(preferredLeft, width - bounds.width - 8));
     const top = rect.top >= bounds.height + 8
       ? rect.top - bounds.height - 6
       : Math.max(8, Math.min(rect.bottom + 6, height - bounds.height - 8));
     tip.style.left = left + "px";
     tip.style.top = top + "px";
   }
-  anchor.addEventListener("mouseenter", show);
-  anchor.addEventListener("focus", show);
-  anchor.addEventListener("mouseleave", hideTooltip);
-  anchor.addEventListener("blur", hideTooltip);
+  function dismiss() {
+    if (!hovered && !focused && activeTooltipAnchor === anchor) hideTooltip();
+  }
+  anchor.addEventListener("mouseenter", () => { hovered = true; show(); });
+  anchor.addEventListener("focus", () => { focused = true; show(); });
+  anchor.addEventListener("mouseleave", () => { hovered = false; dismiss(); });
+  anchor.addEventListener("blur", () => { focused = false; dismiss(); });
   anchor.addEventListener("keydown", event => {
-    if (event.key === "Escape") hideTooltip();
+    if (event.key === "Escape" && activeTooltipAnchor === anchor) hideTooltip();
   });
 }

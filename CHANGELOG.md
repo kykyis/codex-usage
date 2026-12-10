@@ -1,11 +1,18 @@
 # Changelog
 
-## 1.1.0 — candidate, not published
+## 1.1.1 — UI polish candidate
+
+- Improved header spacing, native select chevrons, consistent progress indicators and responsive layout.
+- Custom token and chart tooltips; removed duplicate chart details.
+- Display unspecified subagents as Subagent; no accounting changes.
+- Desktop visual acceptance pending.
+
+## 1.1.0 — published
 
 - Visibility-aware polling, idle collector eviction, dashboard states and K/M/B/T formatting.
 - Separate UI, MCP transport, application service, collector and shared contracts.
 - Independent baseline regression, security and package gates; benchmarks through one million records.
-- Desktop acceptance pending; published release remains 1.0.1.
+- Published in release workflow 48655498478. User confirmed primary desktop functions; debug not manually checked.
 
 Historical development notes retained from the previous README.
 

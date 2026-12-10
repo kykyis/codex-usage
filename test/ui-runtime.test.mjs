@@ -18,7 +18,7 @@ function fixture() {
   function element() {
     return {
       children: [], style: {}, dataset: {}, listeners: new Map(),
-      getBoundingClientRect() { return { left: 20, top: 200, bottom: 220, width: 150, height: 50 }; },
+      getBoundingClientRect() { return { left: 20, right: 170, top: 200, bottom: 220, width: 150, height: 50 }; },
       append(...children) { this.children.push(...children); },
       replaceChildren() { this.children = []; },
       cloneNode() { return element(); },

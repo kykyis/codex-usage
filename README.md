@@ -1,6 +1,6 @@
 # Codex Usage
 
-Local-first token analytics for Codex Desktop. Published version: 1.0.1; source candidate: 1.1.0 (pending desktop acceptance).
+Local-first token analytics for Codex Desktop. Published version: 1.1.0; source candidate: 1.1.1 (UI polish).
 
 ## Installation
 
@@ -10,7 +10,7 @@ Add marketplace https://github.com/kykyis/codex-usage with Git ref `release`. Up
 
 Session, Project and Global scopes; eight time periods; token breakdown by category, agent and model; exact chart tooltips; session context when available. Coverage is partial, not quota accounting. Project identity uses root cwd.
 
-The 1.1.0 candidate adds compact K/M/B/T formatting, explicit loading/refresh/error states, visibility-aware polling and five-minute idle collector eviction. Refresh options are 5s, 30s, 1m, 5m, 15m and Sleep. Preferences use localStorage. A 30-second watchdog does not cancel server work; reopen the panel if the response never arrives. Host visibility notifications are not guaranteed. RSS need not decrease immediately after eviction.
+Version 1.1.0 adds compact K/M/B/T formatting, explicit loading/refresh/error states, visibility-aware polling and five-minute idle collector eviction. Refresh options are 5s, 30s, 1m, 5m, 15m and Sleep. Preferences use localStorage. A 30-second watchdog does not cancel server work; reopen the panel if the response never arrives. Host visibility notifications are not guaranteed. RSS need not decrease immediately after eviction.
 
 ## Security & Privacy
 
@@ -24,6 +24,6 @@ Node >=22.15.0; npm ci; npm run check; npm test; npm run build; npm run package;
 
 CI checks architecture, accounting against the independently compiled pre-refactor baseline, actual MCP-to-UI integration, security and isolated packaging. See docs/REGRESSION.md for evidence and limitations. Medium and Large benchmarks are available in the Collector benchmark workflow.
 
-Stable tag vX.Y.Z matching package.json triggers publication to release after quality gates. Manual Release workflow dispatch builds a package without publishing. Ordinary CI does not publish. Host acceptance is required before tagging.
+Stable tag vX.Y.Z matching package.json triggers publication to release after quality gates. Manual Release workflow dispatch builds a package without publishing. Main version changes also trigger package-only validation. Ordinary CI does not publish. Host acceptance is required before tagging.
 
 See DEBUG.md for diagnostics and CHANGELOG.md for historical development notes.
