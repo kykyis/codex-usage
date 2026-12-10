@@ -3,131 +3,109 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-:root{
-  color-scheme:light dark;
-  --bg:#fff;
-  --fg:#202124;
-  --muted:#606773;
-  --line:#ddd;
-  --track:#e5e7eb;
-  --warn:#b91c1c}
-  @media(prefers-color-scheme:dark){
-    :root{
-      --bg:#181818;
-      --fg:#f1f5f9;
-      --muted:#94a3b8;
-      --line:#333;
-      --track:#303030;
-      --warn:#f87171}
-    }
-    *{
-      box-sizing:border-box}
-      body{
-        margin:0;
-        padding:14px;
-        background:var(--bg);
-        color:var(--fg);
-        font:13px system-ui;
-        font-variant-numeric:tabular-nums}
-        h1{
-          font-size:17px;
-          margin:0 0 12px}
-          h2{
-            font-size:13px;
-            margin:0;
-            font-weight:600}
-            .row{
-              display:flex;
-              justify-content:space-between;
-              align-items:center;
-              gap:8px}
-              .muted,small{
-                color:var(--muted)}
-                .filters,.metrics{
-                  display:grid;
-                  grid-template-columns:repeat(2,minmax(0,1fr));
-                  gap:10px}
-                  label{
-                    display:grid;
-                    gap:4px}
-                    select{
-                      width:100%;
-                      background:var(--bg);
-                      color:var(--fg);
-                      border:1px solid var(--line);
-                      border-radius:5px;
-                      padding:5px;
-                      font:inherit}
-                      section{
-                        border-bottom:1px solid var(--line);
-                        padding:13px 0}
-                        .track,.stack{
-                          height:5px;
-                          background:var(--track);
-                          border-radius:4px;
-                          overflow:hidden;
-                          display:flex;
-                          margin:7px 0}
-                          .stack{
-                            height:9px}
-                            .fill{
-                              height:100%}
-                              .metric{
-                                display:flex;
-                                justify-content:space-between;
-                                gap:4px;
-                                align-items:center}
-                                .dot{
-                                  display:inline-block;
-                                  width:7px;
-                                  height:7px;
-                                  border-radius:50%;
-                                  margin-right:5px}
-                                  .info{
-                                    font-size:11px;
-                                    color:var(--muted);
-                                    cursor:help}
-                                    .total{
-                                      font-size:25px;
-                                      font-weight:650}
-                                      .entry{
-                                        margin-top:10px}
-                                        .entry .track{
-                                          height:3px;
-                                          margin:4px 0}
-                                          .warning{
-                                            color:var(--warn);
-                                            margin-top:12px;
-                                            line-height:1.5}
-                                            .legend{
-                                              display:flex;
-                                              gap:10px;
-                                              flex-wrap:wrap;
-                                              font-size:11px;
-                                              color:var(--muted)}
-                                              svg{
-                                                width:100%;
-                                                height:auto;
-                                                display:block;
-                                                margin:10px 0}
-                                                footer{
-                                                  padding-top:12px}
-                                                  .demo{
-                                                    color:var(--muted);
-                                                    font-size:11px}
-                                                    #chartHint{
-                                                      min-height:32px;
-                                                      font-size:11px;
-                                                      color:var(--muted);
-                                                      overflow-wrap:anywhere}
-                                                      @media(max-width:290px){
-                                                        .metrics{
-                                                          grid-template-columns:1fr}
-                                                        }
-                                                        #status[data-state=error]{
-                                                          color:var(--warn)}
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --fg: #202124;
+  --muted: #606773;
+  --line: #ddd;
+  --track: #e5e7eb;
+  --warn: #b91c1c;
+  --tooltip-bg: #f8fafc;
+  --radius: 6px;
+  --bar-height: 5px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181818;
+    --fg: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #333;
+    --track: #303030;
+    --warn: #f87171;
+    --tooltip-bg: #252525;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  padding: 18px 14px 14px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row > * { min-width: 0; overflow-wrap: anywhere; }
+.header { margin-bottom: 12px; }
+.muted, small { color: var(--muted); }
+.filters, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+label { display: grid; gap: 4px; min-width: 0; }
+select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 12px;
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 5px 30px 5px 9px;
+  font: inherit;
+}
+section { border-bottom: 1px solid var(--line); padding: 13px 0; }
+.track, .stack {
+  height: var(--bar-height);
+  background: var(--track);
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  margin: 7px 0;
+}
+.stack { height: 9px; }
+.fill { height: 100%; }
+.metric { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
+.metric > * { min-width: 0; overflow-wrap: anywhere; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.info { font: inherit; font-size: 11px; color: var(--muted); cursor: default; border: 0; padding: 0 2px; background: transparent; }
+.total { font-size: 25px; font-weight: 650; }
+.entry { margin-top: 10px; }
+.entry .row > :first-child { flex: 1; }
+.entry .row > :last-child { text-align: right; flex-shrink: 0; max-width: 60%; }
+.entry .track { margin: 4px 0; }
+.warning { color: var(--warn); margin-top: 12px; line-height: 1.5; }
+.legend { display: flex; gap: 4px 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+#chart { width: 100%; height: auto; max-height: 200px; display: block; margin: 8px 0; }
+#chart g:focus-visible { outline: 1px solid var(--muted); }
+.tooltip {
+  position: fixed;
+  z-index: 10;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--tooltip-bg);
+  color: var(--fg);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 3px 12px #0002;
+}
+.tooltip .row { gap: 12px; }
+.tooltip .tip-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; font-weight: 600; }
+footer { padding-top: 12px; }
+.demo { color: var(--muted); font-size: 11px; }
+#status[data-state=error] { color: var(--warn); }
+@media (max-width: 290px) {
+  .metrics { grid-template-columns: 1fr; }
+  body { padding-inline: 10px; }
+}
 </style>
-<div class="row">
+<div class="row header">
 <h1>Usage</h1>
 <select id="refreshRate" aria-label="Refresh interval" style="width:auto"><option value="5000">5s</option><option value="30000" selected>30s</option><option value="60000">1m</option><option value="300000">5m</option><option value="900000">15m</option><option value="0">Sleep</option></select></div>
 <div class="filters">
@@ -136,7 +114,7 @@
 <section>
 <div class="row muted">
 <span id="scopeName">Current session</span>
-<span class="demo">Local data · preview</span></div>
+<span class="demo">Local data</span></div>
 <div class="row">
 <h2>Total tokens</h2>
 <span class="total" id="total"></span></div>
@@ -158,9 +136,9 @@
 <div class="row">
 <h2>Token consumption</h2>
 <small id="bucket"></small></div>
-<svg id="chart" viewBox="0 0 320 125" role="img" aria-label="Stacked token consumption"></svg>
+<svg id="chart" viewBox="0 0 320 105" role="img" aria-label="Stacked token consumption"></svg>
 <div class="legend" id="legend"></div>
-<div id="chartHint">Hover or focus a bar for details.</div></section>
+</section>
 <section>
 <div class="row">
 <h2>Agent breakdown</h2>
@@ -172,11 +150,12 @@
 <small id="modelCount"></small></div>
 <div id="models"></div>
 <div id="warning" class="warning"></div></section>
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.1.0">v1.1.0</small></span>
+<small id="version" data-version="1.1.1">v1.1.1</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -186,6 +165,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.sum = exports.pct = exports.keys = exports.colors = exports.names = exports.$ = void 0;
 exports.el = el;
 exports.bar = bar;
+exports.hideTooltip = hideTooltip;
+exports.bindTooltip = bindTooltip;
 const $ = id => document.getElementById(id);
 exports.$ = $;
 exports.names = ["Input", "Cached", "Output", "Reasoning"];
@@ -208,6 +189,48 @@ function bar(parent, width, color) {
     e.style.background = color;
     parent.append(e);
 }
+let activeTooltipAnchor = null;
+function hideTooltip() {
+    activeTooltipAnchor = null;
+    const tip = (0, exports.$)("tooltip");
+    tip.hidden = true;
+    tip.replaceChildren();
+}
+function bindTooltip(anchor, content, description) {
+    anchor.setAttribute("aria-label", description);
+    let hovered = false;
+    let focused = false;
+    function show() {
+        activeTooltipAnchor = anchor;
+        const tip = (0, exports.$)("tooltip");
+        tip.replaceChildren();
+        tip.append(...content());
+        tip.hidden = false;
+        const rect = anchor.getBoundingClientRect();
+        const bounds = tip.getBoundingClientRect();
+        const width = document.documentElement.clientWidth;
+        const height = document.documentElement.clientHeight;
+        const preferredLeft = rect.right + bounds.width + 14 <= width ? rect.right + 6 : rect.left - bounds.width - 6;
+        const left = Math.max(8, Math.min(preferredLeft, width - bounds.width - 8));
+        const top = rect.top >= bounds.height + 8
+            ? rect.top - bounds.height - 6
+            : Math.max(8, Math.min(rect.bottom + 6, height - bounds.height - 8));
+        tip.style.left = left + "px";
+        tip.style.top = top + "px";
+    }
+    function dismiss() {
+        if (!hovered && !focused && activeTooltipAnchor === anchor)
+            hideTooltip();
+    }
+    anchor.addEventListener("mouseenter", () => { hovered = true; show(); });
+    anchor.addEventListener("focus", () => { focused = true; show(); });
+    anchor.addEventListener("mouseleave", () => { hovered = false; dismiss(); });
+    anchor.addEventListener("blur", () => { focused = false; dismiss(); });
+    anchor.addEventListener("keydown", event => {
+        if (event.key === "Escape" && activeTooltipAnchor === anchor)
+            hideTooltip();
+    });
+}
 
 },
 "src/ui/chart.mjs": function(module, exports, require) {
@@ -226,10 +249,10 @@ function renderChart(data) {
     svg.replaceChildren();
     for (let i = 0; i < count; i++) {
         const group = shape("g", { tabindex: 0 });
-        let y = 100;
+        let y = 80;
         const amounts = dom_mjs_1.keys.map(key => data.buckets[i].tokens[key]);
         amounts.forEach((value, j) => {
-            const height = 95 * value / max;
+            const height = 75 * value / max;
             y -= height;
             group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: dom_mjs_1.colors[j] }));
         });
@@ -237,13 +260,27 @@ function renderChart(data) {
             new Date(end - (count - i - 1) * ms).toLocaleString() + " | " +
             dom_mjs_1.names.map((name, j) => name + ": " + amounts[j].toLocaleString()).join(" · ") +
             " · Total: " + (0, dom_mjs_1.sum)(amounts).toLocaleString();
-        group.append(shape("title", {}, detail));
-        group.addEventListener("mouseenter", () => { (0, dom_mjs_1.$)("chartHint").textContent = detail; });
-        group.addEventListener("focus", () => { (0, dom_mjs_1.$)("chartHint").textContent = detail; });
+        (0, dom_mjs_1.bindTooltip)(group, () => {
+            const period = (0, dom_mjs_1.el)("div", detail.split(" | ")[0]);
+            const rows = dom_mjs_1.names.map((name, j) => {
+                const row = (0, dom_mjs_1.el)("div");
+                row.className = "row";
+                const label = (0, dom_mjs_1.el)("span", name);
+                const dot = (0, dom_mjs_1.el)("i");
+                dot.className = "dot";
+                dot.style.background = dom_mjs_1.colors[j];
+                label.append(dot);
+                row.append(label, (0, dom_mjs_1.el)("span", amounts[j].toLocaleString()));
+                return row;
+            });
+            const total = (0, dom_mjs_1.el)("div");
+            total.className = "row tip-total";
+            total.append((0, dom_mjs_1.el)("span", "Total"), (0, dom_mjs_1.el)("span", (0, dom_mjs_1.sum)(amounts).toLocaleString()));
+            return [period, ...rows, total];
+        }, detail);
         svg.append(group);
     }
-    svg.append(shape("text", { x: 0, y: 119, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()), shape("text", { x: 320, y: 119, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now"));
-    (0, dom_mjs_1.$)("chartHint").textContent = "Hover or focus a bar for details.";
+    svg.append(shape("text", { x: 0, y: 99, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()), shape("text", { x: 320, y: 99, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now"));
 }
 function shape(tag, attrs, text) {
     const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -271,7 +308,7 @@ function breakdown(id, entries, outdated = []) {
         entry.className = "entry";
         const row = (0, dom_mjs_1.el)("div");
         row.className = "row";
-        const label = (0, dom_mjs_1.el)("span", item.name);
+        const label = (0, dom_mjs_1.el)("span", id === "agents" && item.name === "Subagent (unspecified)" ? "Subagent" : item.name);
         const stale = outdated.includes(item.name);
         if (stale)
             label.style.color = "var(--warn)";
@@ -300,11 +337,11 @@ function renderMetrics(data) {
         dot.style.background = dom_mjs_1.colors[i];
         label.append(dot, document.createTextNode(name));
         if (i === 0 || i === 2) {
-            const info = (0, dom_mjs_1.el)("span", " ⓘ");
+            const info = (0, dom_mjs_1.el)("button", "ⓘ");
             info.className = "info";
-            info.tabIndex = 0;
-            info.title = i === 0 ? "Input tokens excluding cached input tokens." : "Output tokens excluding reasoning tokens.";
-            info.setAttribute("aria-label", info.title);
+            info.setAttribute("type", "button");
+            const description = i === 0 ? "Input tokens excluding cached tokens." : "Output tokens excluding reasoning tokens.";
+            (0, dom_mjs_1.bindTooltip)(info, () => [(0, dom_mjs_1.el)("span", description)], description);
             label.append(info);
         }
         row.append(label, (0, dom_mjs_1.el)("strong", (0, format_mjs_1.formatTokens)(values[i])));
@@ -315,6 +352,7 @@ function renderMetrics(data) {
     });
 }
 function render(data) {
+    (0, dom_mjs_1.hideTooltip)();
     const scope = (0, dom_mjs_1.$)("scope").selectedIndex;
     (0, dom_mjs_1.$)("scopeName").textContent = scopeNames[scope];
     renderMetrics(data);
@@ -341,7 +379,7 @@ function clear() {
         (0, dom_mjs_1.$)(id).textContent = "—";
     for (const id of ["stack", "metrics", "chart", "agents", "models", "legend"])
         (0, dom_mjs_1.$)(id).replaceChildren();
-    (0, dom_mjs_1.$)("chartHint").textContent = "";
+    (0, dom_mjs_1.hideTooltip)();
     (0, dom_mjs_1.$)("hitBar").style.width = "0%";
     (0, dom_mjs_1.$)("context").hidden = true;
     (0, dom_mjs_1.$)("context").querySelector(".row span").textContent = "Unavailable";
