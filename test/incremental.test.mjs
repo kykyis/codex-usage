@@ -1,10 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {mkdtemp,mkdir,writeFile,appendFile,rename,rm} from "node:fs/promises";
-import {readSession} from "../src/server/session-reader.mjs";
+import { readSession } from "../src/collector/session-reader.mjs";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {collectUsage,createIncrementalCollector,queryUsage} from "../src/server/usage-pipeline.mjs";
+import { collectUsage } from "../src/collector/usage-pipeline.mjs";
+import { createIncrementalCollector } from "../src/collector/incremental-collector.mjs";
+import { queryUsage } from "../src/server/usage-query.mjs";
 test("incremental collector matches full scan across append, archive, rewrite and deletion",async()=>{
  const home=await mkdtemp(join(tmpdir(),"usage-inc-"));
  try{

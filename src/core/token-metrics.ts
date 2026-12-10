@@ -48,13 +48,3 @@ export function cacheHitRatio(usage: Pick<TokenBreakdown, "input" | "cached">): 
   const totalInput = usage.input + usage.cached;
   return totalInput === 0 ? null : (100 * usage.cached) / totalInput;
 }
-
-export function formatTokens(value: number): string {
-  if (!Number.isFinite(value) || value < 0) {
-    throw new RangeError("Expected finite non-negative token count");
-  }
-  if (value >= 1_000_000_000) return (value / 1_000_000_000).toFixed(2) + "B";
-  if (value >= 1_000_000) return (value / 1_000_000).toFixed(2) + "M";
-  if (value >= 1_000) return (value / 1_000).toFixed(1) + "K";
-  return String(Math.round(value));
-}

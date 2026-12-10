@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {mkdtemp,mkdir,writeFile,appendFile,rm} from "node:fs/promises";
 import {tmpdir} from "node:os";
 import {join} from "node:path";
-import {createIncrementalCollector} from "../src/server/usage-pipeline.mjs";
+import { createIncrementalCollector } from "../src/collector/incremental-collector.mjs";
 test("diagnostics distinguish hits, appends and forced full reload",async()=>{
  const home=await mkdtemp(join(tmpdir(),"usage-debug-"));
  try {

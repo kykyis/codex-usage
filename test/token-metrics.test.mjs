@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { cacheHitRatio, formatTokens, splitTokenUsage } from "../dist/src/core/token-metrics.js";
+import { cacheHitRatio, splitTokenUsage } from "../dist/src/core/token-metrics.js";
 
 test("splits provider totals into disjoint categories", () => {
   const actual = splitTokenUsage({
@@ -24,8 +24,3 @@ test("rejects inconsistent counters", () => {
   assert.throws(() => splitTokenUsage({ inputTokens: -1, cachedInputTokens: 0, outputTokens: 1, reasoningOutputTokens: 0 }), RangeError);
 });
 
-test("formats compact values", () => {
-  assert.equal(formatTokens(999), "999");
-  assert.equal(formatTokens(1_200), "1.2K");
-  assert.equal(formatTokens(8_482_000), "8.48M");
-});

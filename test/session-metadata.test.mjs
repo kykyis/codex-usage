@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractSessionMetadata,reconcileSessions } from "../src/server/session-metadata.mjs";
+import { extractSessionMetadata,reconcileSessions } from "../src/collector/session-metadata.mjs";
 const event=(timestamp,total=10)=>({sessionId:"a",timestamp,tokens:{input:total,cached:0,output:0,reasoning:0,total}});
 const stream=(events,metadata={id:"a",cwd:"/p"},gaps=0)=>({metadata,events,gaps});
 test("extracts only candidate spawn metadata",()=>{

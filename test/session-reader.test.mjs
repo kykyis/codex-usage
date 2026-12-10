@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { mkdtemp,mkdir,writeFile,symlink,rm,realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { discoverSessions,readSession } from "../src/server/session-reader.mjs";
+import { discoverSessions } from "../src/collector/session-discovery.mjs";
+import { readSession } from "../src/collector/session-reader.mjs";
 import { createTokenParser, parseResponseUsage } from "../dist/src/core/token-parser.js";
 test("discovers only rollout files and extracts allowed fields",async()=>{
  const home=await realpath(await mkdtemp(join(tmpdir(),"usage-test-")));

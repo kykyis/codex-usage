@@ -4,7 +4,8 @@ import { mkdtemp,mkdir,writeFile,rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { zstdCompressSync } from "node:zlib";
-import { collectUsage,queryUsage } from "../src/server/usage-pipeline.mjs";
+import { collectUsage } from "../src/collector/usage-pipeline.mjs";
+import { queryUsage } from "../src/server/usage-query.mjs";
 const now=Date.parse("2026-12-09T12:00:00Z");
 function log(id,n,source="cli",model="sol"){
  return [{type:"session_meta",payload:{id,cwd:"/p",source}},

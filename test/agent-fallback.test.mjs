@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { extractSessionMetadata,reconcileSessions } from "../src/server/session-metadata.mjs";
-import { applyAgentFallback,queryUsage } from "../src/server/usage-pipeline.mjs";
+import { extractSessionMetadata,reconcileSessions } from "../src/collector/session-metadata.mjs";
+import { applyAgentFallback } from "../src/collector/usage-pipeline.mjs";
+import { queryUsage } from "../src/server/usage-query.mjs";
 test("fallback uses merged subagent evidence without changing usage or models",()=>{
  const stream=(id,source,role)=>({metadata:extractSessionMetadata({id,source,agent_role:role}),gaps:0,events:[{sessionId:id,timestamp:1,model:"astra",tokens:{input:10,cached:0,output:0,reasoning:0,total:10}}]});
  const snapshot=reconcileSessions([
