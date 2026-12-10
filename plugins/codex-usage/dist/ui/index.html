@@ -40,7 +40,8 @@ h1 { font-size: 17px; margin: 0; }
 h2 { font-size: 13px; margin: 0; font-weight: 600; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .row > * { min-width: 0; overflow-wrap: anywhere; }
-.header { padding-top: 16px; margin-bottom: 12px; }
+.header { padding-top: 16px; margin-bottom: 12px; align-items: center; }
+.header h1 { line-height: 32px; }
 .header select { flex-shrink: 0; max-width: 45%; }
 .muted, small { color: var(--muted); }
 .filters, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -71,7 +72,7 @@ section { border-bottom: 1px solid var(--line); padding: 13px 0; }
 .metric { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
 .metric > * { min-width: 0; overflow-wrap: anywhere; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
-.info { font: inherit; font-size: 11px; color: var(--muted); cursor: default; border: 0; padding: 0 2px; background: transparent; }
+.info { font: inherit; font-size: 11px; color: var(--muted); cursor: default; border: 0; margin-left: 4px; padding: 0 2px; background: transparent; }
 .total { font-size: 25px; font-weight: 650; }
 .entry { margin-top: 10px; }
 .entry .row > :first-child { flex: 1; }
@@ -159,7 +160,7 @@ footer { padding: 12px 0 18px; }
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.1.2">v1.1.2</small></span>
+<small id="version" data-version="1.1.3">v1.1.3</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -169,6 +170,8 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.sum = exports.pct = exports.keys = exports.colors = exports.names = exports.$ = void 0;
 exports.el = el;
 exports.bar = bar;
+exports.beginTooltipRender = beginTooltipRender;
+exports.endTooltipRender = endTooltipRender;
 exports.hideTooltip = hideTooltip;
 exports.bindTooltip = bindTooltip;
 const $ = id => document.getElementById(id);
@@ -195,15 +198,31 @@ function bar(parent, width, color) {
 }
 let activeTooltipAnchor = null;
 let pinned = false;
+let pinnedKey = null;
+let restoreKey = null;
+function beginTooltipRender() {
+    restoreKey = pinnedKey;
+    hideTooltip();
+}
+function endTooltipRender() { restoreKey = null; }
+document.addEventListener("click", event => {
+    if (pinned && !activeTooltipAnchor?.contains(event.target))
+        hideTooltip();
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape")
+        hideTooltip();
+});
 function hideTooltip() {
     activeTooltipAnchor?.setAttribute("data-pinned", "false");
     activeTooltipAnchor = null;
     pinned = false;
+    pinnedKey = null;
     const tip = (0, exports.$)("tooltip");
     tip.hidden = true;
     tip.replaceChildren();
 }
-function bindTooltip(anchor, content, description, pinnable = false) {
+function bindTooltip(anchor, content, description, key = null) {
     anchor.setAttribute("aria-label", description);
     function position(event) {
         const tip = (0, exports.$)("tooltip");
@@ -214,7 +233,7 @@ function bindTooltip(anchor, content, description, pinnable = false) {
         const pointer = !pinned && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY);
         const x = pointer ? event.clientX : (rect.left + rect.right) / 2;
         const y = pointer ? event.clientY : rect.top;
-        const gap = 12;
+        const gap = 6;
         const left = pointer ? (x + gap + bounds.width <= width - 8 ? x + gap : x - gap - bounds.width) : x - bounds.width / 2;
         const top = pointer ? (y + gap + bounds.height <= height - 8 ? y + gap : y - gap - bounds.height) : y - gap - bounds.height;
         tip.style.left = Math.max(8, Math.min(left, width - bounds.width - 8)) + "px";
@@ -252,19 +271,22 @@ function bindTooltip(anchor, content, description, pinnable = false) {
         hideTooltip();
         show();
         pinned = true;
+        pinnedKey = key;
         anchor.setAttribute("data-pinned", "true");
         position();
     }
-    if (pinnable)
+    if (key !== null)
         anchor.addEventListener("click", toggle);
     anchor.addEventListener("keydown", event => {
         if (event.key === "Escape")
             hideTooltip();
-        if (pinnable && (event.key === "Enter" || event.key === " ")) {
+        if (key !== null && (event.key === "Enter" || event.key === " ")) {
             event.preventDefault();
             toggle();
         }
     });
+    if (key !== null && key === restoreKey)
+        toggle();
 }
 
 },
@@ -295,6 +317,7 @@ function renderChart(data) {
             new Date(end - (count - i - 1) * ms).toLocaleString() + " | " +
             dom_mjs_1.names.map((name, j) => name + ": " + amounts[j].toLocaleString()).join(" · ") +
             " · Total: " + (0, dom_mjs_1.sum)(amounts).toLocaleString();
+        svg.append(group);
         (0, dom_mjs_1.bindTooltip)(group, () => {
             const period = (0, dom_mjs_1.el)("div", detail.split(" | ")[0]);
             const rows = dom_mjs_1.names.map((name, j) => {
@@ -313,8 +336,7 @@ function renderChart(data) {
             total.className = "row tip-total";
             total.append((0, dom_mjs_1.el)("span", "Total"), (0, dom_mjs_1.el)("span", (0, dom_mjs_1.sum)(amounts).toLocaleString()));
             return [period, ...rows, total];
-        }, detail, true);
-        svg.append(group);
+        }, detail, i);
     }
     svg.append(shape("text", { x: 0, y: 99, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()), shape("text", { x: 320, y: 99, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now"));
 }
@@ -388,7 +410,7 @@ function renderMetrics(data) {
     });
 }
 function render(data) {
-    (0, dom_mjs_1.hideTooltip)();
+    (0, dom_mjs_1.beginTooltipRender)();
     const scope = (0, dom_mjs_1.$)("scope").selectedIndex;
     (0, dom_mjs_1.$)("scopeName").textContent = scopeNames[scope];
     renderMetrics(data);
@@ -401,6 +423,7 @@ function render(data) {
         (0, format_mjs_1.formatTokens)(ctx.used) + " / " + (0, format_mjs_1.formatTokens)(ctx.capacity) + " · " + ctx.percent + "%" : "Unavailable";
     (0, dom_mjs_1.$)("context").querySelector(".fill").style.width = (ctx?.percent ?? 0) + "%";
     (0, chart_mjs_1.renderChart)(data);
+    (0, dom_mjs_1.endTooltipRender)();
     breakdown("agents", data.agents);
     breakdown("models", data.models, data.outdatedModels ?? []);
     (0, dom_mjs_1.$)("modelCount").textContent = data.models.length + " models";
