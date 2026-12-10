@@ -35,7 +35,8 @@ h1 { font-size: 17px; margin: 0; }
 h2 { font-size: 13px; margin: 0; font-weight: 600; }
 .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .row > * { min-width: 0; overflow-wrap: anywhere; }
-.header { padding-top: 16px; margin-bottom: 12px; }
+.header { padding-top: 16px; margin-bottom: 12px; align-items: center; }
+.header h1 { line-height: 32px; }
 .header select { flex-shrink: 0; max-width: 45%; }
 .muted, small { color: var(--muted); }
 .filters, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -66,7 +67,7 @@ section { border-bottom: 1px solid var(--line); padding: 13px 0; }
 .metric { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
 .metric > * { min-width: 0; overflow-wrap: anywhere; }
 .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
-.info { font: inherit; font-size: 11px; color: var(--muted); cursor: default; border: 0; padding: 0 2px; background: transparent; }
+.info { font: inherit; font-size: 11px; color: var(--muted); cursor: default; border: 0; margin-left: 4px; padding: 0 2px; background: transparent; }
 .total { font-size: 25px; font-weight: 650; }
 .entry { margin-top: 10px; }
 .entry .row > :first-child { flex: 1; }

@@ -18,6 +18,7 @@ function fixture() {
   function element() {
     return {
       children: [], style: {}, dataset: {}, listeners: new Map(),
+      contains(target) { return target === this || this.children.some(child => child.contains?.(target)); },
       getBoundingClientRect() { return { left: 20, right: 170, top: 200, bottom: 220, width: 150, height: 50 }; },
       append(...children) { this.children.push(...children); },
       replaceChildren() { this.children = []; },
@@ -68,7 +69,7 @@ function fixture() {
     listeners.get("message")({ source, data: { jsonrpc: "2.0", ...message } });
   }
 
-  return { nodes, messages, storage, receive, window };
+  return { nodes, messages, storage, receive, window, listeners };
 }
 
 const tokens = { input: 1000, cached: 2000, output: 300, reasoning: 400, total: 3700 };
@@ -215,10 +216,10 @@ test("chart tooltip follows pointer and pins until toggled or escaped", () => {
   const bar = ui.nodes.get("chart").children[0];
   const tip = ui.nodes.get("tooltip");
   bar.listeners.get("mouseenter")({ clientX: 30, clientY: 100 });
-  assert.equal(tip.style.left, "42px");
-  assert.equal(tip.style.top, "112px");
+  assert.equal(tip.style.left, "36px");
+  assert.equal(tip.style.top, "106px");
   bar.listeners.get("mousemove")({ clientX: 40, clientY: 110 });
-  assert.equal(tip.style.left, "52px");
+  assert.equal(tip.style.left, "46px");
   bar.listeners.get("click")();
   assert.equal(bar["data-pinned"], "true");
   const top = tip.style.top;
@@ -229,4 +230,20 @@ test("chart tooltip follows pointer and pins until toggled or escaped", () => {
   bar.listeners.get("keydown")({ key: "Escape" });
   assert.equal(tip.hidden, true);
   assert.equal(bar["data-pinned"], "false");
+});
+
+test("pinned chart slot survives refresh and dismisses on outside click", () => {
+  const ui = fixture();
+  ui.receive({ id: 1, result: {} });
+  ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
+  const chart = ui.nodes.get("chart");
+  chart.children[0].listeners.get("click")();
+  ui.window.codexUsage.debug.fullReload();
+  ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
+  assert.equal(chart.children[0]["data-pinned"], "true");
+  assert.equal(ui.nodes.get("tooltip").hidden, false);
+  ui.listeners.get("click")({ target: chart.children[0] });
+  assert.equal(ui.nodes.get("tooltip").hidden, false);
+  ui.listeners.get("click")({ target: ui.nodes.get("total") });
+  assert.equal(ui.nodes.get("tooltip").hidden, true);
 });

@@ -1,4 +1,4 @@
-import { $, keys, names, colors, pct, el, bar, bindTooltip, hideTooltip } from "./dom.mjs";
+import { $, keys, names, colors, pct, el, bar, bindTooltip, hideTooltip, beginTooltipRender, endTooltipRender } from "./dom.mjs";
 import { formatTokens as fmt } from "./format.mjs";
 import { renderChart } from "./chart.mjs";
 
@@ -63,7 +63,7 @@ function renderMetrics(data) {
 }
 
 export function render(data) {
-  hideTooltip();
+  beginTooltipRender();
   const scope = $("scope").selectedIndex;
   $("scopeName").textContent = scopeNames[scope];
   renderMetrics(data);
@@ -79,6 +79,7 @@ export function render(data) {
   $("context").querySelector(".fill").style.width = (ctx?.percent ?? 0) + "%";
 
   renderChart(data);
+  endTooltipRender();
   breakdown("agents", data.agents);
   breakdown("models", data.models, data.outdatedModels ?? []);
   $("modelCount").textContent = data.models.length + " models";

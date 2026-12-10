@@ -21,17 +21,34 @@ export function bar(parent, width, color) {
 
 let activeTooltipAnchor = null;
 let pinned = false;
+let pinnedKey = null;
+let restoreKey = null;
+
+export function beginTooltipRender() {
+  restoreKey = pinnedKey;
+  hideTooltip();
+}
+
+export function endTooltipRender() { restoreKey = null; }
+
+document.addEventListener("click", event => {
+  if (pinned && !activeTooltipAnchor?.contains(event.target)) hideTooltip();
+});
+document.addEventListener("keydown", event => {
+  if (event.key === "Escape") hideTooltip();
+});
 
 export function hideTooltip() {
   activeTooltipAnchor?.setAttribute("data-pinned", "false");
   activeTooltipAnchor = null;
   pinned = false;
+  pinnedKey = null;
   const tip = $("tooltip");
   tip.hidden = true;
   tip.replaceChildren();
 }
 
-export function bindTooltip(anchor, content, description, pinnable = false) {
+export function bindTooltip(anchor, content, description, key = null) {
   anchor.setAttribute("aria-label", description);
   function position(event) {
     const tip = $("tooltip");
@@ -42,7 +59,7 @@ export function bindTooltip(anchor, content, description, pinnable = false) {
     const pointer = !pinned && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY);
     const x = pointer ? event.clientX : (rect.left + rect.right) / 2;
     const y = pointer ? event.clientY : rect.top;
-    const gap = 12;
+    const gap = 6;
     const left = pointer ? (x + gap + bounds.width <= width - 8 ? x + gap : x - gap - bounds.width) : x - bounds.width / 2;
     const top = pointer ? (y + gap + bounds.height <= height - 8 ? y + gap : y - gap - bounds.height) : y - gap - bounds.height;
     tip.style.left = Math.max(8, Math.min(left, width - bounds.width - 8)) + "px";
@@ -77,15 +94,17 @@ export function bindTooltip(anchor, content, description, pinnable = false) {
     hideTooltip();
     show();
     pinned = true;
+    pinnedKey = key;
     anchor.setAttribute("data-pinned", "true");
     position();
   }
-  if (pinnable) anchor.addEventListener("click", toggle);
+  if (key !== null) anchor.addEventListener("click", toggle);
+
   anchor.addEventListener("keydown", event => {
     if (event.key === "Escape") hideTooltip();
-    if (pinnable && (event.key === "Enter" || event.key === " ")) {
+    if (key !== null && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();
       toggle();
     }
-  });
+  });  if (key !== null && key === restoreKey) toggle();
 }

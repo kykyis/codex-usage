@@ -43,7 +43,7 @@ jobs:
       github.event_name == 'push' &&
       (github.ref_type == 'tag' ||
       (github.ref == 'refs/heads/main' &&
-      github.event.head_commit.message == 'release: publish approved 1.1.2 candidate'))
+      github.event.head_commit.message == 'release: publish approved 1.1.3 candidate'))
     needs: package
     runs-on: ubuntu-latest
     permissions:
@@ -64,7 +64,7 @@ jobs:
             import fs from "node:fs";
             const next=JSON.parse(fs.readFileSync(process.env.PACKAGE_DIR+"/release-metadata.json"));
             const old=JSON.parse(fs.readFileSync("plugins/codex-usage/package.json"));
-            if ((process.env.GITHUB_REF_TYPE==="tag" ? "v"+next.version!==process.env.GITHUB_REF_NAME : next.version!=="1.1.2") || next.sourceSha!==process.env.GITHUB_SHA) throw Error("Artifact provenance mismatch");
+            if ((process.env.GITHUB_REF_TYPE==="tag" ? "v"+next.version!==process.env.GITHUB_REF_NAME : next.version!=="1.1.3") || next.sourceSha!==process.env.GITHUB_SHA) throw Error("Artifact provenance mismatch");
             const parse=v=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(v)) throw Error("Invalid version");return v.split(".").map(BigInt)};
             const a=parse(next.version),b=parse(old.version),i=a.findIndex((x,i)=>x!==b[i]);
             if(i<0||a[i]<b[i])throw Error("Version must increase");

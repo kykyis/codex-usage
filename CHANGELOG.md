@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.3 — tooltip polish
+
+- Preserve pinned chart slot across refresh; dismiss on outside click or Escape.
+- Reduce pointer tooltip gap, space metric info icons and align header.
+
 ## 1.1.2 — desktop layout fixes
 
 - Header/footer spacing, cursor-relative tooltips, chart click pinning and thin focus indicator.

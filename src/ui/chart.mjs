@@ -27,6 +27,7 @@ export function renderChart(data) {
       names.map((name, j) => name + ": " + amounts[j].toLocaleString()).join(" · ") +
       " · Total: " + sum(amounts).toLocaleString();
 
+    svg.append(group);
     bindTooltip(group, () => {
       const period = el("div", detail.split(" | ")[0]);
       const rows = names.map((name, j) => {
@@ -45,8 +46,7 @@ export function renderChart(data) {
       total.className = "row tip-total";
       total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
       return [period, ...rows, total];
-    }, detail, true);
-    svg.append(group);
+    }, detail, i);
   }
 
   svg.append(
