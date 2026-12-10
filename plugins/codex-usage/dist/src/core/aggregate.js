@@ -1,0 +1,45 @@
+import { cacheHitRatio } from "./token-metrics.js";
+const zero = () => ({ input: 0, cached: 0, output: 0, reasoning: 0, total: 0 });
+function add(target, source) {
+    for (const key of ["input", "cached", "output", "reasoning", "total"]) {
+        const n = source[key];
+        if (!Number.isSafeInteger(n) || n < 0 || !Number.isSafeInteger(target[key] + n))
+            throw new RangeError("Invalid token count");
+        target[key] += n;
+    }
+    if (source.input + source.cached + source.output + source.reasoning !== source.total)
+        throw new RangeError("Inconsistent total");
+}
+export function aggregateUsage(events, ids, start, end, bucketCount = 24) {
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !Number.isInteger(bucketCount) || bucketCount < 1 || bucketCount > 120)
+        throw new RangeError("Invalid aggregation interval");
+    const total = zero();
+    const buckets = Array.from({ length: bucketCount }, (_, i) => ({ start: start + (end - start) * i / bucketCount, end: start + (end - start) * (i + 1) / bucketCount, tokens: zero() }));
+    const roles = new Map();
+    const models = new Map();
+    function group(map, name, tokens) {
+        const key = name?.trim() || "Unknown";
+        const counts = map.get(key) ?? zero();
+        add(counts, tokens);
+        map.set(key, counts);
+    }
+    for (const event of events) {
+        if (!ids.has(event.sessionId))
+            continue;
+        if (!Number.isFinite(event.timestamp))
+            throw new RangeError("Invalid event timestamp");
+        if (event.timestamp < start || event.timestamp >= end)
+            continue;
+        const index = Math.min(bucketCount - 1, Math.floor((event.timestamp - start) / (end - start) * bucketCount));
+        const bucket = buckets[index];
+        if (!bucket)
+            throw new RangeError("Invalid bucket");
+        add(total, event.tokens);
+        add(bucket.tokens, event.tokens);
+        group(roles, event.role, event.tokens);
+        group(models, event.model, event.tokens);
+    }
+    const breakdown = (map) => [...map].map(([name, tokens]) => ({ name, tokens, share: total.total === 0 ? null : 100 * tokens.total / total.total })).sort((a, b) => b.tokens.total - a.tokens.total || a.name.localeCompare(b.name));
+    return { total, cacheHitRatio: cacheHitRatio(total), buckets, agents: breakdown(roles), models: breakdown(models) };
+}
+//# sourceMappingURL=aggregate.js.map

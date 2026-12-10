@@ -1,0 +1,80 @@
+import { createSessionParser } from "./session-parser.mjs";
+import { realpath, open } from "node:fs/promises";
+import { constants } from "node:fs";
+import { relative, isAbsolute, sep } from "node:path";
+import { createInterface } from "node:readline";
+import * as zlib from "node:zlib";
+import { pipeline } from "node:stream/promises";
+
+const TAIL_BUFFER_BYTES = 65536;
+
+const inside = (root, path) => {
+  const rel = relative(root, path);
+  return rel !== "" && rel !== ".." && !rel.startsWith(".."+sep) && !isAbsolute(rel);
+};
+
+export async function readSession(file, createParser, onUsage, parseResponseUsage, checkpoint, onBytes = ()=>{}) {
+  const {root,path} = file;
+  if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
+  const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  let stream;
+  let reader;
+  let decoded;
+  let completion;
+  try {
+    const stat = await handle.stat();
+    if (!stat.isFile()) throw new Error("Not a regular session file");
+    const parser = createSessionParser(createParser, parseResponseUsage, checkpoint);
+    const incremental = checkpoint !== undefined;
+    const start = checkpoint?.offset ?? 0;
+    let end = stat.size;
+    if (incremental && (path.endsWith(".zst") || start > end)) throw new Error("Invalid checkpoint");
+    if (!path.endsWith(".zst")) {
+      end = await findCompleteRecordBoundary(handle, start, end, onBytes);
+    }
+    stream = end > start ? handle.createReadStream({autoClose:false,start,end:end-1}) : null;
+    if (stream) stream.on("data",chunk=>onBytes(chunk.length));
+    if (path.endsWith(".zst")) {
+      if (typeof zlib.createZstdDecompress !== "function") throw new Error("Zstandard unavailable");
+      decoded = zlib.createZstdDecompress();
+      // Attach rejection handler immediately; await before emitting any usage.
+      completion = pipeline(stream,decoded).then(()=>null,error=>error);
+    }
+    if (stream) reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
+    for await (const line of reader ?? []) parser.accept(line);
+
+    if (completion) {
+      const error = await completion;
+      if (error) throw error;
+    }
+    const { metadata, context, selected, gaps } = parser.finish(end);
+    for (const event of selected) await onUsage(event);
+    return {metadata,gaps,events:selected.length,context};
+  } finally {
+    reader?.close();
+    decoded?.destroy();
+    stream?.destroy();
+    if (completion) await completion;
+    await handle.close();
+  }
+}
+
+async function findCompleteRecordBoundary(handle, start, end, onBytes) {
+  // Only commit complete newline-terminated records; never retain raw tails.
+  const buf = Buffer.alloc(TAIL_BUFFER_BYTES);
+  let found = false;
+  while (end > start && !found) {
+    const pos = Math.max(start,end-buf.length);
+    const {bytesRead} = await handle.read(buf,0,end-pos,pos);
+    onBytes(bytesRead);
+    if (bytesRead !== end-pos) throw new Error("File changed during scan");
+    const i = buf.subarray(0,bytesRead).lastIndexOf(10);
+    if (i >= 0) {
+      end = pos + i + 1;
+      found = true;
+    } else {
+      end = pos;
+    }
+  }
+  return end;
+}
