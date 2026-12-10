@@ -22,11 +22,15 @@ export function reconcileSessions(streams) {
   const groups = new Map();
   let missing = 0;
   for (const stream of streams) {
-    if (!stream.metadata?.id) { missing++; continue; }
+    if (!stream.metadata?.id) {
+      missing++;
+      continue;
+    }
     const group = groups.get(stream.metadata.id) ?? [];
     group.push(stream);
     groups.set(stream.metadata.id, group);
   }
+
   const sessions = [], edges = [], events = [], contexts = new Map();
   let conflicts = 0, gaps = missing;
   const same = (a,b) => a.timestamp === b.timestamp &&
@@ -39,12 +43,20 @@ export function reconcileSessions(streams) {
       s.events.every((e,i)=>same(e,chosen.events[i])));
     // Also reject conflicting values when the chosen stream lacks metadata.
     if (!compatible || ["cwd","parentId","role"].some(k=>new Set(group.map(s=>s.metadata[k]).filter(Boolean)).size>1)) {
-      conflicts++; continue;
+      conflicts++;
+      continue;
     }
+
     const meta = {...chosen.metadata};
-    for (const s of group) for (const k of ["cwd","parentId","role"]) if (!meta[k] && s.metadata[k]) meta[k]=s.metadata[k];
+    for (const s of group) {
+      for (const k of ["cwd", "parentId", "role"]) {
+        if (!meta[k] && s.metadata[k]) meta[k] = s.metadata[k];
+      }
+    }
+
     sessions.push({id:meta.id,...(meta.cwd&&!meta.parentId?{projectId:meta.cwd}:{}),...(meta.role?{role:meta.role}:{}),...(group.some(s=>s.metadata.isSubagent)?{isSubagent:true}:{})});
     if (meta.parentId) edges.push({parentId:meta.parentId,childId:meta.id});
+
     for (const [i,event] of chosen.events.entries()) {
       const models=new Set(group.map(s=>s.events[i]?.model).filter(Boolean));
       if (models.size>1) gaps++;

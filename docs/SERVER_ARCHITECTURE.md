@@ -9,7 +9,7 @@ The composition root owns version loading, UI resource initialization, service c
 - usage-query.mjs: session selection, time range and bucket aggregation.
 - ui-resource.mjs: generated HTML resource only.
 
-The transport has no collector dependency. The dispatcher calls the application service and UI resource; neither imports MCP transport. The usage pipeline temporarily re-exports queryUsage for existing consumers. Collector internals remain unchanged for Phase 3.
+The transport has no collector dependency. The dispatcher calls the application service and UI resource; neither imports MCP transport. The usage service imports the collector and query modules directly. Collector internals live in src/collector.
 
 Existing tool names, protocol versions, app visibility metadata, resource URI and response shapes are retained. Unexpected internal errors are intentionally sanitized to JSON-RPC -32603; explicit protocol errors retain their existing codes. App visibility is host metadata, not independent authentication.
 

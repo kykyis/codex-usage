@@ -12,9 +12,14 @@ export async function readStateMetadata(home = getCodexHome()) {
     const stat = await lstat(path);
     if (!stat.isFile() || stat.isSymbolicLink() || await realpath(path) !== path) throw new Error("Unsafe state database");
     for (const suffix of ["-wal","-shm"]) {
-      try { const side = await lstat(path+suffix); if (!side.isFile() || side.isSymbolicLink()) throw new Error("Unsafe sidecar"); }
-      catch (e) { if (e.code !== "ENOENT") throw e; }
+      try {
+        const side = await lstat(path + suffix);
+        if (!side.isFile() || side.isSymbolicLink()) throw new Error("Unsafe sidecar");
+      } catch (e) {
+        if (e.code !== "ENOENT") throw e;
+      }
     }
+
     const { DatabaseSync } = await import("node:sqlite");
     db = new DatabaseSync(path,{readOnly:true});
     for (const row of db.prepare("SELECT id, agent_role, cwd FROM threads").iterate()) {
@@ -24,6 +29,9 @@ export async function readStateMetadata(home = getCodexHome()) {
       if (typeof row.parent_thread_id === "string" && typeof row.child_thread_id === "string" && row.parent_thread_id !== row.child_thread_id) parents.set(row.child_thread_id,row.parent_thread_id);
     }
     return {threads,parents,available:true};
-  } catch { return {threads:new Map(),parents:new Map(),available:false}; }
-  finally { db?.close(); }
+  } catch {
+    return { threads: new Map(), parents: new Map(), available: false };
+  } finally {
+    db?.close();
+  }
 }
