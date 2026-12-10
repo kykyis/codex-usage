@@ -10,15 +10,24 @@ function family(name) {
   const m = /^gpt-(\d+)(?:\.(\d+))?-(sol|luna|astra|terra|codex)$/.exec(name);
   return m && {major:Number(m[1]),minor:Number(m[2]??0),kind:m[3]};
 }
+function newer(a,b) {
+  return a.major>b.major||a.major===b.major&&a.minor>b.minor;
+}
 export function outdatedModels(models, catalog, filters) {
   if (!eligible(filters) || !Array.isArray(catalog)) return [];
+  const latestByClass=new Map();
+  for(const entry of catalog){
+    if(entry.visibility!=="list")continue;
+    const version=family(entry.slug);
+    if(!version)continue;
+    const latest=latestByClass.get(version.kind);
+    if(!latest||newer(version,latest))latestByClass.set(version.kind,version);
+  }
   return models.filter(entry=>{
-    const a=family(entry.name);
-    if(!a)return false;
-    return catalog.some(m=>{
-      const b=family(m.slug);
-      return m.visibility==="list"&&b&&a.kind===b.kind&&(b.major>a.major||b.major===a.major&&b.minor>a.minor);
-    });
+    const current=family(entry.name);
+    if(!current)return false;
+    const latest=latestByClass.get(current.kind);
+    return latest&&newer(latest,current);
   }).map(entry=>entry.name);
 }
 export function parseCatalog(raw,now=Date.now()){

@@ -39,3 +39,9 @@ test("local file only; symlink rejected",async()=>{
  assert.equal((await readCatalog(dir)).models.length,12);
  }finally{await rm(dir,{recursive:true,force:true})}
 });
+
+test("class maximum is independent of catalog order and never flags newer usage",()=>{
+ assert.deepEqual(outdatedModels(models,[...catalog].reverse(),filters),expected);
+ assert.deepEqual(outdatedModels([{name:"gpt-7-sol"},{name:"gpt-6.2-sol"},{name:"gpt-6.0-luna"}],catalog,filters),[]);
+ assert.deepEqual(outdatedModels([{name:"gpt-6.1-sol"}],[{slug:"gpt-6.2-sol",visibility:"hide"},{slug:"gpt-6-sol",visibility:"list"}],filters),[]);
+});
