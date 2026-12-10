@@ -1,3 +1,8 @@
+# 1.0.1
+
+- Replace CLI catalog subprocess with local models_cache.json; support major-only versions and same-class visible successors without upgrade metadata.
+- Add catalog debug status and real-catalog regression tests.
+
 # 1.0.0
 
 - Model awareness: explicit same-class catalog upgrades in Session periods up to seven days; fail closed on unavailable catalog.
