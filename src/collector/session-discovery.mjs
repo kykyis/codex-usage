@@ -1,9 +1,9 @@
 import { readdir, realpath, lstat } from "node:fs/promises";
-import { homedir } from "node:os";
+import { getCodexHome } from "../shared/codex-home.mjs";
 import { join, resolve } from "node:path";
 
 // Internal configuration only; never expose a path argument through MCP.
-export async function* discoverSessions(home = process.env.CODEX_HOME || join(homedir(), ".codex")) {
+export async function* discoverSessions(home = getCodexHome()) {
   const root = await realpath(resolve(home));
   for (const name of ["sessions", "archived_sessions"]) {
     const dir = join(root,name);

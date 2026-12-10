@@ -1,6 +1,8 @@
 import { extractSessionMetadata } from "./session-metadata.mjs";
 import { reconcileResponses } from "./response-reconciliation.mjs";
 
+const CONTEXT_BASELINE_TOKENS = 12000;
+
 export function createSessionParser(createParser, parseResponseUsage, checkpoint) {
     const parse = checkpoint?.parse ?? createParser();
     let {metadata = null, model, gaps = 0, boundary, context = null, hasLegacy = false} = checkpoint ?? {};
@@ -25,7 +27,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
         const used=payload.info.last_token_usage?.total_tokens, capacity=payload.info.model_context_window;
         const timestamp=Date.parse(record.timestamp);
         context=Number.isSafeInteger(used)&&used>=0&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isFinite(timestamp)
-          ? {used,capacity,timestamp,percent:capacity<=12000?100:100-Math.round(100*Math.max(0,capacity-Math.max(12000,used))/(capacity-12000))} : null;
+          ? {used,capacity,timestamp,percent:capacity<=CONTEXT_BASELINE_TOKENS?100:100-Math.round(100*Math.max(0,capacity-Math.max(CONTEXT_BASELINE_TOKENS,used))/(capacity-CONTEXT_BASELINE_TOKENS))} : null;
       }
       if(record?.type === "turn_context") {
         model = typeof payload?.model === "string" ? payload.model : undefined;

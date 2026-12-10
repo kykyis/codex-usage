@@ -1,9 +1,9 @@
 import { realpath, lstat } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { homedir } from "node:os";
+import { getCodexHome } from "../shared/codex-home.mjs";
 
 // Fixed local database and explicit column allowlist. No conversation fields.
-export async function readStateMetadata(home = process.env.CODEX_HOME || join(homedir(), ".codex")) {
+export async function readStateMetadata(home = getCodexHome()) {
   const threads = new Map(), parents = new Map();
   let db;
   try {

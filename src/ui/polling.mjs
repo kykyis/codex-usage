@@ -1,5 +1,7 @@
+const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
+
 // Browser-safe controller; embedded in the MCP HTML without external scripts.
-export function createPolling({send, snapshot, onTimeout, onResult, clock = globalThis, timeoutMs = 30000}) {
+export function createPolling({send, snapshot, onTimeout, onResult, clock = globalThis, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS}) {
   let connected = false, visible = true, suspended = false, interval = 0;
   let timer, watchdog, pending, queued = false, nextId = 2;
   const ready = () => connected && visible && !suspended;

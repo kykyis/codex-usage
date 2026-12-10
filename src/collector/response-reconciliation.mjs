@@ -1,3 +1,5 @@
+const ATTRIBUTION_WINDOW_MS = 5000;
+
 export function reconcileResponses({ responses, conflicts, legacy, hasLegacy, gaps }) {
     const valid = responses.filter(r=>!conflicts.has(r.id)).map(r=>r.event);
     // A match must be unique in both directions. Preserve legacy timestamps and totals.
@@ -8,7 +10,7 @@ export function reconcileResponses({ responses, conflicts, legacy, hasLegacy, ga
     let first = 0;
     for (let i=0;i<legacy.length;i++) {
       const event = legacy[i];
-      while (first<ordered.length && ordered[first].timestamp<event.timestamp-5000) first++;
+      while (first<ordered.length && ordered[first].timestamp<event.timestamp - ATTRIBUTION_WINDOW_MS) first++;
       for (let j=first;j<ordered.length && ordered[j].timestamp<=event.timestamp;j++) {
         const candidate=ordered[j];
         if (!keys.every(k=>candidate.tokens[k]===event.tokens[k])) continue;

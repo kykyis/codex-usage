@@ -5,6 +5,9 @@ import { readSession } from "./session-reader.mjs";
 import { collectUsage } from "./usage-pipeline.mjs";
 import { createTokenParser, parseResponseUsage } from "../../dist/src/core/token-parser.js";
 
+const SIGNATURE_SAMPLE_BYTES = 4096;
+const MAX_READ_ATTEMPTS = 2;
+
 const fileIdentity = stat => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(":");
 
 // Cache is process-local, scoped to one home, and replaced on every discovery.
@@ -32,7 +35,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
       const stat = await handle.stat();
       if (!stat.isFile() || stat.size < offset) throw new Error("Changed session file");
 
-      const size = Math.min(4096, offset);
+      const size = Math.min(SIGNATURE_SAMPLE_BYTES, offset);
       const first = Buffer.alloc(size);
       const last = Buffer.alloc(size);
       const a = await handle.read(first, 0, size, 0);
@@ -56,7 +59,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
   async function readStableSession(file, next) {
     const previous = cache.get(file.path);
 
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
       const stat = await lstat(file.path);
       if (!stat.isFile() || await realpath(file.path) !== file.path) throw new Error("Unsafe session file");
       const key = fileIdentity(stat);
@@ -95,7 +98,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
         });
         return result;
       } catch (error) {
-        if (attempt === 1) throw error;
+        if (attempt === MAX_READ_ATTEMPTS - 1) throw error;
       }
     }
 

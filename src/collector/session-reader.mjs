@@ -6,6 +6,8 @@ import { createInterface } from "node:readline";
 import * as zlib from "node:zlib";
 import { pipeline } from "node:stream/promises";
 
+const TAIL_BUFFER_BYTES = 65536;
+
 const inside = (root, path) => {
   const rel = relative(root, path);
   return rel !== "" && rel !== ".." && !rel.startsWith(".."+sep) && !isAbsolute(rel);
@@ -53,7 +55,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
 
 async function findCompleteRecordBoundary(handle, start, end, onBytes) {
   // Only commit complete newline-terminated records; never retain raw tails.
-  const buf = Buffer.alloc(65536);
+  const buf = Buffer.alloc(TAIL_BUFFER_BYTES);
   let found = false;
   while (end > start && !found) {
     const pos = Math.max(start,end-buf.length);
