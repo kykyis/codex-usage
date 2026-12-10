@@ -45,3 +45,5 @@ Replaces the 1.0.0 subprocess entirely with read-only `$CODEX_HOME/models_cache.
 
 ## Tag-driven publication
 Ordinary main pushes run quality checks only. Push stable tag vX.Y.Z matching package.json to run quality gates, package, isolated smoke test and publish to release. No force push. Local packaging: npm run package; node scripts/smoke-package.mjs. Generated package uses compiled JS core and native MJS server; no strip-types flag.
+
+Release workflow manual dispatch is a package-only dry run; it never publishes. Ordinary CI skips the opt-in packaged-runtime test; release always executes smoke-package.mjs directly.
