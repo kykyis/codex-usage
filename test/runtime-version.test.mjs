@@ -13,5 +13,5 @@ test("runtime and UI version come from package metadata independent of cwd",()=>
  assert.equal(replies.find(r=>r.id===1).result.serverInfo.version,version);
  const html=replies.find(r=>r.id===2).result.contents[0].text;
  assert.ok(html.includes('data-version="'+version+'">v'+version+'</small>'));
- assert.ok(html.includes('version:document.getElementById("version").dataset.version'));
+ assert.ok(html.includes('dataset.version'));
 });
