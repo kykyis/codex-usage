@@ -30,7 +30,7 @@ The probe reads stdin and writes stdout using newline-delimited JSON-RPC. It ser
 Extracts only threadId/thread_id from host tool request metadata and returns it to the local UI. No persistence, logging or filesystem access. Direct calls use the existing parent-host message channel.
 
 ## 0.8.0 development collector (not enabled in release)
-Reads rollout-*.jsonl under sessions and archived_sessions using internal CODEX_HOME configuration. Extracts session ID, cwd, candidate model and usage counters; raw lines transiently pass through JSON parsing. No SQLite, writes, network or subprocesses. Symlink checks are best effort, not a sandbox. See LOCAL_COLLECTOR.md for outstanding safeguards.
+Reads rollout-*.jsonl under sessions and archived_sessions using internal CODEX_HOME configuration. Extracts session ID, cwd, candidate model and usage counters; raw lines transiently pass through JSON parsing. Historical initial reader scope: no SQLite. Current runtime also reads optional state_5.sqlite; no source writes, direct network or subprocesses. Symlink checks are best effort, not a sandbox. See LOCAL_COLLECTOR.md for outstanding safeguards.
 
 ## 0.8.1 development: agent and response metadata
 
@@ -47,4 +47,7 @@ Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.z
 
 
 ## 1.0.1 Model Awareness
-Replaces the 1.0.0 subprocess entirely with read-only `$CODEX_HOME/models_cache.json` (default ~/.codex). Reads only fetched_at, models[].slug and visibility for analytics; other fields transiently parsed but not retained. Rejects symlinks, oversized (>2MB), malformed, duplicate or stale (>1h) catalog. Refresh at most once per minute; no child process or direct network. Compare numeric versions within known classes, including major-only versions; visible list targets only. Debug adds modelAwareness status/count/expiry. Catalog availability is not entitlement proof. Live acceptance pending.
+Replaces the 1.0.0 subprocess entirely with read-only `$CODEX_HOME/models_cache.json` (default ~/.codex). Reads only fetched_at, models[].slug and visibility for analytics; other fields transiently parsed but not retained. Rejects symlinks, oversized (>2MB), malformed, duplicate or stale (>1h) catalog. Refresh at most once per minute; no child process or direct network. Compare numeric versions within known classes, including major-only versions; visible list targets only. Debug adds modelAwareness status/count/expiry. Catalog availability is not entitlement proof. Core live acceptance passed in 1.0.1; negative catalog scenarios remain unverified.
+
+## 1.1.0 lifecycle and diagnostics
+Collector references are released after five minutes idle. Debug-only lifecycle reports PID, generation, cache state, idle duration and eviction count, alongside existing scan metrics; no paths or conversation content. No forced GC, shared daemon, persistent usage cache or additional runtime dependency. Earlier version-specific descriptions are historical.

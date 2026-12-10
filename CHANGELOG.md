@@ -1,3 +1,11 @@
+# 1.1.0 (unreleased)
+
+- Tag-driven reproducible packaging and publication gates.
+- Complete-line parsing parity, bounded retry and cache invalidation tests.
+- Visibility-aware polling, timeout recovery and idle collector eviction.
+- Distinct dashboard states and stale filter response protection.
+- Compact token counts through trillions (K/M/B/T).
+
 # 1.0.1
 
 - Replace CLI catalog subprocess with local models_cache.json; support major-only versions and same-class visible successors without upgrade metadata.

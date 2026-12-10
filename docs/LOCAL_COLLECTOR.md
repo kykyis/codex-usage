@@ -27,3 +27,6 @@ Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.z
 
 ### Concurrent file changes
 Plain JSONL readers defer unterminated records. The incremental collector retries a failed or changed read once from a fresh checkpoint, then reports a read failure and evicts the entry. Boundary hashes detect many rewrites but cannot prove an unchanged middle when a file grows; arbitrary in-place middle edits combined with append are outside the append-only optimization contract. No atomic snapshot across files is promised.
+
+## 1.1.0 lifecycle
+The collector is lazy and process-local; a single unref'ed timer releases it after five minutes idle measured from completion of the last active operation. The next request scans cold. Scan totals are per collector generation; lifecycle counters are process-local. No hard memory cap or guaranteed RSS reduction. Earlier development milestones are historical.
