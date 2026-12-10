@@ -21,32 +21,9 @@ export async function collectUsage(home, readCached) {
     }
   } catch { discoveryFailed = true; }
   const state = await readStateMetadata(home);
-  for (const stream of streams) {
-    const meta = stream.metadata;
-    if (!meta) continue;
-    const row = state.threads.get(meta.id);
-    const parent = state.parents.get(meta.id);
-    if (parent && !meta.parentId) meta.parentId = parent;
-    if (row?.agent_role && (!meta.role || meta.role === "Main agent")) meta.role = row.agent_role;
-    else if (meta.parentId && meta.role === "Main agent") delete meta.role;
-    if (!meta.cwd && row?.cwd) meta.cwd = row.cwd;
-  }
+  enrichSessionMetadata(streams, state);
   const snapshot = reconcileSessions(streams);
-  const knownParents=new Map(snapshot.edges.map(e=>[e.childId,e.parentId]));
-  let edgeConflicts=0;
-  for (const [childId,parentId] of state.parents) {
-    if (knownParents.has(childId)) {
-      if (knownParents.get(childId)!==parentId) edgeConflicts++;
-      continue;
-    }
-    // Reject cycles rather than attaching unrelated trees.
-    const seen=new Set([childId]);
-    let cursor=parentId;
-    while (cursor && !seen.has(cursor)) { seen.add(cursor); cursor=knownParents.get(cursor); }
-    if (cursor) { edgeConflicts++; continue; }
-    knownParents.set(childId,parentId);
-    snapshot.edges.push({childId,parentId});
-  }
+  const { knownParents, edgeConflicts } = mergeParentEdges(snapshot, state);
   applyAgentFallback(snapshot, knownParents);
   return {...snapshot, coverage:{...snapshot.coverage,readFailures,discoveryFailed,edgeConflicts,stateAvailable:state.available}};
 }
@@ -67,3 +44,35 @@ export function applyAgentFallback(snapshot, knownParents) {
   }
 }
 
+
+function enrichSessionMetadata(streams, state) {
+  for (const stream of streams) {
+    const meta = stream.metadata;
+    if (!meta) continue;
+    const row = state.threads.get(meta.id);
+    const parent = state.parents.get(meta.id);
+    if (parent && !meta.parentId) meta.parentId = parent;
+    if (row?.agent_role && (!meta.role || meta.role === "Main agent")) meta.role = row.agent_role;
+    else if (meta.parentId && meta.role === "Main agent") delete meta.role;
+    if (!meta.cwd && row?.cwd) meta.cwd = row.cwd;
+  }
+}
+
+function mergeParentEdges(snapshot, state) {
+  const knownParents=new Map(snapshot.edges.map(e=>[e.childId,e.parentId]));
+  let edgeConflicts=0;
+  for (const [childId,parentId] of state.parents) {
+    if (knownParents.has(childId)) {
+      if (knownParents.get(childId)!==parentId) edgeConflicts++;
+      continue;
+    }
+    // Reject cycles rather than attaching unrelated trees.
+    const seen=new Set([childId]);
+    let cursor=parentId;
+    while (cursor && !seen.has(cursor)) { seen.add(cursor); cursor=knownParents.get(cursor); }
+    if (cursor) { edgeConflicts++; continue; }
+    knownParents.set(childId,parentId);
+    snapshot.edges.push({childId,parentId});
+  }
+  return { knownParents, edgeConflicts };
+}

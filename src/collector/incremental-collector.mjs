@@ -26,35 +26,39 @@ export function createIncrementalCollector(home, {read = readSession} = {}) {
       return createHash("sha256").update(first).update(last).digest("hex");
     } finally {await h.close()}
   }
+  async function readStableSession(file, next) {
+    const old=cache.get(file.path);
+    for(let attempt=0;attempt<2;attempt++){
+      const st=await lstat(file.path);
+      if (!st.isFile() || await realpath(file.path)!==file.path) throw new Error("Unsafe session file");
+      const key=identity(st);
+      if(attempt===0 && old?.key===key){metrics.hits++;next.set(file.path,old);return old.result}
+      const plain=!file.path.endsWith(".zst");
+      let checkpoint=plain?{}:undefined;
+      try {
+        if(attempt===0 && plain && old?.checkpoint && st.dev===old.dev && st.ino===old.ino && st.size>old.size &&
+            await signature(file,old.checkpoint.offset)===old.signature){
+          checkpoint=old.checkpoint;metrics.appendReads++;
+        }else metrics.fullReads++;
+        const events=[];
+        const result={...await read(file,createTokenParser,e=>events.push(e),parseResponseUsage,checkpoint,n=>{metrics.bytesRead+=n}),events};
+        const sig=checkpoint?await signature(file,checkpoint.offset):undefined;
+        const after=await lstat(file.path);
+        if(identity(after)!==key) throw new Error("Session changed during scan");
+        next.set(file.path,{key,dev:st.dev,ino:st.ino,size:st.size,checkpoint,signature:sig,result});
+        return result;
+      }catch(error){
+        if(attempt===1)throw error;
+      }
+    }
+    throw new Error("Unstable session file");
+  }
+
   async function scan() {
     const started=performance.now(), before={...metrics};
     const next=new Map();
     const snapshot=await collectUsage(home,async file=>{
-      const old=cache.get(file.path);
-      for(let attempt=0;attempt<2;attempt++){
-        const st=await lstat(file.path);
-        if (!st.isFile() || await realpath(file.path)!==file.path) throw new Error("Unsafe session file");
-        const key=identity(st);
-        if(attempt===0 && old?.key===key){metrics.hits++;next.set(file.path,old);return old.result}
-        const plain=!file.path.endsWith(".zst");
-        let checkpoint=plain?{}:undefined;
-        try {
-          if(attempt===0 && plain && old?.checkpoint && st.dev===old.dev && st.ino===old.ino && st.size>old.size &&
-              await signature(file,old.checkpoint.offset)===old.signature){
-            checkpoint=old.checkpoint;metrics.appendReads++;
-          }else metrics.fullReads++;
-          const events=[];
-          const result={...await read(file,createTokenParser,e=>events.push(e),parseResponseUsage,checkpoint,n=>{metrics.bytesRead+=n}),events};
-          const sig=checkpoint?await signature(file,checkpoint.offset):undefined;
-          const after=await lstat(file.path);
-          if(identity(after)!==key) throw new Error("Session changed during scan");
-          next.set(file.path,{key,dev:st.dev,ino:st.ino,size:st.size,checkpoint,signature:sig,result});
-          return result;
-        }catch(error){
-          if(attempt===1)throw error;
-        }
-      }
-      throw new Error("Unstable session file");
+      return readStableSession(file, next);
     });
     cache=next;
     metrics.scans++;

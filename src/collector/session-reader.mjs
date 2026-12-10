@@ -28,17 +28,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     let end = stat.size;
     if (incremental && (path.endsWith(".zst") || start > end)) throw new Error("Invalid checkpoint");
     if (!path.endsWith(".zst")) {
-      // Only commit complete newline-terminated records; never retain raw tails.
-      const buf = Buffer.alloc(65536);
-      let found = false;
-      while (end > start && !found) {
-        const pos = Math.max(start,end-buf.length);
-        const {bytesRead} = await handle.read(buf,0,end-pos,pos);
-        onBytes(bytesRead);
-        if (bytesRead !== end-pos) throw new Error("File changed during scan");
-        const i = buf.subarray(0,bytesRead).lastIndexOf(10);
-        if (i >= 0) { end = pos+i+1; found=true; } else end=pos;
-      }
+      end = await findCompleteRecordBoundary(handle, start, end, onBytes);
     }
     stream = end > start ? handle.createReadStream({autoClose:false,start,end:end-1}) : null;
     if (stream) stream.on("data",chunk=>onBytes(chunk.length));
@@ -59,4 +49,19 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     for (const event of selected) await onUsage(event);
     return {metadata,gaps,events:selected.length,context};
   } finally { reader?.close(); decoded?.destroy(); stream?.destroy(); if (completion) await completion; await handle.close(); }
+}
+
+async function findCompleteRecordBoundary(handle, start, end, onBytes) {
+  // Only commit complete newline-terminated records; never retain raw tails.
+  const buf = Buffer.alloc(65536);
+  let found = false;
+  while (end > start && !found) {
+    const pos = Math.max(start,end-buf.length);
+    const {bytesRead} = await handle.read(buf,0,end-pos,pos);
+    onBytes(bytesRead);
+    if (bytesRead !== end-pos) throw new Error("File changed during scan");
+    const i = buf.subarray(0,bytesRead).lastIndexOf(10);
+    if (i >= 0) { end = pos+i+1; found=true; } else end=pos;
+  }
+  return end;
 }
