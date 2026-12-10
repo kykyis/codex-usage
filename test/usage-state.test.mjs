@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createUsageState} from "../src/server/usage-state.mjs";
+import {createUsageState} from "../src/ui/usage-state.mjs";
 const response=(total,complete=false)=>({result:{structuredContent:{available:true,total:{total},buckets:[{}],agents:[],models:[],coverage:{complete}}}});
 test("initial, refresh, empty and partial coverage",()=>{
  const s=createUsageState();assert.equal(s.start().kind,"loading");

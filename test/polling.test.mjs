@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {createPolling} from "../src/server/polling.mjs";
+import {createPolling} from "../src/ui/polling.mjs";
 function fixture(){
  let id=0, scope="Session", timeouts=0;
  const intervals=new Map(), watches=new Map(), sent=[], results=[];

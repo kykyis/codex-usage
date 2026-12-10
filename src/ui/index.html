@@ -5,27 +5,10 @@
 <link rel="stylesheet" href="./styles.css">
 <div class="row">
 <h1>Usage</h1>
-<select id="refreshRate" aria-label="Refresh interval" style="width:auto">
-<option value="5000">5s</option>
-<option value="30000" selected>30s</option>
-<option value="60000">1m</option>
-<option value="300000">5m</option>
-<option value="900000">15m</option>
-<option value="0">Sleep</option></select></div>
+<select id="refreshRate" aria-label="Refresh interval" style="width:auto"><!-- REFRESH_OPTIONS --></select></div>
 <div class="filters">
-<label>Scope<select id="scope">
-<option>Session</option>
-<option>Project</option>
-<option>Global</option></select></label>
-<label>Period<select id="period">
-<option>1 hour</option>
-<option>3 hours</option>
-<option selected>12 hours</option>
-<option>24 hours</option>
-<option>7 days</option>
-<option>30 days</option>
-<option>1 year</option>
-<option>All time</option></select></label></div>
+<label>Scope<select id="scope"><!-- SCOPE_OPTIONS --></select></label>
+<label>Period<select id="period"><!-- PERIOD_OPTIONS --></select></label></div>
 <section>
 <div class="row muted">
 <span id="scopeName">Current session</span>

@@ -1,3 +1,4 @@
+import { scopes, periods as periodConfig } from "../shared/usage-config.mjs";
 import { createHash } from "node:crypto";
 import { lstat, realpath, open } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -130,14 +131,10 @@ export function createIncrementalCollector(home, {read = readSession} = {}) {
   return {metrics,diagnostics,async fullReload(){if(pending)await pending;cache.clear();return this.collect()},collect(){if(!pending)pending=scan().finally(()=>{pending=undefined});return pending}};
 }
 
-const periods = new Map([
-  ["1 hour",3600000],["3 hours",10800000],["12 hours",43200000],
-  ["24 hours",86400000],["7 days",604800000],["30 days",2592000000],
-  ["1 year",31536000000],["All time",null],
-]);
+const periods = new Map(periodConfig.map(p => [p.label, p.duration]));
 
 export function queryUsage(snapshot, {scope,period,activeId}, now = Date.now()) {
-  if (!["Session","Project","Global"].includes(scope) || !periods.has(period) ||
+  if (!scopes.includes(scope) || !periods.has(period) ||
       !Number.isSafeInteger(now) || now < 1 || (scope !== "Global" && (typeof activeId !== "string" || !activeId))) {
     throw new RangeError("Invalid usage query");
   }
@@ -154,7 +151,7 @@ export function queryUsage(snapshot, {scope,period,activeId}, now = Date.now()) 
       if (selection.ids.has(event.sessionId) && event.timestamp < start) start=event.timestamp;
     }
   }
-  const bucketCount = period === "1 hour" || period === "3 hours" ? 12 : period === "12 hours" ? 18 : 24;
+  const bucketCount = periodConfig.find(p => p.label === period).buckets;
   const stats = aggregateUsage(snapshot.events,selection.ids,start,now,bucketCount);
   return {available:true,coverage,...stats,context:scope==="Session"?snapshot.contexts?.get(activeId)??null:null,updatedAt:now};
 }

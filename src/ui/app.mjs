@@ -1,8 +1,8 @@
 import { $ } from "./dom.mjs";
 import { render, clear } from "./renderer.mjs";
 import { restorePreference, savePreference } from "./preferences.mjs";
-import { createPolling } from "../server/polling.mjs";
-import { createUsageState } from "../server/usage-state.mjs";
+import { createPolling } from "./polling.mjs";
+import { createUsageState } from "./usage-state.mjs";
 
 let debug=false,forceReload=false,lastDebug=null,filterRevision=0;
 const usageState=createUsageState();

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {formatTokens} from "../src/server/format.mjs";
+import {formatTokens} from "../src/ui/format.mjs";
 test("compact token formatting and rounding boundaries",()=>{
  for(const [n,expected] of [
  [0,"0"],[999,"999"],[1000,"1K"],[1005,"1.01K"],[1250,"1.25K"],[999994,"999.99K"],[999995,"1M"],[999999,"1M"],[1000000,"1M"],

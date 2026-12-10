@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import ts from "typescript";
+import { scopes, periods, refreshOptions, defaults } from "../src/shared/usage-config.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
@@ -8,8 +9,8 @@ if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) throw Error("Invali
 
 const paths = [
   "src/ui/dom.mjs", "src/ui/chart.mjs", "src/ui/renderer.mjs",
-  "src/ui/preferences.mjs", "src/server/format.mjs",
-  "src/server/polling.mjs", "src/server/usage-state.mjs", "src/ui/app.mjs"
+  "src/ui/preferences.mjs", "src/ui/format.mjs",
+  "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/app.mjs"
 ];
 
 const modules = [];
@@ -44,7 +45,11 @@ const script = `(() => {
 const css = await read("src/ui/styles.css");
 const template = await read("src/ui/index.html");
 if (/<\/script/i.test(script) || /<\/style/i.test(css)) throw Error("Unsafe inline asset");
+const option = (value, label, selected) => `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
 const html = template
+  .replace("<!-- SCOPE_OPTIONS -->", scopes.map(s => option(s, s, s === defaults.scope)).join(""))
+  .replace("<!-- PERIOD_OPTIONS -->", periods.map(p => option(p.label, p.label, p.label === defaults.period)).join(""))
+  .replace("<!-- REFRESH_OPTIONS -->", refreshOptions.map(r => option(r.value, r.label, r.value === defaults.refresh)).join(""))
   .replace('<link rel="stylesheet" href="./styles.css">', () => "<style>\n" + css + "</style>")
   .replace('<script type="module" src="./app.mjs"></script>', () => "<script>\n" + script + "</script>")
   .replaceAll("__VERSION__", version);

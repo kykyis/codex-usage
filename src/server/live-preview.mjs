@@ -1,4 +1,5 @@
 // Temporary dependency-free MCP transport probe, not a general MCP SDK.
+import { scopes, periods } from "../shared/usage-config.mjs";
 import { createInterface } from "node:readline";
 import { readFileSync } from "node:fs";
 import { createIdleResource } from "./idle-resource.mjs";
@@ -26,7 +27,7 @@ const tool = {
 const html = readFileSync(new URL("../../dist/ui/index.html", import.meta.url), "utf8");
 
 let lifecycle;
-const statsTool = {name:"usage_stats",description:"Read local usage statistics",inputSchema:{type:"object",properties:{scope:{enum:["Session","Project","Global"]},period:{enum:["1 hour","3 hours","12 hours","24 hours","7 days","30 days","1 year","All time"]},debug:{type:"boolean"},fullReload:{type:"boolean"}},required:["scope","period"],additionalProperties:false},annotations:{readOnlyHint:true},_meta:{ui:{visibility:["app"]}}};
+const statsTool = {name:"usage_stats",description:"Read local usage statistics",inputSchema:{type:"object",properties:{scope:{enum:scopes},period:{enum:periods.map(p => p.label)},debug:{type:"boolean"},fullReload:{type:"boolean"}},required:["scope","period"],additionalProperties:false},annotations:{readOnlyHint:true},_meta:{ui:{visibility:["app"]}}};
 async function dispatch(method, params) {
   switch (method) {
     case "initialize":
