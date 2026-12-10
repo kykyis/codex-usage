@@ -39,7 +39,11 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
   publish:
-    if: github.event_name == 'push' && (github.ref_type == 'tag' || (github.ref == 'refs/heads/main' && github.event.head_commit.message == 'release: publish approved 1.1.0 candidate'))
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref_type == 'tag' ||
+      (github.ref == 'refs/heads/main' &&
+      github.event.head_commit.message == 'release: publish approved 1.1.0 candidate'))
     needs: package
     runs-on: ubuntu-latest
     permissions:
