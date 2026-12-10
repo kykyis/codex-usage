@@ -17,4 +17,23 @@ Baseline: 75baf6cfb0a67ad92b45803415a186e67cedd314, independently compiled. CI r
 | Reload heap | 8.65 | 8.68 |
 | Reload RSS | 110.34 | 104.33 |
 
-No substantial degradation observed in this run. This is not a statistical performance guarantee or a host memory measurement. Medium/Large results pending. Actual desktop lifecycle, visual equivalence and installation acceptance remain manual gates. No tag or publication authorized.
+No substantial degradation observed in this run. This is not a statistical performance guarantee or a host memory measurement. Medium/Large passed in run 48654117468. Actual desktop lifecycle, visual equivalence and installation acceptance remain manual gates. No tag or publication authorized.
+
+## Extended benchmark
+
+| Profile / metric | Baseline | Current |
+|---|---:|---:|
+| Medium cold ms | 832.96 | 797.55 |
+| Medium warm median ms | 99.76 | 95.89 |
+| Medium append ms | 96.80 | 74.63 |
+| Medium reload ms | 765.33 | 691.16 |
+| Large cold ms | 4961.04 | 4846.28 |
+| Large warm median ms | 531.37 | 534.03 |
+| Large append ms | 504.65 | 487.25 |
+| Large reload ms | 4565.08 | 4658.36 |
+| Large cold heap MB | 290.94 | 290.95 |
+| Large cold RSS MB | 472.34 | 475.32 |
+| Large reload heap MB | 290.96 | 291.01 |
+| Large reload RSS MB | 921.94 | 879.20 |
+
+Medium: 1,000 sessions, 100,000 records. Large: 5,000 sessions, 1,000,000 records. Deterministic counters and totals matched. Single run per profile, no statistical speedup claim. High RSS after reload is an existing limitation. These profiles use plain synthetic rollouts, not real desktop workloads.

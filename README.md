@@ -1,6 +1,6 @@
 # Codex Usage
 
-Local-first token analytics for Codex Desktop. Published version: 1.0.1; next release: 1.1.0 (pending acceptance).
+Local-first token analytics for Codex Desktop. Published version: 1.0.1; source candidate: 1.1.0 (pending desktop acceptance).
 
 ## Installation
 

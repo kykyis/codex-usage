@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0 — candidate, not published
+
+- Visibility-aware polling, idle collector eviction, dashboard states and K/M/B/T formatting.
+- Separate UI, MCP transport, application service, collector and shared contracts.
+- Independent baseline regression, security and package gates; benchmarks through one million records.
+- Desktop acceptance pending; published release remains 1.0.1.
+
 Historical development notes retained from the previous README.
 
 ## 0.8.1 development: agent and response metadata

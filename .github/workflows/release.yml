@@ -2,6 +2,8 @@ name: Release
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['package.json']
   workflow_dispatch:
 permissions:
   contents: read
@@ -25,7 +27,7 @@ jobs:
       - name: Validate source and tag
         run: |
           git merge-base --is-ancestor HEAD origin/main
-          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then exit 0; fi
+          if [ "$GITHUB_REF_TYPE" != tag ]; then exit 0; fi
           node --input-type=module -e 'import fs from "node:fs"; const v=JSON.parse(fs.readFileSync("package.json")).version; if(process.env.GITHUB_REF_NAME!=="v"+v) throw Error("Tag/version mismatch")'
       - run: npm ci --ignore-scripts
       - run: npm run package
@@ -37,7 +39,7 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
   publish:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.ref_type == 'tag'
     needs: package
     runs-on: ubuntu-latest
     permissions:
