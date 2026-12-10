@@ -42,3 +42,6 @@ Process-local cache of normalized usage; unchanged files are reused, growing pla
 
 ## 1.0.1 Model Awareness
 Replaces the 1.0.0 subprocess entirely with read-only `$CODEX_HOME/models_cache.json` (default ~/.codex). Reads only fetched_at, models[].slug and visibility for analytics; other fields transiently parsed but not retained. Rejects symlinks, oversized (>2MB), malformed, duplicate or stale (>1h) catalog. Refresh at most once per minute; no child process or direct network. Compare numeric versions within known classes, including major-only versions; visible list targets only. Debug adds modelAwareness status/count/expiry. Catalog availability is not entitlement proof. Live acceptance pending.
+
+## Tag-driven publication
+Ordinary main pushes run quality checks only. Push stable tag vX.Y.Z matching package.json to run quality gates, package, isolated smoke test and publish to release. No force push. Local packaging: npm run package; node scripts/smoke-package.mjs. Generated package uses compiled JS core and native MJS server; no strip-types flag.
