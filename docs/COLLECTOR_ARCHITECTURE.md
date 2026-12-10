@@ -4,4 +4,4 @@ Discovery owns allowlisted traversal. Reader owns safe file handles, complete re
 
 Checkpoint collections retain their existing mutation semantics. Compressed streams emit no events before successful decompression. The boundary signature limitation for middle rewrites with append remains unchanged. Consumers import collector modules directly.
 
-Baseline: 855ffdbc6f3743e4aa26c9934b155dfa94954f51. Existing regression tests are retained, with isolated parser and reconciliation tests added. Comparative cold/warm timing and full baseline differential measurement remain release acceptance work; green CI alone is not evidence of performance equivalence.
+Baseline: 75baf6cfb0a67ad92b45803415a186e67cedd314. CI independently compiles baseline core and compares snapshots, query results and read counters. See docs/REGRESSION.md for measurements and remaining acceptance gates.

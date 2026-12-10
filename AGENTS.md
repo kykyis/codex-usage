@@ -21,9 +21,9 @@ Read the agreed requirements and UI/data/security specs in https://github.com/ky
 - Update README Security & Privacy and docs/SECURITY.md with every new read path, file write, subprocess, interface or network behavior.
 
 ## Gates
-Run npm run check, npm test and npm run build on every completed change. Add focused node:test cases for parsing, aggregation and validation. If unable to run gates, report that explicitly. Prefer minimal diffs.
+Run npm run check, npm test and npm run build on every completed change. Add focused node:test cases for parsing, aggregation and validation. If unable to run gates, report that explicitly. Prefer minimal diffs. CI enforces import direction and cycles, compares independently compiled baseline snapshots and read counters, and runs isolated package smoke checks. Keep release evidence in docs/REGRESSION.md. Never tag a release before explicit host acceptance.
 
-## Milestones
+## Historical milestones
 0. Bootstrap (historical).
 1. Verify native thread entrypoint and current-thread integration using official host SDK. Do not patch Electron/app.asar or use private HTTP APIs.
 2. Implement Compact telemetry UI with mock data.
