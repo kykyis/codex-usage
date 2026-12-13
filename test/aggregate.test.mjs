@@ -26,3 +26,11 @@ test("rejects invalid intervals and inconsistent counters",()=>{
  const event=e("a",1);event.tokens.total=99;
  assert.throws(()=>aggregateUsage([event],new Set(["a"]),0,10));
 });
+
+test("bucket distributions reconcile and preserve unknown labels",()=>{
+ const a=aggregateUsage([e("a",1,"Main","M"),e("a",2,"Worker","M"),e("a",8)],new Set(["a"]),0,10,2);
+ assert.deepEqual(a.buckets[0].agents,[["Main",100],["Worker",100]]);
+ assert.deepEqual(a.buckets[0].models,[["M",200]]);
+ assert.deepEqual(a.buckets[1].models,[["Unknown",100]]);
+ for(const b of a.buckets) for(const d of [b.agents,b.models]) assert.equal(d.reduce((n,[,v])=>n+v,0),b.tokens.total);
+});
