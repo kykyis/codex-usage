@@ -1,29 +1,37 @@
 # Codex Usage
 
-Local-first token analytics for Codex Desktop. Published version: 1.1.3; source candidate: 1.1.4 (final UI polish).
+Local-first token usage dashboard for Codex Desktop.
 
-## Installation
+## Install
 
-Add marketplace https://github.com/kykyis/codex-usage with Git ref `release`. Update marketplace, reinstall Usage, restart Codex, and open Usage from the thread side-panel + menu. Node.js >=22.15.0 on PATH is required. No npm install or local build for the prebuilt package.
+1. Add [this repository](https://github.com/kykyis/codex-usage) as a Git marketplace with ref `release`.
+2. Update the marketplace, install **Usage**, and restart Codex Desktop.
+3. Open **Usage** from the thread side panel's **+** menu.
+
+Requires Node.js **22.15.0+** on `PATH`. The prebuilt plugin needs no `npm install` or build.
 
 ## Features
 
-Session, Project and Global scopes; eight time periods; token breakdown by category, agent and model; exact chart tooltips; session context when available. Coverage is partial, not quota accounting. Project identity uses root cwd.
+- **Session / Project / Global** scopes and eight time ranges.
+- Token totals and breakdowns by category, model and agent, with interactive charts.
+- Session context usage when available.
+- Configurable refresh (5s, 30s, 1m, 5m, 15m or Sleep) and saved UI preferences.
+- Local read-only collection; no telemetry or network requests.
 
-Version 1.1.0 adds compact K/M/B/T formatting, explicit loading/refresh/error states, visibility-aware polling and five-minute idle collector eviction. Refresh options are 5s, 30s, 1m, 5m, 15m and Sleep. Preferences use localStorage. A 30-second watchdog does not cancel server work; reopen the panel if the response never arrives. Host visibility notifications are not guaranteed. RSS need not decrease immediately after eviction.
+Usage reflects available local history, **not** authoritative billing, plan limits or complete quota consumption. Deleted or missing history cannot be recovered.
 
-## Security & Privacy
+## Privacy
 
-Reads only rollout-*.jsonl and rollout-*.jsonl.zst under $CODEX_HOME/sessions and archived_sessions (default ~/.codex), optional read-only state_5.sqlite metadata and models_cache.json. SQLite may access WAL/SHM sidecars. No direct credentials reads, source writes, network, telemetry or runtime subprocesses. Raw conversation lines transiently pass through parsing; normalized usage is cached, not raw messages. Path checks are best effort, not an OS sandbox. MCP accepts scope, period and diagnostic flags; thread identity comes from host metadata.
+Reads Codex rollout files in `$CODEX_HOME/sessions` and `archived_sessions` (default `~/.codex`), plus optional read-only `state_5.sqlite` metadata and `models_cache.json`. It does not read credentials, modify Codex files or store conversation text. See [security details](docs/SECURITY.md) for limitations.
 
-Append detection uses inode and hashed boundary samples; arbitrary middle rewrites combined with growth are not guaranteed detectable. Model catalog availability is not entitlement proof. Deleted history is not retained. See docs/SECURITY.md and docs/LOCAL_COLLECTOR.md.
+## Development
 
-## Development and distribution
+```bash
+npm ci
+npm run check
+npm test
+npm run package
+node scripts/smoke-package.mjs
+```
 
-Node >=22.15.0; npm ci; npm run check; npm test; npm run build; npm run package; node scripts/smoke-package.mjs. No runtime npm dependencies. Production modules are separated into core, collector, server, shared and UI. The release includes compiled core and self-contained HTML, not browser source modules. See docs/COLLECTOR_ARCHITECTURE.md, docs/SERVER_ARCHITECTURE.md and docs/UI_ARCHITECTURE.md.
-
-CI checks architecture, accounting against the independently compiled pre-refactor baseline, actual MCP-to-UI integration, security and isolated packaging. See docs/REGRESSION.md for evidence and limitations. Medium and Large benchmarks are available in the Collector benchmark workflow.
-
-Stable tag vX.Y.Z matching package.json triggers publication to release after quality gates. Manual Release workflow dispatch builds a package without publishing. Main version changes also trigger package-only validation. Ordinary CI does not publish. Host acceptance is required before tagging.
-
-See DEBUG.md for diagnostics and CHANGELOG.md for historical development notes.
+See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md). Releases are published from matching stable `vX.Y.Z` tags after checks and desktop acceptance.
