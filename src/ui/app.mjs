@@ -8,6 +8,7 @@ let debug = false;
 let forceReload = false;
 let lastDebug = null;
 let filterRevision = 0;
+let displayedData = null;
 const usageState = createUsageState();
 
 function applyState(state) {
@@ -18,13 +19,16 @@ function applyState(state) {
   if (state.data) {
     try {
       render(state.data);
+      displayedData = state.data;
     } catch {
+      displayedData = null;
       clear();
       usageState.reset();
       applyState(usageState.fail("Invalid usage response"));
       return;
     }
   } else if (!state.retain) {
+    displayedData = null;
     clear();
   }
 
@@ -74,6 +78,11 @@ window.codexUsage = Object.freeze({
 
 restorePreference("scope");
 restorePreference("period");
+restorePreference("chartMode");
+$("chartMode").onchange = () => {
+  savePreference("chartMode");
+  if (displayedData) render(displayedData);
+};
 
 $("scope").onchange = $("period").onchange = () => {
   savePreference("scope");
