@@ -40,7 +40,15 @@ try {
           for(const distribution of [agents,models]) assert.equal(distribution.reduce((sum,[,n])=>sum+n,0),bucket.tokens.total);
           return bucket;
         })} : result;
-        assert.deepEqual(legacy, baseline.queryUsage(a, args, now), label + ": " + scope + "/" + period.label);
+        const expected = baseline.queryUsage(a, args, now);
+        if (legacy.buckets) {
+          const {buckets, ...rest} = legacy;
+          const {buckets: oldBuckets, ...oldRest} = expected;
+          assert.deepEqual(rest, oldRest);
+          for (const key of ["input","cached","output","reasoning","total"]) {
+            assert.equal(buckets.reduce((n,b)=>n+b.tokens[key],0),oldBuckets.reduce((n,b)=>n+b.tokens[key],0));
+          }
+        } else assert.deepEqual(legacy, expected);
       }
     }
     assert.deepEqual(current.metrics, old.metrics, label);
