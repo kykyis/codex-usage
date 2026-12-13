@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import ts from "typescript";
+import { generatePalette } from "./palette.mjs";
 import { scopes, periods, refreshOptions, defaults } from "../src/shared/usage-config.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -13,7 +14,7 @@ const paths = [
   "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/app.mjs"
 ];
 
-const modules = [];
+const modules = [JSON.stringify("src/ui/palette.mjs") + ": function(module) { module.exports.palette = " + JSON.stringify(generatePalette()) + "; }"];
 for (const path of paths) {
   const source = await read(path);
   const compiled = ts.transpileModule(source, {
