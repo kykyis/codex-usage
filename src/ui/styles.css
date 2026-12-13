@@ -103,3 +103,7 @@ footer { padding: 12px 0 18px; }
   .metrics { grid-template-columns: 1fr; }
   body { padding-inline: 10px; }
 }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
+.chart-legend span { display: inline-flex; align-items: center; overflow-wrap: anywhere; min-width: 0; }
+.chart-legend .dot { flex-shrink: 0; }
