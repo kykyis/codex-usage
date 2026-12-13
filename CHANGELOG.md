@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+
+- Restore chart legend and align selector spacing.
+- Anchor rolling buckets to absolute time; preserve exact period totals and pinned interval identity.
+- Stabilize all-time resolution with discrete width changes.
+
 Changes are listed newest first. Historical implementation details live in the repository's `docs/` directory and Git history.
 
 ## 1.2.0
