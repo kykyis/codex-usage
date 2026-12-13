@@ -5,6 +5,17 @@ export function renderChart(data) {
   const count = data.buckets.length;
   const mode = $("chartMode").value;
   const ranked = mode === "tokens" ? [] : [...data[mode]].sort((a,b) => b.tokens.total-a.tokens.total || (a.name<b.name?-1:a.name>b.name?1:0));
+  const legend = $("legend");
+  legend.replaceChildren();
+  const labels = mode === "tokens" ? keys.map((key,j)=>({name:names[j],color:colors[j],value:data.total[key]})) : ranked.map((item,j)=>({name:item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name,color:palette[j % palette.length],value:item.tokens.total}));
+  for (const item of labels.filter(item=>item.value>0)) {
+    const label = el("span");
+    const dot = el("i");
+    dot.className = "dot";
+    dot.style.background = item.color;
+    label.append(dot, document.createTextNode(item.name));
+    legend.append(label);
+  }
   const ms = data.buckets[0].end - data.buckets[0].start;
   $("bucket").textContent = ms < 3600000 ? Math.round(ms / 60000) + " min / bar" :
     ms < 86400000 ? (ms / 3600000).toFixed(1) + " h / bar" : (ms / 86400000).toFixed(1) + " d / bar";
@@ -51,7 +62,7 @@ export function renderChart(data) {
       total.className = "row tip-total";
       total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
       return [period, ...rows, total];
-    }, detail, mode + ":" + i);
+    }, detail, mode + ":" + bucket.start);
   }
 
   svg.append(
