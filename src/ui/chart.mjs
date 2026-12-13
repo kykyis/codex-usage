@@ -17,7 +17,7 @@ export function renderChart(data) {
     const group = shape("g", { tabindex: 0 });
     let y = 80;
     const bucket = data.buckets[i];
-    const values = new Map(bucket[mode] ?? []);
+    const values = new Map(mode === "tokens" ? [] : bucket[mode] ?? []);
     const entries = mode === "tokens" ? keys.map((key,j)=>({name:names[j],value:bucket.tokens[key],color:colors[j]})) : ranked.map((item,j)=>({name:item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name,value:values.get(item.name) ?? 0,color:palette[j % palette.length]})).filter(item=>item.value>0);
     const amounts = entries.map(item=>item.value);
 
