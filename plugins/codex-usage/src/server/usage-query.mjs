@@ -23,6 +23,8 @@ export function queryUsage(snapshot, {scope,period,activeId}, now = Date.now()) 
     }
   }
   const bucketCount = periodConfig.find(p => p.label === period).buckets;
-  const stats = aggregateUsage(snapshot.events,selection.ids,start,now,bucketCount);
+  // All-time resolution changes only when the history crosses a power-of-two threshold.
+  const width = duration === null ? 60000 * 2 ** Math.max(0, Math.ceil(Math.log2((now-start)/bucketCount/60000))) : duration/bucketCount;
+  const stats = aggregateUsage(snapshot.events,selection.ids,start,now,bucketCount,width);
   return {available:true,coverage,...stats,context:scope==="Session"?snapshot.contexts?.get(activeId)??null:null,updatedAt:now};
 }

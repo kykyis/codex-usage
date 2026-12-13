@@ -1,6 +1,6 @@
-# Codex Usage 1.2.0
+# Codex Usage 1.2.1
 
-Source: https://github.com/kykyis/codex-usage/commit/9454b2c5a8a93fa31425235cc38cad868b9f24dc
+Source: https://github.com/kykyis/codex-usage/commit/5f3f72bed0029209fe6d1227ca4a054a2790e3dd
 
 # Codex Usage
 
@@ -42,6 +42,8 @@ See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [cha
 
 ### Chart distribution
 Switch between Tokens, Models and Agents without requesting new usage data. Selection is saved locally. Model and agent colors follow total consumption rank across the selected interval, with a deterministic build-time palette.
+
+Chart legends identify the current distribution. Rolling windows use fixed time boundaries with partial edge buckets; All time changes resolution at discrete history-size thresholds.
 
 # Collector diagnostics
 

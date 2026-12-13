@@ -108,6 +108,10 @@ footer { padding: 12px 0 18px; }
   .metrics { grid-template-columns: 1fr; }
   body { padding-inline: 10px; }
 }
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
+.chart-legend span { display: inline-flex; align-items: center; overflow-wrap: anywhere; min-width: 0; }
+.chart-legend .dot { flex-shrink: 0; }
 </style>
 <div class="row header">
 <h1>Usage</h1>
@@ -137,11 +141,13 @@ footer { padding: 12px 0 18px; }
 <div class="track">
 <div class="fill" style="width:0%;background:#60A5FA"></div></div></div></section>
 <section>
+<label>
 <div class="row">
 <h2>Token consumption</h2>
 <small id="bucket"></small></div>
-<select id="chartMode" aria-label="Chart distribution"><option value="tokens">Tokens</option><option value="models">Models</option><option value="agents">Agents</option></select>
+<select id="chartMode" aria-label="Chart distribution"><option value="tokens">Tokens</option><option value="models">Models</option><option value="agents">Agents</option></select></label>
 <svg id="chart" viewBox="0 0 320 105" role="img" aria-label="Stacked token consumption"></svg>
+<div id="legend" class="chart-legend"></div>
 </section>
 <section>
 <div class="row">
@@ -159,7 +165,7 @@ footer { padding: 12px 0 18px; }
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.2.0">v1.2.0</small></span>
+<small id="version" data-version="1.2.1">v1.2.1</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -317,6 +323,17 @@ function renderChart(data) {
     const count = data.buckets.length;
     const mode = (0, dom_mjs_1.$)("chartMode").value;
     const ranked = mode === "tokens" ? [] : [...data[mode]].sort((a, b) => b.tokens.total - a.tokens.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const legend = (0, dom_mjs_1.$)("legend");
+    legend.replaceChildren();
+    const labels = mode === "tokens" ? dom_mjs_1.keys.map((key, j) => ({ name: dom_mjs_1.names[j], color: dom_mjs_1.colors[j], value: data.total[key] })) : ranked.map((item, j) => ({ name: item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name, color: palette_mjs_1.palette[j % palette_mjs_1.palette.length], value: item.tokens.total }));
+    for (const item of labels.filter(item => item.value > 0)) {
+        const label = (0, dom_mjs_1.el)("span");
+        const dot = (0, dom_mjs_1.el)("i");
+        dot.className = "dot";
+        dot.style.background = item.color;
+        label.append(dot, document.createTextNode(item.name));
+        legend.append(label);
+    }
     const ms = data.buckets[0].end - data.buckets[0].start;
     (0, dom_mjs_1.$)("bucket").textContent = ms < 3600000 ? Math.round(ms / 60000) + " min / bar" :
         ms < 86400000 ? (ms / 3600000).toFixed(1) + " h / bar" : (ms / 86400000).toFixed(1) + " d / bar";
@@ -358,7 +375,7 @@ function renderChart(data) {
             total.className = "row tip-total";
             total.append((0, dom_mjs_1.el)("span", "Total"), (0, dom_mjs_1.el)("span", (0, dom_mjs_1.sum)(amounts).toLocaleString()));
             return [period, ...rows, total];
-        }, detail, mode + ":" + i);
+        }, detail, mode + ":" + bucket.start);
     }
     svg.append(shape("text", { x: 0, y: 99, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()), shape("text", { x: 320, y: 99, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now"));
 }
@@ -454,7 +471,7 @@ function clear() {
     (0, dom_mjs_1.$)("scopeName").textContent = scopeNames[(0, dom_mjs_1.$)("scope").selectedIndex];
     for (const id of ["total", "hit", "bucket", "modelCount"])
         (0, dom_mjs_1.$)(id).textContent = "—";
-    for (const id of ["stack", "metrics", "chart", "agents", "models"])
+    for (const id of ["stack", "metrics", "chart", "legend", "agents", "models"])
         (0, dom_mjs_1.$)(id).replaceChildren();
     (0, dom_mjs_1.hideTooltip)();
     (0, dom_mjs_1.$)("hitBar").style.width = "0%";

@@ -10,11 +10,16 @@ function add(target, source) {
     if (source.input + source.cached + source.output + source.reasoning !== source.total)
         throw new RangeError("Inconsistent total");
 }
-export function aggregateUsage(events, ids, start, end, bucketCount = 24) {
+export function aggregateUsage(events, ids, start, end, bucketCount = 24, bucketWidth) {
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !Number.isInteger(bucketCount) || bucketCount < 1 || bucketCount > 120)
         throw new RangeError("Invalid aggregation interval");
     const total = zero();
-    const buckets = Array.from({ length: bucketCount }, (_, i) => ({ start: start + (end - start) * i / bucketCount, end: start + (end - start) * (i + 1) / bucketCount, tokens: zero(), agents: new Map(), models: new Map() }));
+    const width = bucketWidth ?? (end - start) / bucketCount;
+    if (!Number.isFinite(width) || width <= 0)
+        throw new RangeError("Invalid bucket width");
+    const first = Math.floor(start / width);
+    const count = Math.ceil(end / width) - first;
+    const buckets = Array.from({ length: count }, (_, i) => ({ start: (first + i) * width, end: (first + i + 1) * width, tokens: zero(), agents: new Map(), models: new Map() }));
     const roles = new Map();
     const models = new Map();
     function group(map, name, tokens) {
@@ -34,7 +39,7 @@ export function aggregateUsage(events, ids, start, end, bucketCount = 24) {
             throw new RangeError("Invalid event timestamp");
         if (event.timestamp < start || event.timestamp >= end)
             continue;
-        const index = Math.min(bucketCount - 1, Math.floor((event.timestamp - start) / (end - start) * bucketCount));
+        const index = Math.min(count - 1, Math.floor(event.timestamp / width) - first);
         const bucket = buckets[index];
         if (!bucket)
             throw new RangeError("Invalid bucket");
