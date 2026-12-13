@@ -279,3 +279,30 @@ test("tooltip scroll and resize lifecycle tracks pinned anchor and hides hover",
   assert.equal(tip.hidden, false);
   assert.equal(tip.style.top, "46px");
 });
+
+test("chart modes use ranked colors and switch without requesting usage", () => {
+  const ui = fixture();
+  ui.receive({id:1,result:{}});
+  ui.receive({id:ui.messages.at(-1).id,result:{structuredContent:{
+    ...data,
+    buckets:[{...data.buckets[0],models:[["B",700],["A",3000]],agents:[["Main",3700]]}],
+    models:[{name:"B",tokens:{total:700},share:19},{name:"A",tokens:{total:3000},share:81}],
+    agents:[{name:"Main",tokens,share:100}]
+  }}});
+  const count=ui.messages.length;
+  const mode=ui.nodes.get("chartMode");
+  const chart=ui.nodes.get("chart");
+  mode.value="models"; mode.onchange();
+  assert.equal(ui.messages.length,count);
+  assert.equal(ui.storage.get("codex-usage.chartMode"),"models");
+  assert.equal(chart.children[0].children[0].fill,"#EF5350");
+  assert.equal(chart.children[0].children[1].fill,"#66BB6A");
+  chart.children[0].listeners.get("focus")();
+  assert.equal(ui.nodes.get("tooltip").children[1].children[0].children[0].style.background,"#EF5350");
+  mode.value="agents"; mode.onchange();
+  assert.equal(chart.children[0].children.length,1);
+  assert.equal(chart.children[0].children[0].fill,"#EF5350");
+  mode.value="tokens"; mode.onchange();
+  assert.equal(chart.children[0].children[0].fill,"#60A5FA");
+  assert.equal(ui.messages.length,count);
+});
