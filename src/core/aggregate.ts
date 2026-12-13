@@ -17,10 +17,11 @@ function add(target: Counts, source: TokenBreakdown): void {
   }
   if (source.input+source.cached+source.output+source.reasoning !== source.total) throw new RangeError("Inconsistent total");
 }
-export function aggregateUsage(events: Iterable<UsageEvent>, ids: ReadonlySet<string>, start: number, end: number, bucketCount = 24) {
+export function aggregateUsage(events: Iterable<UsageEvent>, ids: ReadonlySet<string>, start: number, end: number, bucketCount = 24, bucketWidth?: number) {
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !Number.isInteger(bucketCount) || bucketCount < 1 || bucketCount > 120) throw new RangeError("Invalid aggregation interval");
   const total = zero();
-  const width = (end-start)/bucketCount;
+  const width = bucketWidth ?? (end-start)/bucketCount;
+  if (!Number.isFinite(width) || width <= 0) throw new RangeError("Invalid bucket width");
   const first = Math.floor(start/width);
   const count = Math.ceil(end/width)-first;
   const buckets = Array.from({length:count}, (_,i)=>({start:(first+i)*width,end:(first+i+1)*width,tokens:zero(),agents:new Map<string,number>(),models:new Map<string,number>()}));
