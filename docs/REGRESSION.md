@@ -1,8 +1,24 @@
-# 1.1.0 regression evidence
+# Regression and release verification
+
+## Current gates
+
+CI runs on main pushes and pull requests using Node 22 on Ubuntu: npm ci --ignore-scripts, npm run check, npm test, npm run build, npm run package, isolated package smoke, independently compiled baseline comparison and a small collector benchmark.
+
+Regression suites cover token parsing and accounting, session graph and attribution, compressed and incremental rollouts, security, model catalog, MCP transport and runtime, lifecycle, polling, formatting, generated UI and architecture boundaries. Test presence does not establish that a particular revision passed.
+
+## Desktop acceptance
+
+Before publication, verify native Usage tab installation, thread switching, all scopes and periods, context visibility, model warnings, refresh and Sleep, saved preferences, loading/error states, debug commands and full reload. Check hover and pinned tooltip geometry, outside-click/Escape dismissal, scrolling, resizing, header/footer spacing and themes. Automated DOM fixtures do not establish actual desktop geometry or lifecycle behavior.
+
+## Distribution rules
+
+The Release workflow reuses CI, validates main ancestry and tag/version matching, builds and smoke-tests the package, and records source SHA and version. Stable vX.Y.Z tags publish to release only after checks; version must increase. Main pushes changing package.json or the release workflow and manual dispatch normally validate/package without publishing. The workflow currently also contains a specific approved 1.1.4 main-push publication exception, keyed to commit message and workflow trigger conditions; this is not the general release policy. Host acceptance remains an explicit human gate, not an automated workflow check.
+
+## Historical 1.1.0 evidence
 
 Baseline: 75baf6cfb0a67ad92b45803415a186e67cedd314, independently compiled. CI run 48653655362 passed 12 differential scenarios across 24 filter combinations (288 comparisons), including compressed rollouts, duplicate history, malformed records and truncation. Snapshots and logical read counters matched. Architecture and isolated package checks passed. Security tests passed in run 48653721041. Actual MCP response was rendered by the generated UI in run 48653425443.
 
-## Small benchmark
+### Small benchmark
 
 100 sessions, 10,000 token records, separate Node processes, GC before/after each scan. Single run; warm median of three scans. Times in ms, memory in decimal MB.
 
@@ -19,7 +35,7 @@ Baseline: 75baf6cfb0a67ad92b45803415a186e67cedd314, independently compiled. CI r
 
 No substantial degradation observed in this run. This is not a statistical performance guarantee or a host memory measurement. Medium/Large passed in run 48654117468. Version 1.1.0 published in run 48655498478 by explicit user approval. User subsequently confirmed primary desktop functions; debug and detailed lifecycle verification remain unverified.
 
-## Extended benchmark
+### Extended benchmark
 
 | Profile / metric | Baseline | Current |
 |---|---:|---:|
@@ -38,6 +54,7 @@ No substantial degradation observed in this run. This is not a statistical perfo
 
 Medium: 1,000 sessions, 100,000 records. Large: 5,000 sessions, 1,000,000 records. Deterministic counters and totals matched. Single run per profile, no statistical speedup claim. High RSS after reload is an existing limitation. These profiles use plain synthetic rollouts, not real desktop workloads.
 
-## 1.1.1 UI polish
+### 1.1.1 UI polish
 
 Source-only UI changes, no collector or accounting changes. Fake DOM tests cover labels, tooltip content and dismissal; actual browser geometry and desktop themes require manual acceptance.
+
