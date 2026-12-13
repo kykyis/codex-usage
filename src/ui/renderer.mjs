@@ -89,7 +89,7 @@ export function clear() {
   $("scopeName").textContent = scopeNames[$("scope").selectedIndex];
 
   for (const id of ["total", "hit", "bucket", "modelCount"]) $(id).textContent = "—";
-  for (const id of ["stack", "metrics", "chart", "agents", "models"]) $(id).replaceChildren();
+  for (const id of ["stack", "metrics", "chart", "legend", "agents", "models"]) $(id).replaceChildren();
 
   hideTooltip();
   $("hitBar").style.width = "0%";
