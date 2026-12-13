@@ -101,7 +101,8 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
   assert.equal(nodes.get("tooltip").hidden, false);
   assert.equal(nodes.get("tooltip").children.at(-1).children[0].textContent, "Total");
   assert.equal(nodes.has("chartHint"), false);
-  assert.equal(nodes.has("legend"), false);
+  assert.equal(nodes.get("legend").children.length, 4);
+  assert.equal(nodes.get("legend").children[0].children[1].textContent, "Input");
   bar.listeners.get("blur")();
   assert.equal(nodes.get("tooltip").hidden, true);
 
