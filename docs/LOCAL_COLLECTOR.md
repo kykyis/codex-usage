@@ -1,32 +1,27 @@
-# Local collector — 0.8.0 first slice
+# Local collector
 
-Internal, not wired to MCP or UI. Uses Node built-ins; discovers rollout-*.jsonl under CODEX_HOME/sessions and archived_sessions only. Reads streams from the beginning, extracts session ID, cwd, candidate turn_context.model and normalized usage. No raw conversation retention. Symlinks skipped/rejected, regular files only; checks are best effort and not an OS sandbox or race-proof against concurrent directory replacement. No SQLite yet. Actual log format and model attribution remain unverified. Full scan, final unterminated line handling, cross-file deduplication, bounded line size, coverage reporting, incremental offsets and project/agent resolution need further work before enabling live totals. No release change.
+The production MCP service reads local Codex history through src/collector. See [security](SECURITY.md) for the read allowlist and [architecture](COLLECTOR_ARCHITECTURE.md) for module ownership.
 
-## Second slice
-Candidate session_meta.source.subagent.thread_spawn parent_thread_id and agent_role are extracted; schema not yet verified on real logs. Reconciliation accepts identical normalized event sequences or exact prefixes, chooses the longest, rejects divergent copies and conflicting metadata. Root cwd is a provisional project identity; children inherit via edges. No SQLite access. Reconciliation currently buffers normalized events and is not wired to the live UI. Coverage is explicitly incomplete until real schema and discovery are validated. Five synthetic tests added.
+## Reading and reconciliation
 
-## Third slice
-usage-pipeline.mjs connects discovery, reader, parser, reconciliation, session index and aggregation. Internal snapshot and query APIs; no MCP exposure yet. Rolling periods use fixed durations (year=365 days); All time starts at earliest selected event or now-1ms for empty data. Failed files are excluded with sanitized coverage counters. Missing home is unavailable. Coverage remains incomplete; context is null. Full scan and buffered events are development-only, not suitable for 3-second polling. Two end-to-end synthetic tests added. Runtime packaging and real log validation pending.
+Discovery recursively scans sessions and archived_sessions for rollout-*.jsonl and rollout-*.jsonl.zst. Plain files commit only complete newline-terminated records. Compressed files use native Node Zstandard streaming; failed decompression excludes the file.
 
-## 0.8.0 Desktop smoke acceptance (2026-12-09)
-User screenshots confirm installed release renders non-mock local statistics in Session, Project and Global, All time and 12 hours. Model IDs gpt-6.2-sol and codex-auto-review are observed. Main agent and Unknown roles appear; auto-review usage matches Unknown totals in shown project/global views, but parent linkage and role semantics remain unverified. Context unavailable as designed. Absolute accuracy, complete coverage, recursive descendants, refresh cadence and CI are not yet verified. Next: incremental collector, sanitized schema diagnostics, context snapshot and role attribution. No raw user logs or screenshots committed.
+Normalized streams are grouped by thread ID. Identical histories and exact prefixes are reconciled to the longest compatible stream. Divergent token histories or conflicting cwd, parent or role metadata exclude the thread. Model conflicts clear attribution and count as gaps. Optional SQLite metadata enriches missing fields and parent edges.
 
-## 0.8.1 development: agent and response metadata
+## Incremental cache
 
-The collector optionally opens `$CODEX_HOME/state_5.sqlite` with Node's built-in SQLite driver in read-only mode. It queries only `threads(id, agent_role, cwd)` and `thread_spawn_edges(parent_thread_id, child_thread_id)`. SQLite may access its WAL and shared-memory sidecars; the plugin does not issue database writes. Missing database, unsupported runtime or incompatible schema falls back to JSONL. No nickname, conversation text, credentials or historical model inference from the current thread model is requested.
+Each collector maintains process-local normalized events and parser checkpoints. Unchanged files are reused using device, inode, size, mtime and ctime. Growing plain files resume at the previous complete record boundary only if device/inode and SHA-256 boundary samples match. Samples cover up to 4096 bytes at each boundary. Changed compressed files are reread.
 
-JSONL response records contribute model attribution using explicit response model or matching turn metadata. Response IDs are deduplicated within each stream. When cumulative deltas exist, response records replace matching deltas only (same token categories, ordered timestamps within five seconds); unmatched cumulative usage is retained. This is a conservative heuristic, not verified request identity. Response-only streams use validated response records. No summation of both sources. Context remains unavailable pending verification of its semantics. Tests and release acceptance are pending.
+A changed or failed read is retried once with a fresh checkpoint; persistent failures exclude the file. Cache entries are replaced on discovery, so deleted files are evicted. Concurrent collect calls share the pending scan. Full reload clears the cache and scans again.
 
-## Graph, inherited history and context snapshot
+Boundary sampling cannot detect every middle rewrite combined with append. There is no atomic cross-file snapshot, hard memory cap or persistent usage cache.
 
-SQLite edges bridge missing rollout files without inventing usage. JSONL parent evidence takes precedence on conflicts, which are counted. Duplicate streams reconcile token amounts independently of model labels. Paginated child records below subagent_history_start_ordinal are excluded (upstream rollout/src/ordinal.rs). Context uses the latest last_token_usage.total_tokens and model_context_window with the upstream TUI 12000-token baseline; compaction invalidates the snapshot until a new count. Context is session-only and independent of the selected period. Legacy inherited history without an ordinal boundary remains unverified. Full coverage is not claimed.
+## Context and coverage
 
-## 0.8.2 — compressed rollouts
+Session context uses the latest valid last_token_usage.total_tokens and model_context_window. Compaction clears the snapshot until a new count. The percentage uses a 12,000-token baseline; capacities at or below that baseline report 100%. Context is session-only and independent of the selected period.
 
-Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.zst. Native Node Zstandard streaming (Node >=22.15.0) requires no external process, temporary files or additional dependency. Failed decompression excludes the entire file and increments readFailures. Existing thread reconciliation deduplicates copies across formats. Physically deleted history is intentionally not retained. Coverage remains partial.
+Coverage is always marked incomplete. Missing metadata, conflicting streams, parsing gaps, read failures, discovery failures and parent-edge conflicts are tracked. Missing SQLite metadata falls back to rollouts. Deleted history cannot be recovered.
 
-### Concurrent file changes
-Plain JSONL readers defer unterminated records. The incremental collector retries a failed or changed read once from a fresh checkpoint, then reports a read failure and evicts the entry. Boundary hashes detect many rewrites but cannot prove an unchanged middle when a file grows; arbitrary in-place middle edits combined with append are outside the append-only optimization contract. No atomic snapshot across files is promised.
+## Lifecycle
 
-## 1.1.0 lifecycle
-The collector is lazy and process-local; a single unref'ed timer releases it after five minutes idle measured from completion of the last active operation. The next request scans cold. Scan totals are per collector generation; lifecycle counters are process-local. No hard memory cap or guaranteed RSS reduction. Earlier development milestones are historical.
+The service lazily creates a collector and releases its reference after five minutes idle. The next request scans cold. No forced GC or guaranteed RSS reduction. Diagnostics report scan counters, logical bytes read, cached files/events and process heap usage; counters reset with collector generation. See [debug commands](../DEBUG.md).
