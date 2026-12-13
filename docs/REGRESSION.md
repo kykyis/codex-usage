@@ -12,7 +12,7 @@ Before publication, verify native Usage tab installation, thread switching, all 
 
 ## Distribution rules
 
-The Release workflow reuses CI, validates main ancestry and tag/version matching, builds and smoke-tests the package, and records source SHA and version. Stable vX.Y.Z tags publish to release only after checks; version must increase. Main pushes changing package.json or the release workflow and manual dispatch normally validate/package without publishing. The workflow currently also contains a specific approved 1.1.4 main-push publication exception, keyed to commit message and workflow trigger conditions; this is not the general release policy. Host acceptance remains an explicit human gate, not an automated workflow check.
+The Release workflow reuses CI, validates main ancestry and tag/version matching, builds and smoke-tests the package, and records source SHA and version. Stable vX.Y.Z tags publish to release only after checks; version must increase. Main pushes changing package.json or the release workflow and manual dispatch validate/package without publishing. Host acceptance remains an explicit human gate, not an automated workflow check.
 
 ## Historical 1.1.0 evidence
 
