@@ -1,5 +1,7 @@
-# Aggregation — 0.7.0 development milestone
+# Aggregation
 
-One pass over normalized, already deduplicated usage events. Scope is supplied by the session index. Time windows use epoch milliseconds and half-open [start,end) boundaries; the caller supplies rolling period boundaries. Default 24 equal-width buckets, configurable from 1 to 120. Totals, chart and both breakdowns use the same event set. Missing role/model becomes Unknown; empty cache denominator and zero-total shares are null. Empty totals describe the supplied events, not proof of complete coverage. Source coverage, context window, period persistence and live IO remain outside this module.
+`src/core/aggregate.ts` aggregates normalized events selected by session ID and timestamp in a half-open interval [start, end). Totals, chart buckets, agent and model breakdowns use the same event set. Buckets are equal-width; the core defaults to 24 and accepts 1–120. The server selects bucket counts and rolling durations from shared configuration. All time starts at the earliest selected event or now minus 1 ms.
 
-Version policy: 0.x.0 functional milestones, 0.x.y fixes, 1.0.0 first complete working release. Existing published versions are not renamed.
+Token categories are disjoint: input excludes cached input, output excludes reasoning. Total is raw input plus raw output. Cache hit percentage is cached / (input + cached) × 100, or null when the denominator is zero. Breakdown shares are null for zero total; missing labels become Unknown. Counts must be non-negative safe integers with consistent totals.
+
+Zero totals describe recorded events, not complete history. Context is a separate session snapshot, not an aggregate.
