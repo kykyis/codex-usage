@@ -140,6 +140,7 @@ footer { padding: 12px 0 18px; }
 <div class="row">
 <h2>Token consumption</h2>
 <small id="bucket"></small></div>
+<select id="chartMode" aria-label="Chart distribution"><option value="tokens">Tokens</option><option value="models">Models</option><option value="agents">Agents</option></select>
 <svg id="chart" viewBox="0 0 320 105" role="img" aria-label="Stacked token consumption"></svg>
 </section>
 <section>
@@ -158,11 +159,12 @@ footer { padding: 12px 0 18px; }
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.1.4">v1.1.4</small></span>
+<small id="version" data-version="1.2.0">v1.2.0</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
-  const modules = {"src/ui/dom.mjs": function(module, exports, require) {
+  const modules = {"src/ui/palette.mjs": function(module) { module.exports.palette = ["#EF5350","#66BB6A","#42A5F5","#FFCA28","#AB47BC","#26C6DA","#FF7043","#EC407A","#9CCC65","#7986CB","#0A0AC2","#993333","#F76EF7","#6C0DF2","#997733","#335D99","#0DF20D","#6EF7E0","#0D6CF2","#D9AC8C","#339990","#6E3399","#DF0DF2","#BEF76E","#E085B3","#B81474","#339933","#B89C14","#B375F0","#A60DF2","#C2470A","#3DF599","#7A5CD6","#0D33F2","#E052BD","#1481B8","#333399","#0AC20A","#CC8866","#26D9AC","#F2930D","#D2D98C","#570AC2","#8CACD9","#850AC2","#C20A38","#75DBF0","#404ABF","#6E79F7","#CC6699","#26D962","#993391","#809933","#40AABF","#995533","#E61919","#CAD926","#14B89C","#C20AA3","#F7EC6E","#BF8CD9","#8BEB47","#F76E85","#CCBB66","#F20DCC","#BF6A40","#C952E0","#8CD9B9","#D9268E","#993366","#85C20A","#4747EB","#406ABF","#BF406A","#F76EC9","#5AAD1F","#F7906E","#7540BF","#F7BE6E","#A166CC","#8A3DF5","#1FAD66","#B88114","#B8B814","#BB26D9","#CC666E","#1991E6","#A30AC2","#4095BF","#F53DF5","#7DC4E8","#143DB8","#85E094","#D56EF7","#339966","#4426D9","#96AD1F","#A747EB","#7D98E8","#9C85E0","#D92653","#F20DA6","#338899","#E08585","#19E6D4","#D98026","#F2F20D","#E085E0","#E65D19","#0DB9F2","#5C7AD6","#CC33BF","#E6B319","#380AC2","#BF409F","#5229A3","#525EE0","#D6A35C","#66CCBB","#F7A76E","#336F99","#0DF26C","#AAE87D","#906EF7","#C466CC","#80D926","#66CC88","#B9F20D","#0D80F2","#47EBB4","#CC3333","#E07552","#AD1F4E","#D9C68C","#6EB3F7","#D6CC5C","#B83014","#F76EA7","#F53D99","#8529A3","#2644D9","#F20D59","#7047EB","#0AC266","#F2DF0D","#8E26D9","#1458B8","#5933CC","#5CA3D6","#C73DF5","#D6E87D","#D9998C","#998833","#9540BF","#AD661F","#2947A3","#0DF2F2","#F20D80","#AD1FAD","#F7D56E","#66B3CC","#52E081","#0DDFF2","#D94426","#7D86E8","#721FAD","#F5A83D","#26D926","#40BFB5","#E05299","#F7796E","#0D59F2","#6EF7BE","#E05269","#2662D9","#CCA633","#D92671","#F2800D","#B3CC33","#E08D52","#7126D9","#C20A57","#E052E0","#1F1FAD","#CD7DE8","#AD1F2A","#F53DB8","#7DE8E8","#AD1F8A","#3DC7F5","#59CC33","#6EF779","#A5E052","#2626D9","#ACD98C","#7DE87D","#C20AC2","#66CC66","#F26C0D","#6666CC","#D926D9","#14B83D","#40BF8A","#4770EB","#CC7766","#A633CC","#269DD9","#F53D5C","#1FA1AD","#800DF2","#60BF40","#E0F76E","#BF5540","#5DE619","#460DF2","#421FAD","#CC66B3","#8D52E0","#E6C319","#8866CC","#85D65C","#D926AC","#5C8FD6","#5CD6D6","#7DE8C4","#F2460D","#BF9540","#AD4E1F","#29A385","#8CCCD9","#E87D98","#D5E619","#CCBF33","#930DF2","#2671D9","#B90DF2","#2680D9","#0A75C2","#338CCC","#F53DD6","#0A66C2","#CC7333","#996633","#6BF53D","#CC0DF2","#99334D","#26ACD9","#B8AA14","#B85CD6","#961FAD","#E87DC4","#95BF40","#BBCC66","#D98CCC","#0D0DF2","#70A329","#5E9933","#66C3CC","#9CF76E","#47A329","#E8CD7D","#CC9966","#994433","#1FADAD","#8C9FD9","#3D8AF5","#999933","#D98C9F","#33CCA6","#D6F53D","#8CD9D2","#E0B152","#E6A219","#75F09E","#F20DF2","#33CC80","#B85814","#6614B8","#26D98E","#5C3DF5","#BF8040","#6040BF","#EB7E47","#52BDE0","#D9B98C","#19E66E","#26D9CA","#EB6347","#BF4080","#D65C85","#CCCC33","#BF404A","#8033CC","#D98E26","#F76EE0","#3D5CF5","#590DF2","#995CD6","#B3E619","#A3A329","#A3297A","#1F66AD","#C2660A","#3D99F5","#C20A0A","#6E90F7","#E8A17D","#0A29C2","#E0E052","#750AC2","#F5B83D","#1F96AD","#B87414","#1FAD1F","#19E6A1","#E675F0","#99CC33","#144BB8","#1FAD7E","#6EA7F7","#C20A85","#99F53D","#8CB9D9","#6EF7F7","#40B5BF","#52E0BD","#33CC59","#297AA3","#3333CC","#2653D9","#E6D519","#52B1E0","#29A352","#14B874","#1F72AD","#8F7DE8","#9E75F0","#ADD65C","#BF40B5","#3DF5D6","#8C8CD9","#B88F14","#5E3399","#AD1F66","#E88F7D","#0D46F2","#940AC2","#CCB233","#CC5933","#477EEB","#F20D33","#5EE052","#F53D3D","#33CCCC","#B385E0","#E0BD52","#1FAD96","#47CFEB","#B30AC2","#148FB8","#B152E0","#0AA3C2","#7EAD1F","#C2E085","#9DD926","#EBCF47","#EBEB47","#58B814","#19E64D","#D65CCC","#6EBEF7","#9D26D9","#D6665C","#665CD6","#4075BF","#66CCA2","#85E0AB","#CA26D9","#E8DF7D","#7DAAE8","#E8BB7D","#2952A3","#81B814","#7552E0","#E05252","#330DF2","#5CD699","#F20DB9","#F20D93","#57C20A","#B83DF5","#D63DF5","#CCD65C","#E63DF5","#A3293D","#EB9947","#8FA329","#A68CD9","#CC3399","#F58A3D","#1FAD4E","#F20DDF","#29A370","#B366CC","#40BF9F","#29A399","#4080BF","#993DF5","#81E052","#CC334D","#47EB7E","#5D52E0","#F7F76E","#6E85F7","#0AC247","#3359CC","#470AC2","#796EF7","#5299E0","#6226D9","#CC3380","#6680CC","#6699CC","#BF33CC","#A38F29","#75D1F0","#A35C29","#5CD666","#F7B36E","#EB47A7","#CC3366","#443399","#80E619","#19E619","#6629A3","#3D3DF5","#33994D","#F79C6E","#F2200D","#80CC33","#52E0A5","#4060BF","#BB7DE8","#2929A3","#A3C20A","#26BBD9","#40BF75","#52E0E0","#BDE052","#AA7DE8","#C775F0","#336699","#3DF5B8","#5CD6B8","#D92635","#BF9F40","#6E9CF7","#F20D6C","#14B858","#D99D26","#C2EB47","#AABF40","#9CE085","#5C70D6","#CC6680","#A32999","#E619D5","#BF8A40","#883399","#C2380A","#5326D9","#8AF075","#62D926","#AC26D9","#66AACC","#A3295C","#7766CC","#D1F075","#7A3DF5","#F7856E","#E619C3","#F5D63D","#E619E6","#E6194D","#BE6EF7","#8026D9","#D185E0","#B3F075","#AD421F","#D65CA3","#D65CB8","#6EF790","#3366CC","#7333CC","#7DE8D6","#9933CC","#334CCC","#7E1FAD","#C2C20A","#63EB47","#D519E6","#D95326","#293DA3","#47EB99","#66CCCC","#7DB3E8","#D65C66","#CC5CD6","#E63C19","#4055BF","#CC6633","#80BF40","#EB47C2","#47EBDD","#EB47EB","#339980","#338099","#339099","#F7E06E","#6B3DF5","#290AC2","#3DF53D","#F0759E","#5CD685","#7DA1E8","#5A1FAD","#F7C96E","#CC4D33","#EB4755","#CCC466","#3340CC","#DF7DE8","#EBC247","#5269E0","#9CB814","#1F36AD","#80CC66","#CC8C33","#E619B3","#4A40BF","#D96226","#6633CC","#DD47EB","#C20A94","#EB478B","#BF7540","#B233CC","#C319E6","#BF6040","#993380","#33BFCC","#4D19E6","#7E47EB","#6EC9F7","#192BE6","#8C33CC","#A33329","#E6196F","#E8E87D","#E8D67D","#A76EF7","#7D8FE8","#C20AB3","#14B814","#BFD98C","#E8C47D","#CC9933","#F76E6E","#D9269D","#D97126","#AD961F","#E619A2","#D926BB","#8CD999","#CC8033","#C20A66","#8C85E0","#7DE8AA","#4E1FAD","#7F75F0","#3C19E6","#194DE6","#E61990","#85E0C9","#BF4A40","#E05281","#3373CC","#E61980","#C4E87D","#7D7DE8","#66BBCC","#E8AA7D","#D926CA","#D9AC26","#75F0E5","#B814AA","#E87DD6","#9929A3","#19D4E6","#3D6BF5","#14B8B8","#A21FAD","#75F0D1","#E69019","#F56B3D","#E6E619","#A37029","#CCF20D","#33B3CC","#4755EB","#E64D19","#B81430","#E6F075","#4763EB","#CF47EB","#BD52E0","#5281E0","#C2A30A","#C285E0","#193BE6","#998033","#E87D86","#E8987D","#C2940A","#3DE5F5","#A552E0","#D93526","#AA14B8","#D6AD5C","#7DBBE8","#19E6C4","#D6705C","#F2CC0D","#D28CD9","#B8144B","#195EE6","#6688CC","#E085A3","#19E6E6","#E085D1","#19E6B3","#335599","#26D9D9","#33A6CC","#F2590D","#0DF2A6","#F53DC7","#B8149C","#2635D9","#CC6E66","#6347EB","#3D4DF5","#8B47EB","#AD361F","#D92680","#E87DAA","#33CC33","#9952E0","#AD7E1F","#361FAD","#E06952","#F075B3","#3DF57A","#E6195D","#3D29A3","#F53DE6","#E66F19","#3D7AF5","#9947EB","#8A1FAD","#C247EB","#14AAB8","#5D19E6","#0AC2C2","#E05D52","#99D65C","#26D9BB","#0AC285","#F2B90D","#B540BF","#8A40BF","#D92662","#B814B8","#6EECF7","#B3C20A","#F2A60D","#E68019","#3DF5E5","#19B3E6","#B447EB","#CCAA66","#C2850A","#85E0E0","#A83DF5","#7A29A3","#A7EB47","#0DA6F2","#EB47DD","#1422B8","#409FBF","#CC9166","#7DE88F","#4D33CC","#1F42AD","#EBB447","#14B8AA","#3380CC","#E085C2","#1F4EAD","#BFAA40","#52E069","#334D99","#B8148F","#E08594","#19E691","#A37A29","#E8B37D","#B319E6","#29A33D","#8152E0","#D552E0","#6F19E6","#149CB8","#8F29A3","#F54C3D","#47EB63","#0AB2C2","#2999A3","#3DF55C","#F53DA8","#996E33","#5275E0","#B81481","#3DF5C7","#CC33A6","#7029A3","#CC8066","#D9E085","#19C4E6","#40BF55","#EB4770","#3DD6F5","#E08152","#EB4799","#408ABF","#CCA166","#4C3DF5","#D9D28C","#1430B8","#A34729","#E6193C","#333C99","#F53D8A","#19E680","#47EBEB","#9C14B8","#3399CC","#F55C3D","#F53D6B","#B81414","#AD5CD6","#CC33CC","#19A1E6","#F0757F","#D9BB26","#F5C73D","#994D33","#CC4033","#26D99D","#661FAD","#D67A5C","#2A19E6","#BBD926","#47EBCF","#5C85D6","#3D14B8","#5547EB","#B81466","#F20D46","#2933A3","#EB47B4","#C20A75","#C20A47","#3014B8","#CC3373","#C3E619","#1F5AAD","#AD721F","#5C29A3","#528DE0","#268ED9","#334499","#EB47CF","#E09952","#E0A552","#EC6EF7","#B81458","#A2E619","#CCB366","#5C66D6","#E0D552","#6F9933","#C2290A","#66CC77","#A35229","#E06EF7","#85D9E0","#75F0B3","#196EE6","#AD1F7E","#666FCC","#AD1F72","#BFB540","#0A38C2","#85E0BA","#F075DB","#9F40BF","#AD1F96","#D9D926","#CC66C4","#0DCCF2","#B83D14","#DB75F0","#0AC2B2","#A219E6","#4B14B8","#D98CBF","#9EF075","#1F2BAD","#98E87D","#C96EF7","#B38CD9","#1F8AAD","#0A47C2","#33CCBF","#A33D29","#52C9E0","#99D98C","#93F20D","#8040BF","#AD2A1F","#B84B14","#AAB814","#EB7047","#DDEB47","#B36EF7","#995E33","#D98CAC","#6690CC","#6677CC","#14B88F","#D6855C","#9019E6","#8019E6","#295CA3","#998CD9","#CC338C","#AD8A1F","#BFBF40","#6952E0","#CC33B2","#AD5A1F","#8C93D9","#3526D9","#AD1F5A","#D98C8C","#A36629","#C2570A","#5CA329","#75F080","#855CD6","#6EF7A7","#B3E085","#9C6EF7","#F57A3D","#B86614","#4033CC","#85F76E","#C25CD6","#0A94C2","#E052B1","#E052A5","#33CC99","#85E085","#C2750A","#D6995C","#1980E6","#E052C9","#C2B30A","#47EBC2","#913399","#E8867D","#2985A3","#D68F5C","#0AC294","#E6F53D","#D9CA26","#8F14B8","#4729A3","#773399","#EB4763","#A32985","#E0528D","#6A40BF","#8CD9AC","#0D93F2","#0AC275","#A35CD6","#52D4E0","#3DF58A","#F075C7","#ACD926","#5540BF","#AD1F42","#EB8B47","#26D980","#26D944","#94C20A","#2214B8","#F075F0","#14B881","#EBA747","#F5993D","#33CCB3","#AD1FA2","#AACC66","#47EBA7","#47A7EB","#80F20D","#856EF7","#D175F0","#52E0D4","#1FAD8A","#42AD1F","#8114B8","#F2330D","#8F5CD6","#553399","#7594F0","#298FA3","#BF40AA","#75E5F0","#F76EB3","#75C20A","#478BEB","#5CB8D6","#0A85C2","#59F20D","#8CD9C6","#E05275","#1F7EAD","#BD75F0","#5CC2D6","#BF4075","#D92644","#5C99D6","#5814B8","#859CE0","#1919E6","#47C2EB","#0DF293","#4D9933","#A6F20D","#0DF2DF","#2966A3","#C20A29","#8FB814","#F53D7A","#8CD2D9","#8CC6D9","#8CBFD9","#F5E63D","#CC3359","#8CB3D9","#A2AD1F","#4ABF40","#47DDEB","#A38529","#1FADA1","#8A75F0","#A32929","#E052D5","#0DF2CC","#8CA6D9","#47B4EB","#660AC2","#EB4747","#0A57C2","#758AF0","#D4E052","#A875F0","#14B866","#0AC2A3","#CFEB47","#52E0B1","#A32970","#7414B8","#91E619","#F76EBE","#F76ED5"]; },
+"src/ui/dom.mjs": function(module, exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.sum = exports.pct = exports.keys = exports.colors = exports.names = exports.$ = void 0;
@@ -310,9 +312,11 @@ function bindTooltip(anchor, content, description, key = null) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.renderChart = renderChart;
 const dom_mjs_1 = require("./dom.mjs");
+const palette_mjs_1 = require("./palette.mjs");
 function renderChart(data) {
     const count = data.buckets.length;
-    const end = data.updatedAt;
+    const mode = (0, dom_mjs_1.$)("chartMode").value;
+    const ranked = mode === "tokens" ? [] : [...data[mode]].sort((a, b) => b.tokens.total - a.tokens.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
     const ms = data.buckets[0].end - data.buckets[0].start;
     (0, dom_mjs_1.$)("bucket").textContent = ms < 3600000 ? Math.round(ms / 60000) + " min / bar" :
         ms < 86400000 ? (ms / 3600000).toFixed(1) + " h / bar" : (ms / 86400000).toFixed(1) + " d / bar";
@@ -322,36 +326,39 @@ function renderChart(data) {
     for (let i = 0; i < count; i++) {
         const group = shape("g", { tabindex: 0 });
         let y = 80;
-        const amounts = dom_mjs_1.keys.map(key => data.buckets[i].tokens[key]);
+        const bucket = data.buckets[i];
+        const values = new Map(mode === "tokens" ? [] : bucket[mode] ?? []);
+        const entries = mode === "tokens" ? dom_mjs_1.keys.map((key, j) => ({ name: dom_mjs_1.names[j], value: bucket.tokens[key], color: dom_mjs_1.colors[j] })) : ranked.map((item, j) => ({ name: item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name, value: values.get(item.name) ?? 0, color: palette_mjs_1.palette[j % palette_mjs_1.palette.length] })).filter(item => item.value > 0);
+        const amounts = entries.map(item => item.value);
         amounts.forEach((value, j) => {
             const height = 75 * value / max;
             y -= height;
-            group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: dom_mjs_1.colors[j] }));
+            group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: entries[j].color }));
         });
-        const detail = new Date(end - (count - i) * ms).toLocaleString() + " – " +
-            new Date(end - (count - i - 1) * ms).toLocaleString() + " | " +
-            dom_mjs_1.names.map((name, j) => name + ": " + amounts[j].toLocaleString()).join(" · ") +
+        const detail = new Date(bucket.start).toLocaleString() + " – " +
+            new Date(bucket.end).toLocaleString() + " | " +
+            entries.map(item => item.name + ": " + item.value.toLocaleString()).join(" · ") +
             " · Total: " + (0, dom_mjs_1.sum)(amounts).toLocaleString();
         svg.append(group);
         (0, dom_mjs_1.bindTooltip)(group, () => {
             const period = (0, dom_mjs_1.el)("div", detail.split(" | ")[0]);
-            const rows = dom_mjs_1.names.map((name, j) => {
+            const rows = entries.map(({ name, value, color }) => {
                 const row = (0, dom_mjs_1.el)("div");
                 row.className = "row";
                 const label = (0, dom_mjs_1.el)("span");
                 label.className = "tip-label";
                 const dot = (0, dom_mjs_1.el)("i");
                 dot.className = "dot";
-                dot.style.background = dom_mjs_1.colors[j];
+                dot.style.background = color;
                 label.append(dot, document.createTextNode(name));
-                row.append(label, (0, dom_mjs_1.el)("span", amounts[j].toLocaleString()));
+                row.append(label, (0, dom_mjs_1.el)("span", value.toLocaleString()));
                 return row;
             });
             const total = (0, dom_mjs_1.el)("div");
             total.className = "row tip-total";
             total.append((0, dom_mjs_1.el)("span", "Total"), (0, dom_mjs_1.el)("span", (0, dom_mjs_1.sum)(amounts).toLocaleString()));
             return [period, ...rows, total];
-        }, detail, i);
+        }, detail, mode + ":" + i);
     }
     svg.append(shape("text", { x: 0, y: 99, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()), shape("text", { x: 320, y: 99, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now"));
 }
@@ -655,6 +662,7 @@ let debug = false;
 let forceReload = false;
 let lastDebug = null;
 let filterRevision = 0;
+let displayedData = null;
 const usageState = (0, usage_state_mjs_1.createUsageState)();
 function applyState(state) {
     const status = (0, dom_mjs_1.$)("status");
@@ -663,8 +671,10 @@ function applyState(state) {
     if (state.data) {
         try {
             (0, renderer_mjs_1.render)(state.data);
+            displayedData = state.data;
         }
         catch {
+            displayedData = null;
             (0, renderer_mjs_1.clear)();
             usageState.reset();
             applyState(usageState.fail("Invalid usage response"));
@@ -672,6 +682,7 @@ function applyState(state) {
         }
     }
     else if (!state.retain) {
+        displayedData = null;
         (0, renderer_mjs_1.clear)();
     }
     if (state.kind === "error" || state.kind === "refreshing")
@@ -718,6 +729,12 @@ window.codexUsage = Object.freeze({
 });
 (0, preferences_mjs_1.restorePreference)("scope");
 (0, preferences_mjs_1.restorePreference)("period");
+(0, preferences_mjs_1.restorePreference)("chartMode");
+(0, dom_mjs_1.$)("chartMode").onchange = () => {
+    (0, preferences_mjs_1.savePreference)("chartMode");
+    if (displayedData)
+        (0, renderer_mjs_1.render)(displayedData);
+};
 (0, dom_mjs_1.$)("scope").onchange = (0, dom_mjs_1.$)("period").onchange = () => {
     (0, preferences_mjs_1.savePreference)("scope");
     (0, preferences_mjs_1.savePreference)("period");

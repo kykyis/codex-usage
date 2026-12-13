@@ -14,7 +14,7 @@ export function aggregateUsage(events, ids, start, end, bucketCount = 24) {
     if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !Number.isInteger(bucketCount) || bucketCount < 1 || bucketCount > 120)
         throw new RangeError("Invalid aggregation interval");
     const total = zero();
-    const buckets = Array.from({ length: bucketCount }, (_, i) => ({ start: start + (end - start) * i / bucketCount, end: start + (end - start) * (i + 1) / bucketCount, tokens: zero() }));
+    const buckets = Array.from({ length: bucketCount }, (_, i) => ({ start: start + (end - start) * i / bucketCount, end: start + (end - start) * (i + 1) / bucketCount, tokens: zero(), agents: new Map(), models: new Map() }));
     const roles = new Map();
     const models = new Map();
     function group(map, name, tokens) {
@@ -22,6 +22,10 @@ export function aggregateUsage(events, ids, start, end, bucketCount = 24) {
         const counts = map.get(key) ?? zero();
         add(counts, tokens);
         map.set(key, counts);
+    }
+    function addBucket(map, name, total) {
+        const key = name?.trim() || "Unknown";
+        map.set(key, (map.get(key) ?? 0) + total);
     }
     for (const event of events) {
         if (!ids.has(event.sessionId))
@@ -36,10 +40,12 @@ export function aggregateUsage(events, ids, start, end, bucketCount = 24) {
             throw new RangeError("Invalid bucket");
         add(total, event.tokens);
         add(bucket.tokens, event.tokens);
+        addBucket(bucket.agents, event.role, event.tokens.total);
+        addBucket(bucket.models, event.model, event.tokens.total);
         group(roles, event.role, event.tokens);
         group(models, event.model, event.tokens);
     }
     const breakdown = (map) => [...map].map(([name, tokens]) => ({ name, tokens, share: total.total === 0 ? null : 100 * tokens.total / total.total })).sort((a, b) => b.tokens.total - a.tokens.total || a.name.localeCompare(b.name));
-    return { total, cacheHitRatio: cacheHitRatio(total), buckets, agents: breakdown(roles), models: breakdown(models) };
+    return { total, cacheHitRatio: cacheHitRatio(total), buckets: buckets.map(b => ({ ...b, agents: [...b.agents], models: [...b.models] })), agents: breakdown(roles), models: breakdown(models) };
 }
 //# sourceMappingURL=aggregate.js.map
