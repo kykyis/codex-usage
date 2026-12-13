@@ -1,7 +1,18 @@
 # Collector architecture
 
-Discovery owns allowlisted traversal. Reader owns safe file handles, complete record boundaries, byte accounting and decompression. Parser owns checkpoint state and record normalization; response reconciliation is a pure event operation. Incremental collector owns cache identity, signatures, retry, coalescing and diagnostics. Pipeline owns metadata enrichment, parent edges and snapshot construction.
+Production modules in src/collector:
 
-Checkpoint collections retain their existing mutation semantics. Compressed streams emit no events before successful decompression. The boundary signature limitation for middle rewrites with append remains unchanged. Consumers import collector modules directly.
+| Module | Responsibility |
+| --- | --- |
+| session-discovery.mjs | Allowlisted rollout traversal |
+| session-reader.mjs | Safe file handles, record boundaries, byte accounting and decompression |
+| session-parser.mjs | Parser checkpoints, metadata, response records and context |
+| response-reconciliation.mjs | Response deduplication results and model attribution |
+| session-metadata.mjs | Metadata extraction and duplicate stream reconciliation |
+| state-metadata.mjs | Optional read-only SQLite metadata |
+| incremental-collector.mjs | Cache identity, append signatures, retries, scan coalescing and diagnostics |
+| usage-pipeline.mjs | Metadata enrichment, graph reconciliation and normalized snapshot construction |
 
-Baseline: 75baf6cfb0a67ad92b45803415a186e67cedd314. CI independently compiles baseline core and compares snapshots, query results and read counters. See docs/REGRESSION.md for measurements and remaining acceptance gates.
+The collector imports compiled core parsing logic; the server owns scope/time queries and lifecycle. Core does not perform IO. See [collector behavior](LOCAL_COLLECTOR.md), [token parsing](TOKEN_PARSER.md) and [regression evidence](REGRESSION.md).
+
+CI independently compiles baseline 75baf6cfb0a67ad92b45803415a186e67cedd314 and compares snapshots, query results and logical read counters.
