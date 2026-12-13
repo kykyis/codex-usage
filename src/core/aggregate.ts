@@ -20,7 +20,10 @@ function add(target: Counts, source: TokenBreakdown): void {
 export function aggregateUsage(events: Iterable<UsageEvent>, ids: ReadonlySet<string>, start: number, end: number, bucketCount = 24) {
   if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start || !Number.isInteger(bucketCount) || bucketCount < 1 || bucketCount > 120) throw new RangeError("Invalid aggregation interval");
   const total = zero();
-  const buckets = Array.from({length:bucketCount}, (_,i)=>({start:start+(end-start)*i/bucketCount,end:start+(end-start)*(i+1)/bucketCount,tokens:zero(),agents:new Map<string,number>(),models:new Map<string,number>()}));
+  const width = (end-start)/bucketCount;
+  const first = Math.floor(start/width);
+  const count = Math.ceil(end/width)-first;
+  const buckets = Array.from({length:count}, (_,i)=>({start:(first+i)*width,end:(first+i+1)*width,tokens:zero(),agents:new Map<string,number>(),models:new Map<string,number>()}));
   const roles = new Map<string, Counts>();
   const models = new Map<string, Counts>();
   function group(map: Map<string,Counts>, name: string | undefined, tokens: TokenBreakdown) {
@@ -37,7 +40,7 @@ export function aggregateUsage(events: Iterable<UsageEvent>, ids: ReadonlySet<st
     if (!ids.has(event.sessionId)) continue;
     if (!Number.isFinite(event.timestamp)) throw new RangeError("Invalid event timestamp");
     if (event.timestamp < start || event.timestamp >= end) continue;
-    const index = Math.min(bucketCount-1,Math.floor((event.timestamp-start)/(end-start)*bucketCount));
+    const index = Math.min(count-1,Math.floor(event.timestamp/width)-first);
     const bucket = buckets[index];
     if (!bucket) throw new RangeError("Invalid bucket");
     add(total,event.tokens);
