@@ -1,53 +1,33 @@
-# Security and privacy inventory
+# Security and privacy
 
-## Current (bootstrap)
+## Runtime read inventory
 
-No Codex filesystem reads or writes. No auth access. No external network calls in application code. No child processes. No runtime telemetry. The developer can run `npm install` to install build tooling; package installation can use the configured npm registry.
+Codex home is configured internally through CODEX_HOME (default ~/.codex). MCP arguments cannot supply filesystem paths.
 
-## Proposed read-only allowlist for later milestones
+| Source | Data used |
+| --- | --- |
+| sessions/ and archived_sessions/ | rollout-*.jsonl and rollout-*.jsonl.zst: timestamps, token counters, session/parent IDs, cwd, roles, model/turn/response IDs, ordinals and context metadata |
+| state_5.sqlite | threads(id, agent_role, cwd); thread_spawn_edges(parent_thread_id, child_thread_id) |
+| state_5.sqlite-wal and -shm | SQLite sidecars may be accessed by the read-only database driver |
+| models_cache.json | fetched_at, models[].slug and visibility |
+| Installed package assets | Package version and generated UI HTML |
 
-| Source | Intended fields | Why |
-| --- | --- | --- |
-| `$CODEX_HOME/sessions/` | Usage counters, timestamps, thread ID, project metadata | Current usage |
-| `$CODEX_HOME/archived_sessions/` | Usage counters and metadata | Historical usage |
-| `$CODEX_HOME/state_*.sqlite` | Thread metadata, agent edges (if supported) | Project and recursive agent grouping |
+No direct credential or auth.json reads, source-file writes, runtime subprocesses, external network requests, telemetry, CDN assets or persistent conversation cache. Raw JSONL lines and model catalog contents pass transiently through parsing; normalized usage and metadata are retained in memory. UI preferences use localStorage.
 
-Default `CODEX_HOME=~/.codex`. Actual paths and capabilities are **unverified**. No `auth.json`/API keys/OAuth. JSONL can contain prompts, responses, tool outputs and code, but only allowlisted analytics fields may be extracted; never retain raw conversations.
+## Filesystem safeguards
 
-## Future extension constraints
+Discovery skips symlinks and validates canonical directories. Rollout readers check containment, canonical paths and regular files, opening read-only with O_NOFOLLOW and O_NONBLOCK. SQLite uses fixed queries and readOnly:true; existing sidecars must be regular non-symlink files. Missing or incompatible database metadata falls back to JSONL.
 
-- No arbitrary paths passed through MCP calls; canonicalize/validate read paths and symlinks.
-- All access read-only. Source files are never modified.
-- No analytics endpoints, CDN assets or external network calls from the plugin.
-- If an official Codex model catalog API is used, note that the Codex host may perform its own remote requests.
-- Any locally persisted preferences, caches, subprocesses and read paths must be added to README before enabling them.
-- No claims of OS-level sandboxing without proof.
+The model catalog is rejected if malformed, duplicated, future-dated, at least one hour old, larger than 2,000,000 bytes or unsafe to open. Refresh attempts are spaced by at least one minute. Catalog visibility is not proof of model entitlement.
 
-## Static integration probe
-The probe reads stdin and writes stdout using newline-delimited JSON-RPC. It serves embedded HTML only, accepts no filesystem paths, does not read Codex data, and uses no network or child processes. Browser UI messages go only to its parent host. Tests launch the probe as a child process. No additional runtime dependencies.
+These are best-effort checks, not an OS sandbox or a guarantee against concurrent filesystem replacement. SQLite may interact with WAL/SHM sidecars. No hard memory cap is enforced.
 
-## 0.0.3 diagnostic
-Extracts only threadId/thread_id from host tool request metadata and returns it to the local UI. No persistence, logging or filesystem access. Direct calls use the existing parent-host message channel.
+## MCP and diagnostics
 
-## 0.8.0 development collector (not enabled in release)
-Reads rollout-*.jsonl under sessions and archived_sessions using internal CODEX_HOME configuration. Extracts session ID, cwd, candidate model and usage counters; raw lines transiently pass through JSON parsing. Historical initial reader scope: no SQLite. Current runtime also reads optional state_5.sqlite; no source writes, direct network or subprocesses. Symlink checks are best effort, not a sandbox. See LOCAL_COLLECTOR.md for outstanding safeguards.
+The local stdio server accepts only declared tool arguments (scope, period, debug, fullReload for usage_stats). Thread identity comes from host request metadata. App visibility is host metadata, not independent authentication. UI communicates through the parent host. Unexpected internal errors are sanitized.
 
-## 0.8.1 development: agent and response metadata
+Debug responses contain scan and lifecycle metrics, not raw conversation content or filesystem paths. Collector references are released after idle timeout; no forced memory erasure or GC is promised.
 
-The collector optionally opens `$CODEX_HOME/state_5.sqlite` with Node's built-in SQLite driver in read-only mode. It queries only `threads(id, agent_role, cwd)` and `thread_spawn_edges(parent_thread_id, child_thread_id)`. SQLite may access its WAL and shared-memory sidecars; the plugin does not issue database writes. Missing database, unsupported runtime or incompatible schema falls back to JSONL. No nickname, conversation text, credentials or historical model inference from the current thread model is requested.
+## Development rules
 
-JSONL response records contribute model attribution using explicit response model or matching turn metadata. Response IDs are deduplicated within each stream. When cumulative deltas exist, response records replace matching deltas only (same token categories, ordered timestamps within five seconds); unmatched cumulative usage is retained. This is a conservative heuristic, not verified request identity. Response-only streams use validated response records. No summation of both sources. Context remains unavailable pending verification of its semantics. Tests and release acceptance are pending.
-
-## 0.8.1
-Agent graph uses JSONL and optional read-only state_5.sqlite metadata; response attribution and duplicate reconciliation preserve validated usage. Session context uses last_token_usage.total_tokens and model_context_window, with the Codex TUI baseline. Ordinal, token counters and context metadata are processed locally; no new write paths, subprocesses or network access. Legacy inherited history and full coverage remain unverified.
-
-## 0.8.2 — compressed rollouts
-
-Both sessions and archived_sessions accept rollout-*.jsonl and rollout-*.jsonl.zst. Native Node Zstandard streaming (Node >=22.15.0) requires no external process, temporary files or additional dependency. Failed decompression excludes the entire file and increments readFailures. Existing thread reconciliation deduplicates copies across formats. Physically deleted history is intentionally not retained. Coverage remains partial.
-
-
-## 1.0.1 Model Awareness
-Replaces the 1.0.0 subprocess entirely with read-only `$CODEX_HOME/models_cache.json` (default ~/.codex). Reads only fetched_at, models[].slug and visibility for analytics; other fields transiently parsed but not retained. Rejects symlinks, oversized (>2MB), malformed, duplicate or stale (>1h) catalog. Refresh at most once per minute; no child process or direct network. Compare numeric versions within known classes, including major-only versions; visible list targets only. Debug adds modelAwareness status/count/expiry. Catalog availability is not entitlement proof. Core live acceptance passed in 1.0.1; negative catalog scenarios remain unverified.
-
-## 1.1.0 lifecycle and diagnostics
-Collector references are released after five minutes idle. Debug-only lifecycle reports PID, generation, cache state, idle duration and eviction count, alongside existing scan metrics; no paths or conversation content. No forced GC, shared daemon, persistent usage cache or additional runtime dependency. Earlier version-specific descriptions are historical.
+Document new read paths, writes, subprocesses or network behavior here and in the README. Validate external data and keep conversation bodies and secrets out of logs and persisted state. Development tooling and CI may access package registries and GitHub; these are not plugin runtime network operations.
