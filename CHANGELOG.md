@@ -2,6 +2,11 @@
 
 Changes are listed newest first. Historical implementation details live in the repository's `docs/` directory and Git history.
 
+## 1.2.0
+- Added Tokens, Models and Agents chart distributions with persisted selection.
+- Added a build-time deterministic 1000-color palette and ranked series colors.
+- Added per-bucket distribution accounting and regression checks.
+
 ## 1.1.4
 - Fixed tooltip positioning and behavior when scrolling, resizing or pinning.
 - Removed the redundant chart legend.
