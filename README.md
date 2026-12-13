@@ -38,3 +38,5 @@ See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [cha
 
 ### Chart distribution
 Switch between Tokens, Models and Agents without requesting new usage data. Selection is saved locally. Model and agent colors follow total consumption rank across the selected interval, with a deterministic build-time palette.
+
+Chart legends identify the current distribution. Rolling windows use fixed time boundaries with partial edge buckets; All time changes resolution at discrete history-size thresholds.
