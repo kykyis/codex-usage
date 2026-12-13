@@ -1,7 +1,15 @@
 # UI architecture
 
-The browser source lives in src/ui. The app owns host messaging and polling, renderer owns DOM updates, chart owns SVG, preferences owns local storage. Shared filter configuration lives in src/shared/usage-config.mjs.
+Browser sources live in src/ui. app.mjs owns host messaging and orchestration; polling.mjs owns request scheduling; usage-state.mjs owns dashboard state; renderer.mjs, dom.mjs and chart.mjs handle rendering and tooltips; format.mjs formats counts; preferences.mjs stores settings locally.
 
-npm run build compiles core TypeScript and generates dist/ui/index.html using the existing TypeScript dev dependency and an explicit local module manifest. No network access or external assets are needed at runtime. The MCP server reads only this generated package asset for its UI resource. The package includes the asset and shared configuration. Browser sources and transitional re-exports are excluded from the release package.
+Shared configuration defines Session/Project/Global, eight rolling periods (1 hour, 3 hours, 12 hours, 24 hours, 7 days, 30 days, 1 year, All time), and refresh options 5s, 30s, 1m, 5m, 15m, Sleep. Defaults are Session, 12 hours, 30s.
 
-The UI runtime tests execute the generated script with controlled DOM and host fixtures. CI also exercises the packaged server outside the source checkout. These checks do not replace manual Codex Desktop lifecycle and visual acceptance or performance comparison.
+Only one stats request is outstanding; explicit refreshes coalesce. Polling stops when hidden, suspended or in Sleep. Initial connection and explicit filter/debug refresh still work in Sleep. A 30-second watchdog stops automatic requests until the outstanding response arrives; it does not cancel server work. Reopen the panel if necessary. Host lifecycle notifications are not guaranteed.
+
+Same-filter refresh retains the previous snapshot; filter changes clear it and reject stale responses by revision. Unavailable data clears the dashboard. Errors label retained data as previous and hide model warnings. Zero totals mean no recorded usage, not complete coverage.
+
+Charts use SVG and exact tooltip counts; compact labels use K/M/B/T. Pinned tooltips retain chart selection across refresh, with dismissal and viewport handling.
+
+npm run build compiles core TypeScript and generates self-contained dist/ui/index.html. The package ships generated HTML, compiled core, server, collector and shared modules, not browser source modules. No external runtime assets or npm dependencies.
+
+Generated UI tests use controlled DOM/host fixtures. Real geometry, themes and lifecycle require desktop acceptance.
