@@ -1,5 +1,13 @@
-# Session index — 0.0.6 (core)
+# Session index
 
-Pure normalized metadata index. Session includes active thread and recursive descendants; Global includes known sessions and reachable children; Project matches explicit project IDs or unambiguous inherited project IDs. Explicit project metadata wins over inherited metadata. Conflicting inherited projects are unavailable. Unknown roles remain Unknown. Cycles and duplicate edges terminate without duplicate IDs. Duplicate session metadata must be reconciled by the source adapter before indexing.
+`src/core/session-index.ts` indexes reconciled sessions and parent-child edges.
 
-Project identity, worktree equivalence, SQLite schema, JSONL metadata extraction and actual filesystem access remain unverified and are not implemented here. No new runtime dependencies or permissions. Scope selection availability does not imply complete local coverage. Tests use synthetic metadata.
+- Session: active thread and recursive descendants; unavailable without a known thread or child edge.
+- Project: sessions with the same resolved project ID. The collector uses root cwd, not Git repository identity or worktree equivalence. Children inherit an unambiguous project from ancestors.
+- Global: all known sessions and reachable descendants.
+
+Explicit project metadata takes precedence over inherited metadata. Conflicting inherited projects are unavailable. Traversal terminates on cycles and deduplicates IDs.
+
+The collector enriches rollout metadata with optional state_5.sqlite thread rows and parent edges. JSONL parent evidence wins on conflict; additional cyclic SQLite edges are rejected. SQLite edges can bridge missing rollout files but cannot create usage. Confirmed subagents lacking a role receive Subagent (unspecified), displayed as Subagent; insufficient evidence remains Unknown.
+
+Scope availability does not imply complete local coverage.
