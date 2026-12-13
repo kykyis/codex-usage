@@ -1,8 +1,10 @@
 import { $, keys, names, colors, sum, el, bindTooltip } from "./dom.mjs";
+import { palette } from "./palette.mjs";
 
 export function renderChart(data) {
   const count = data.buckets.length;
-  const end = data.updatedAt;
+  const mode = $("chartMode").value;
+  const ranked = mode === "tokens" ? [] : [...data[mode]].sort((a,b) => b.tokens.total-a.tokens.total || (a.name<b.name?-1:a.name>b.name?1:0));
   const ms = data.buckets[0].end - data.buckets[0].start;
   $("bucket").textContent = ms < 3600000 ? Math.round(ms / 60000) + " min / bar" :
     ms < 86400000 ? (ms / 3600000).toFixed(1) + " h / bar" : (ms / 86400000).toFixed(1) + " d / bar";
@@ -14,39 +16,42 @@ export function renderChart(data) {
   for (let i = 0; i < count; i++) {
     const group = shape("g", { tabindex: 0 });
     let y = 80;
-    const amounts = keys.map(key => data.buckets[i].tokens[key]);
+    const bucket = data.buckets[i];
+    const values = new Map(bucket[mode] ?? []);
+    const entries = mode === "tokens" ? keys.map((key,j)=>({name:names[j],value:bucket.tokens[key],color:colors[j]})) : ranked.map((item,j)=>({name:item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name,value:values.get(item.name) ?? 0,color:palette[j % palette.length]})).filter(item=>item.value>0);
+    const amounts = entries.map(item=>item.value);
 
     amounts.forEach((value, j) => {
       const height = 75 * value / max;
       y -= height;
-      group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: colors[j] }));
+      group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: entries[j].color }));
     });
 
-    const detail = new Date(end - (count - i) * ms).toLocaleString() + " – " +
-      new Date(end - (count - i - 1) * ms).toLocaleString() + " | " +
-      names.map((name, j) => name + ": " + amounts[j].toLocaleString()).join(" · ") +
+    const detail = new Date(bucket.start).toLocaleString() + " – " +
+      new Date(bucket.end).toLocaleString() + " | " +
+      entries.map(item => item.name + ": " + item.value.toLocaleString()).join(" · ") +
       " · Total: " + sum(amounts).toLocaleString();
 
     svg.append(group);
     bindTooltip(group, () => {
       const period = el("div", detail.split(" | ")[0]);
-      const rows = names.map((name, j) => {
+      const rows = entries.map(({name,value,color}) => {
         const row = el("div");
         row.className = "row";
         const label = el("span");
         label.className = "tip-label";
         const dot = el("i");
         dot.className = "dot";
-        dot.style.background = colors[j];
+        dot.style.background = color;
         label.append(dot, document.createTextNode(name));
-        row.append(label, el("span", amounts[j].toLocaleString()));
+        row.append(label, el("span", value.toLocaleString()));
         return row;
       });
       const total = el("div");
       total.className = "row tip-total";
       total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
       return [period, ...rows, total];
-    }, detail, i);
+    }, detail, mode + ":" + i);
   }
 
   svg.append(
