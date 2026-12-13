@@ -34,3 +34,18 @@ test("bucket distributions reconcile and preserve unknown labels",()=>{
  assert.deepEqual(a.buckets[1].models,[["Unknown",100]]);
  for(const b of a.buckets) for(const d of [b.agents,b.models]) assert.equal(d.reduce((n,[,v])=>n+v,0),b.tokens.total);
 });
+
+test("rolling edges retain exact totals and stable interior buckets",()=>{
+ const events=[e("a",16),e("a",18),e("a",21),e("a",74),e("a",76),e("a",78)];
+ const ids=new Set(["a"]);
+ const a=aggregateUsage(events,ids,17,77,12);
+ const b=aggregateUsage(events,ids,18,78,12);
+ const c=aggregateUsage(events,ids,20,80,12);
+ assert.equal(a.buckets.length,13);
+ assert.equal(c.buckets.length,12);
+ assert.deepEqual(a.buckets.slice(1,-1),b.buckets.slice(1,-1));
+ assert.equal(a.total.total,400);
+ assert.equal(b.total.total,400);
+ assert.equal(c.total.total,400);
+ assert.equal(c.buckets[0].start,20);
+});
