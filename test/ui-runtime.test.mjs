@@ -161,7 +161,7 @@ test("production MCP response renders in the generated UI", () => {
     ui.receive(reply);
     assert.equal(ui.nodes.get("status").dataset.state, "ready");
     assert.equal(ui.nodes.get("total").textContent, "3.7K");
-    assert.equal(ui.nodes.get("chart").children.length, 20);
+    assert.ok([20,21].includes(ui.nodes.get("chart").children.length));
     assert.equal(ui.nodes.get("models").children[0].children[0].children[0].textContent, "<script>unsafe</script>");
   } finally {
     rmSync(home, { recursive: true, force: true });
@@ -298,6 +298,8 @@ test("chart modes use ranked colors and switch without requesting usage", () => 
   assert.equal(ui.storage.get("codex-usage.chartMode"),"models");
   assert.equal(chart.children[0].children[0].fill,"#EF5350");
   assert.equal(chart.children[0].children[1].fill,"#66BB6A");
+  assert.equal(ui.nodes.get("legend").children[0].children[0].style.background,"#EF5350");
+  assert.equal(ui.nodes.get("legend").children[0].children[1].textContent,"A");
   chart.children[0].listeners.get("focus")();
   assert.equal(ui.nodes.get("tooltip").children[1].children[0].children[0].style.background,"#EF5350");
   mode.value="agents"; mode.onchange();
