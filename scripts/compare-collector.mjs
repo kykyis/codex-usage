@@ -35,7 +35,12 @@ try {
     for (const scope of scopes) {
       for (const period of periods) {
         const args = { scope, period: period.label, activeId: "a" };
-        assert.deepEqual(queryUsage(b, args, now), baseline.queryUsage(a, args, now), label + ": " + scope + "/" + period.label);
+        const result = queryUsage(b, args, now);
+        const legacy = result.buckets ? {...result,buckets:result.buckets.map(({agents,models,...bucket})=>{
+          for(const distribution of [agents,models]) assert.equal(distribution.reduce((sum,[,n])=>sum+n,0),bucket.tokens.total);
+          return bucket;
+        })} : result;
+        assert.deepEqual(legacy, baseline.queryUsage(a, args, now), label + ": " + scope + "/" + period.label);
       }
     }
     assert.deepEqual(current.metrics, old.metrics, label);
