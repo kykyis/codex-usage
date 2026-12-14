@@ -28,9 +28,17 @@ Usage reflects available local history, **not** authoritative billing, plan limi
 
 Switch between Tokens, Models and Agents without requesting new usage data. Selection is saved locally. Model and agent colors follow total consumption rank across the selected interval, with a deterministic build-time palette.
 
-| Tokens | Models | Agents |
-| --- | --- | --- |
-| ![Token categories](docs/images/chart-tokens.webp) | ![Model distribution](docs/images/chart-models.webp) | ![Agent distribution](docs/images/chart-agents.webp) |
+**Tokens**
+
+![Token categories](docs/images/chart-tokens.webp)
+
+**Models**
+
+![Model distribution](docs/images/chart-models.webp)
+
+**Agents**
+
+![Agent distribution](docs/images/chart-agents.webp)
 
 Chart legends identify the current distribution. Rolling windows use fixed time boundaries with partial edge buckets; All time changes resolution at discrete history-size thresholds.
 
