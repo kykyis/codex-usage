@@ -52,7 +52,7 @@ Hover over a bar to inspect its exact token counts, or click to pin the tooltip.
 
 ### Outdated model indicators
 
-Model breakdown highlights outdated models when applicable.
+Model breakdown highlights outdated models when applicable (Session scope only, with a selected time range of 7 days or less).
 
 ![Outdated models highlighted in red](docs/images/outdated-models.webp)
 
