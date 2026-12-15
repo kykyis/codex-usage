@@ -8,7 +8,7 @@ export function staticProcessIds(source) {
   const ids=new Set();
   for(let i=0;i<tokens.length;i++){
     if(tokens[i]!=="write_stdin" || tokens[i+1]!=="(" || tokens[i+2]!=="{")continue;
-    if(i>0 && ![".","await",";","(","[",",","=","{",":"].includes(tokens[i-1]))continue;
+    if(tokens[i-1]!=="." || tokens[i-2]!=="tools")continue;
     let j=i+3, id=null, valid=true;
     // Accept only flat literal argument objects, with no spreads or duplicate keys.
     const keys=new Set();
@@ -18,7 +18,7 @@ export function staticProcessIds(source) {
       keys.add(key);
       const value=tokens[j++];
       if(!value || !/^(?:[0-9]+|true|false|null|"[^"]*"|'[^']*')$/.test(value)){valid=false;break;}
-      if(key==="session_id")id=processId(value.replace(/^["']|["']$/g,""));
+      if(key==="session_id")id=processId(/^[0-9]+$/.test(value)?Number(value):value.replace(/^["']|["']$/g,""));
       if(tokens[j]===",")j++;
       else if(tokens[j]!=="}"){valid=false;break;}
     }

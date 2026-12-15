@@ -126,3 +126,32 @@ test("Execution agent labels prefer named paths and identify explicit guardians"
   assert.deepEqual((await service.read("agents",{},id)).agents.map(a=>a.role),["Root","Ledger","Coverage","Guardian","Darwin","Subagent"]);
  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("target lookup finds older nested shell and rejects stale or missing targets",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-target-"));
+ const id="00000000-0000-0000-0000-000000000001";
+ const path=join(root,"rollout-"+id+".jsonl");
+ const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ const ts=n=>new Date(n).toISOString();
+ try{
+  const records=[{type:"session_meta",payload:{id}},
+   {type:"response_item",timestamp:ts(0),payload:{type:"custom_tool_call",name:"exec",call_id:"c",input:"tools.write_stdin({session_id:123})"}},
+   {type:"event_msg",timestamp:ts(20),payload:{type:"item_completed",started_at_ms:10,completed_at_ms:20,item:{type:"CommandExecution",id:"exec-1",process_id:123,aggregated_output:"ok"}}},
+   {type:"response_item",timestamp:ts(30),payload:{type:"custom_tool_call_output",call_id:"c",output:"Script completed"}},
+   ...Array.from({length:205},(_,i)=>({type:"response_item",timestamp:ts(40+i),payload:{type:"message",role:"assistant",content:[{type:"output_text",text:"later"}]}}))];
+  await writeFile(path,records.map(JSON.stringify).join("\n")+"\n");
+  const all=await service.read("events",{before:3,limit:3},id);
+  const shell=all.events.find(e=>e.kind==="shell");const call=all.events.find(e=>e.kind==="call");
+  const detail=await service.read("detail",{eventId:call.id,generation:all.generation},id);
+  assert.equal(detail.event.processReferences[0].eventId,shell.id);
+  const latest=await service.read("events",{view:"grouped",limit:1},id);
+  assert.notEqual(latest.events[0].id,call.id);
+  const target=await service.read("events",{view:"grouped",targetId:shell.id,generation:latest.generation,limit:1},id);
+  assert.equal(target.targetParent,call.id);assert.equal(target.events[0].id,call.id);
+  const child=await service.read("events",{view:"grouped",parentId:call.id,targetId:shell.id,generation:latest.generation,limit:1},id);
+  assert.equal(child.events[0].id,shell.id);
+  assert.equal((await service.read("events",{targetId:shell.id,limit:1},id)).events[0].id,shell.id);
+  assert.equal((await service.read("events",{targetId:"missing"},id)).available,false);
+  assert.equal((await service.read("events",{targetId:shell.id,generation:"stale"},id)).stale,true);
+ }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});

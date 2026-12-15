@@ -181,6 +181,7 @@ export function createExecutionView(refresh) {
             childPages.set(req.args.parentId,{events:data.events,before:data.nextBefore});
           }else{
             rows=data.events;before=data.nextBefore;childPages.clear();
+            queue.length=0;pendingChildren.clear();pendingDetails.clear();
             restoreRootCount=0;restoreChildCounts.clear();
             if(data.targetParent){
               expanded.add(data.targetParent);
