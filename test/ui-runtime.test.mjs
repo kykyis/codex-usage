@@ -407,3 +407,22 @@ test("Grouped refresh restores loaded root depth using fresh generation pages",(
  reply({available:true,generation:"g2",lineage:"g2",sourceLineage:"s",events:[event("2")],nextBefore:1,total:3});
  assert.deepEqual(Array.from(ui.nodes.get("executionRows").children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["3","2"]);
 });
+
+test("Grouped refresh restores child depth and discards stale child projection",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const group={id:"1",kind:"call",title:"Grouped tool call",group:{childCount:3,state:"completed"}};
+ const child=id=>({id,kind:"shell"});
+ const root=g=>({available:true,generation:g,lineage:g,sourceLineage:"s",events:[group],nextBefore:null,total:1});
+ const page=(g,id,before)=>({available:true,generation:g,events:[child(id)],nextBefore:before});
+ reply(root("g1"));
+ const cell=()=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="1");
+ cell().open=true;cell().ontoggle();reply(page("g1","3",1));
+ cell().children.at(-1).children.at(-1).onclick();reply(page("g1","2",null));
+ ui.nodes.get("executionRefresh").onclick();reply(root("g2"));
+ assert.equal(ui.messages.at(-1).params.arguments.parentId,"1");
+ reply(page("g2","4",2));
+ assert.equal(ui.messages.at(-1).params.arguments.before,2);
+ reply(page("g2","3",1));
+ assert.deepEqual(Array.from(cell().children.at(-1).children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["3","4"]);
+});

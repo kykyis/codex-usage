@@ -136,6 +136,7 @@ export function createExecutionView(refresh) {
     },
     receive(req,message){
       if(req.revision!==revision)return;
+      if(req.args.generation && req.args.generation!==generation)return;
       if(req.kind==="detail")pendingDetails.delete(req.args.eventId);
       if(req.args.parentId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
@@ -175,7 +176,7 @@ export function createExecutionView(refresh) {
           childPages.clear();pendingChildren.clear();sourceLineage=data.sourceLineage;
         }
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
-        else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
+        else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id){if(queue.length)refresh();return;}
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;
         if(req.args.before!=null)rows=[...data.events,...rows];
@@ -195,7 +196,7 @@ export function createExecutionView(refresh) {
           for(const event of rows){
             if(!expanded.has(event.id))continue;
             if(event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
-            if(event.group&&expanded.has("script:"+event.id))loadDetail(event.id);
+            if(!event.group||expanded.has("script:"+event.id))loadDetail(event.id);
           }
         }
         if(queue.length)refresh();
