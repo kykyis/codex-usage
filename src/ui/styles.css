@@ -157,3 +157,8 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionView .execution-controls select { flex: 1; min-width: 0; }
 .execution-code-bar { justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
 .execution-code-bar > small { margin-right: auto; }
+
+#executionRows .execution-empty { border:1px solid var(--line); border-radius:6px; margin:5px 0; padding:7px 8px; min-width:0; }
+.execution-empty .execution-heading::before { content:""; }
+#executionRows details > summary .execution-heading::before, #executionRows details > summary.execution-heading::before { content:"›"; }
+#executionRows details[open] > summary .execution-heading::before, #executionRows details[open] > summary.execution-heading::before { content:"⌄"; }

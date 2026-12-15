@@ -36,8 +36,10 @@ export function createExecutionView(refresh) {
       if(filter && filter!=="all" && event.kind!==filter && !event.group?.childKinds?.includes(filter))return;
       const time=eventTime(event.timestamp);
       if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
-      const row=document.createElement("details");row.dataset.eventId=event.id;
-      const summary=document.createElement("summary");
+      const empty=!event.group && event.outputChars===0 && event.hasArguments===false;
+      const row=document.createElement(empty?"div":"details");row.dataset.eventId=event.id;
+      if(empty)row.className="execution-empty";
+      const summary=document.createElement(empty?"div":"summary");
       const heading=document.createElement("span");heading.className="execution-heading";
       const icon=eventIcon(event);if(icon)heading.append(icon);
       const title=document.createElement("span");title.textContent=event.group?"Code cell"+(event.group.cellId?" · "+event.group.cellId:""):eventTitle(event);heading.append(title);
@@ -46,10 +48,11 @@ export function createExecutionView(refresh) {
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
+      if(empty){container.append(row);return;}
       const detailRow=event.group?document.createElement("details"):row;
       if(event.group){
         detailRow.dataset.scriptId=event.id;
-        const scriptSummary=document.createElement("summary");scriptSummary.textContent="Script · JavaScript";detailRow.append(scriptSummary);
+        const scriptSummary=document.createElement("summary");scriptSummary.className="execution-heading";scriptSummary.textContent="Script · JavaScript";detailRow.append(scriptSummary);
         detailRow.open=expanded.has("script:"+event.id);
         detailRow.ontoggle=()=>{if(detailRow.open){expanded.add("script:"+event.id);loadDetail(event.id);}else expanded.delete("script:"+event.id);};
       }
@@ -153,7 +156,9 @@ export function createExecutionView(refresh) {
           if(data.generation!==generation)return;
           const old=childPages.get(req.args.parentId);
           childPages.set(req.args.parentId,{events:[...data.events,...(req.args.before!=null?old?.events??[]:[])],before:data.nextBefore});
-          render();if(queue.length)refresh();return;
+          render();
+          for(const event of childPages.get(req.args.parentId).events)if(expanded.has(event.id))loadDetail(event.id);
+          if(queue.length)refresh();return;
         }
         if(grouped&&generation!==data.generation){childPages.clear();pendingChildren.clear();if(sourceLineage&&sourceLineage!==data.sourceLineage)expanded.clear();sourceLineage=data.sourceLineage;}
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
@@ -172,7 +177,11 @@ export function createExecutionView(refresh) {
         if(data.total==null)before=data.nextBefore;
         render();
         if(grouped){
-          for(const event of rows)if(expanded.has(event.id)&&event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
+          for(const event of rows){
+            if(!expanded.has(event.id))continue;
+            if(event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
+            if(event.group&&expanded.has("script:"+event.id))loadDetail(event.id);
+          }
         }
         return;
       }

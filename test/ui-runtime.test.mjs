@@ -384,3 +384,13 @@ test("Grouped cell loads children before independently expanded script detail",(
   assert.equal(ui.messages.at(-1).params.name,"execution_detail");
   assert.equal(ui.messages.at(-1).params.arguments.eventId,"1");
 });
+
+test("known empty output is not expandable; arguments and unknown content remain accessible",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ reply({available:true,generation:"g",lineage:"l",events:[{id:"1",kind:"call_output",outputChars:0,hasArguments:false},{id:"2",kind:"shell",outputChars:0,hasArguments:true},{id:"3",kind:"call_output",outputChars:null,hasArguments:false}],nextBefore:null});
+ const rows=ui.nodes.get("executionRows").children;
+ assert.equal(rows.find(e=>e.dataset.eventId==="1").ontoggle,undefined);
+ assert.equal(typeof rows.find(e=>e.dataset.eventId==="2").ontoggle,"function");
+ assert.equal(typeof rows.find(e=>e.dataset.eventId==="3").ontoggle,"function");
+});
