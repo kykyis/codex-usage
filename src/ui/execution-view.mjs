@@ -14,6 +14,7 @@ export function createExecutionView(refresh) {
   const queue=[];
   let rows=[];
   let observedSessions=[];
+  let terminalOmitted=null,terminalPollingUnavailable=null;
   let jumpTarget;
   let agents=[];
   const blockPreferences=new Map();
@@ -24,7 +25,7 @@ export function createExecutionView(refresh) {
   const details=new Map();
   const failed=new Map();
   function reset() {
-    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[];observedSessions=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
+    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[];observedSessions=[];terminalOmitted=null;terminalPollingUnavailable=null; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
     jumpTarget=undefined;restoreRootCount=0;restoreChildCounts.clear();
     queue.length=0; request=undefined; revision++; render();
   }
@@ -35,13 +36,15 @@ export function createExecutionView(refresh) {
     const anchorTop=anchor?.getBoundingClientRect?.().top;
     const keepAnchor=anchorTop!=null && (window.scrollY??0)>0;
     list.replaceChildren();
-    if(observedSessions.length){
+    if(observedSessions.length||terminalOmitted>0||terminalPollingUnavailable===true){
       const block=document.createElement("details");
       const heading=document.createElement("summary");heading.textContent="Observed terminal sessions · "+observedSessions.length;block.append(heading);
+      const notes=[terminalOmitted>0?terminalOmitted+" omitted from snapshot":null,terminalPollingUnavailable===true?"Polling unavailable at observation":null].filter(Boolean);
+      if(notes.length){const note=document.createElement("div");note.className="execution-meta";note.textContent=notes.join(" · ");block.append(note);}
       for(const session of observedSessions){
         const line=document.createElement("div");
         line.className="execution-meta";
-        line.textContent=["#"+session.processId,session.status?"Last observed: "+session.status:"Status unknown",eventTime(session.timestamp).second].filter(Boolean).join(" · ");
+        line.textContent=["#"+session.processId,session.status?"Last observed: "+session.status:"Status unknown",session.timestamp].filter(Boolean).join(" · ");
         block.append(line);
       }
       list.append(block);
@@ -187,7 +190,7 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(!req.args.parentId)observedSessions=data.observedSessions??[];
+        if(!req.args.parentId){observedSessions=data.observedSessions??[];terminalOmitted=data.terminalOmitted??null;terminalPollingUnavailable=data.terminalPollingUnavailable??null;}
         if(req.args.targetId){
           if(req.args.targetId!==jumpTarget)return;
           if(req.args.parentId){

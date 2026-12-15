@@ -155,3 +155,27 @@ test("target lookup finds older nested shell and rejects stale or missing target
   assert.equal((await service.read("events",{targetId:shell.id,generation:"stale"},id)).stale,true);
  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("terminal observations survive append and disappear on canonical completion",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-terminal-"));
+ const id="00000000-0000-0000-0000-000000000001";
+ const path=join(root,"rollout-"+id+".jsonl");
+ const make=()=>createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ const service=make(),cold=make();
+ const line=x=>JSON.stringify(x)+"\n";
+ try{
+  await writeFile(path,line({type:"session_meta",payload:{id}})+line({type:"world_state",payload:{full:true,state:{command_sessions:{sessions:{"123":{status:"Running"}},omitted:2,polling_unavailable:true},agents_md:"private"}}}));
+  const first=await service.read("events",{},id);
+  assert.equal(first.observedSessions[0].status,"Running");
+  assert.equal(first.terminalOmitted,2);assert.equal(first.terminalPollingUnavailable,true);
+  assert.equal(JSON.stringify(first).includes("private"),false);
+  await appendFile(path,line({type:"world_state",payload:{full:false,state:{command_sessions:{sessions:{"123":{status:"Exited"}}}}}}));
+  const next=await service.read("events",{},id);
+  assert.equal(next.observedSessions[0].status,"Exited");
+  assert.notEqual(next.generation,first.generation);
+  assert.deepEqual(next.observedSessions,(await cold.read("events",{},id)).observedSessions);
+  await appendFile(path,line({type:"event_msg",payload:{type:"item_completed",item:{type:"CommandExecution",id:"exec-1",process_id:123,exit_code:0}}}));
+  const done=await service.read("events",{},id);
+  assert.deepEqual(done.observedSessions,[]);assert.equal(done.total,1);
+ }finally{service.dispose();cold.dispose();await rm(root,{recursive:true,force:true});}
+});

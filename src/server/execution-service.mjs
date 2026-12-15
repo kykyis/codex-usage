@@ -189,7 +189,7 @@ export function createExecutionService({home, discover = discoverSessions, state
             nextOffset:end<text.length?end:null};
         }
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
-        const terminalMetadata=args.parentId?{}:{observedSessions:snapshot.observedSessions};
+        const terminalMetadata=args.parentId?{}:{observedSessions:snapshot.observedSessions,terminalOmitted:snapshot.terminalSessions?.omitted??null,terminalPollingUnavailable:snapshot.terminalSessions?.pollingUnavailable??null};
         const hasArguments=value=>value!=null && (typeof value!=="string" || value.length>0);
         if(args.view==="grouped") {
           if(!snapshot.grouped) {
