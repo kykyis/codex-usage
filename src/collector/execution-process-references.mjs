@@ -2,9 +2,18 @@
 import { processId } from "./execution-parser.mjs";
 
 export function staticProcessIds(source) {
-  if(typeof source!=="string" || source.length>32000 || /[\x60\\/]/.test(source))return [];
+  if(typeof source!=="string" || source.length>32000)return [];
   // Replace quoted strings with opaque tokens before matching executable syntax.
-  const tokens=source.match(/"[^"\r\n]*"|'[^'\r\n]*'|[A-Za-z_$][\w$]*|[0-9]+|[^\s]/g)??[];
+  const tokens=[];
+  const lexer=/"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_$][\w$]*|[0-9]+|\s+|[^\s]/gy;
+  while(lexer.lastIndex<source.length){
+    const match=lexer.exec(source);
+    if(!match)return [];
+    const token=match[0];
+    if(/^\s|^\/\/|^\/\*/.test(token))continue;
+    if(token==="'"||token==='"'||token==="\x60"||token==="/"||token==="\\")return [];
+    tokens.push(token);
+  }
   const ids=new Set();
   for(let i=0;i<tokens.length;i++){
     if(tokens[i]!=="write_stdin" || tokens[i+1]!=="(" || tokens[i+2]!=="{")continue;
