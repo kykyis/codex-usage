@@ -26,8 +26,12 @@ jobs:
           cache: npm
       - name: Validate source and tag
         run: |
-          CHANNEL=$(node --input-type=module -e 'import fs from "node:fs"; import {parseVersion} from "./scripts/release-version.mjs"; const v=JSON.parse(fs.readFileSync("package.json")).version; if(process.env.GITHUB_REF_TYPE==="tag" && process.env.GITHUB_REF_NAME!=="v"+v) throw Error("Tag/version mismatch"); console.log(parseVersion(v).channel)')
-          if [ "$CHANNEL" = release ]; then git merge-base --is-ancestor HEAD origin/main; fi
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            CHANNEL=$(RELEASE_VERSION="$VERSION" node --input-type=module -e 'import {parseVersion} from "./scripts/release-version.mjs"; console.log(parseVersion(process.env.RELEASE_VERSION).channel)')
+            if [ "$CHANNEL" = release ]; then git merge-base --is-ancestor HEAD origin/main; fi
+            echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          fi
       - run: npm ci --ignore-scripts
       - run: npm run package
       - run: node scripts/smoke-package.mjs

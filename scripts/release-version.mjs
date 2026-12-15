@@ -9,3 +9,9 @@ export function assertIncrease(next,old) {
   const i=a.parts.findIndex((x,i)=>x!==b.parts[i]);
   if(i>=0?a.parts[i]<b.parts[i]:a.rc===null||a.rc<=b.rc)throw Error("Version must increase");
 }
+
+export function buildVersion(sourceVersion, releaseVersion=process.env.RELEASE_VERSION) {
+  if(releaseVersion!==undefined){parseVersion(releaseVersion);return releaseVersion;}
+  if(sourceVersion!=="0.0.0-local")throw Error("Expected local source version");
+  return sourceVersion;
+}

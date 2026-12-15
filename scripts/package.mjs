@@ -1,4 +1,4 @@
-import { parseVersion } from "./release-version.mjs";
+import { buildVersion } from "./release-version.mjs";
 import { cp, mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve, join } from "node:path";
@@ -8,7 +8,7 @@ const plugin = join(out, "plugins/codex-usage");
 const read = async p => JSON.parse(await readFile(p, "utf8"));
 const write = (p, value) => writeFile(p, JSON.stringify(value, null, 2)+"\n");
 const pkg = await read(join(root,"package.json"));
-parseVersion(pkg.version);
+const version = buildVersion(pkg.version);
 const sha = execFileSync("git", ["rev-parse","HEAD"], {cwd:root,encoding:"utf8"}).trim();
 await rm(out,{recursive:true,force:true});
 await mkdir(join(plugin,"src/server"),{recursive:true});
@@ -25,11 +25,11 @@ for (const name of await readdir(join(root,"dist/src/core"))) {
   if (name.endsWith(".js")) await cp(join(root,"dist/src/core",name),join(plugin,"dist/src/core",name));
 }
 const manifest = await read(join(root,"plugins/codex-usage/.codex-plugin/plugin.json"));
-manifest.version = pkg.version;
+manifest.version = version;
 await write(join(plugin,".codex-plugin/plugin.json"),manifest);
-await write(join(plugin,"package.json"),{name:pkg.name,version:pkg.version,private:true,type:"module",engines:pkg.engines});
+await write(join(plugin,"package.json"),{name:pkg.name,version:version,private:true,type:"module",engines:pkg.engines});
 const mcp = await read(join(root,"plugins/codex-usage/.mcp.json"));
 await write(join(plugin,".mcp.json"),mcp);
 await cp(join(root,".agents/plugins/marketplace.json"),join(out,".agents/plugins/marketplace.json"));
-await write(join(out,"release-metadata.json"),{version:pkg.version,sourceSha:sha});
-await writeFile(join(out,"README.md"),"# Codex Usage "+pkg.version+"\n\nSource: https://github.com/kykyis/codex-usage/commit/"+sha+"\n\n"+await readFile(join(root,"README.md"),"utf8")+"\n"+await readFile(join(root,"DEBUG.md"),"utf8"));
+await write(join(out,"release-metadata.json"),{version:version,sourceSha:sha});
+await writeFile(join(out,"README.md"),"# Codex Usage "+version+"\n\nSource: https://github.com/kykyis/codex-usage/commit/"+sha+"\n\n"+await readFile(join(root,"README.md"),"utf8")+"\n"+await readFile(join(root,"DEBUG.md"),"utf8"));

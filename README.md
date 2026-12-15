@@ -80,3 +80,5 @@ The Execution tab displays a flat timeline of saved rollout events for the curre
 ## Preview channel
 
 Release candidates use tags such as `v1.3.0-rc.1` and publish to the packaged `preview` branch after CI. Stable tags publish to `release` from main history only. To test a candidate, change the marketplace `ref` from `release` to `preview` and refresh the plugin. Switch back to `release` for stable builds.
+
+Source manifests retain `0.0.0-local`. Release tags supply the actual version at build time; generated UI, package and plugin metadata use that version. No manual version bump is required.
