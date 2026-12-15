@@ -97,7 +97,7 @@ export function createExecutionService({home, discover = discoverSessions, state
         const candidates = files.get(id);
         if (!candidates?.length) return {available:false,reason:"Missing source"};
         let file=candidates[0];
-        let reconciled;
+        let reconciled, reconciledSignature;
         // Reconcile only exact normalized prefixes, never combine divergent streams.
         if(candidates.length>1){
           const signatures=await Promise.all(candidates.map(async candidate=>fileSignature(candidate,await stat(candidate.path))));
@@ -127,11 +127,13 @@ export function createExecutionService({home, discover = discoverSessions, state
           const finalSignatures=await Promise.all(candidates.map(async candidate=>fileSignature(candidate,await stat(candidate.path))));
           if(JSON.stringify(finalSignatures.sort())!==key)return {available:false,reason:"Session changed during read"};
           reconciled=chosen.result;
+          reconciledSignature=finalSignatures.find(value=>JSON.parse(value)[0]===file.path);
           resource.duplicate={key,id,path:file.path};
           }
         }
         const info = await stat(file.path);
         const signature = fileSignature(file,info);
+        if(reconciled && reconciledSignature!==signature)return {available:false,reason:"Session changed during read"};
         let snapshot = resource.snapshot;
         if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
           const identity=JSON.stringify([file.path,info.dev,info.ino]);
@@ -149,7 +151,8 @@ export function createExecutionService({home, discover = discoverSessions, state
           const after=await stat(file.path);
           if(after.dev!==info.dev||after.ino!==info.ino||after.size!==info.size||after.mtimeMs!==info.mtimeMs||after.ctimeMs!==info.ctimeMs)
             return {available:false,reason:"Session changed during read"};
-          snapshot = {id,signature,identity,size:info.size,generation:randomUUID(), lineage:append?snapshot.lineage:randomUUID(),...result,
+          const stablePrefix=append && !reconciled && snapshot.events.length<=result.events.length && snapshot.events.every((event,i)=>event===result.events[i]);
+          snapshot = {id,signature,identity,size:info.size,generation:randomUUID(), lineage:stablePrefix?snapshot.lineage:randomUUID(),...result,
             fingerprint:file.path.endsWith(".zst")?null:await fingerprint(file,result.offset)};
           resource.snapshot = snapshot;
         }

@@ -72,7 +72,7 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();expanded.clear();pendingDetails.clear();}
+        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;
@@ -84,7 +84,7 @@ export function createExecutionView(refresh) {
           rows=overlap?[...rows.map(event=>incoming.get(event.id)??event),...data.events.filter(event=>!existing.has(event.id))]:data.events;
           if(overlap && rows.every(event=>Number.isFinite(Date.parse(event.timestamp))))rows.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)||Number(a.id)-Number(b.id));
         } else rows=data.events;
-        before=Math.max(0,data.total-rows.length)||null;
+        before=req.args.before!=null?data.nextBefore:(sameLineage?Math.max(0,data.total-rows.length)||null:data.nextBefore);
         if(data.total==null)before=data.nextBefore;
         render();return;
       }
