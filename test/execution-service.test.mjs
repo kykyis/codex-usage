@@ -28,6 +28,8 @@ test("execution service pages selected history and denies unrelated agents", asy
     assert.equal(updated.total,3);
     assert.equal(updated.events[1].title,"Group output");
     assert.notEqual(updated.generation,page.generation);
+    assert.equal(updated.lineage,page.lineage);
+    assert.equal((await service.read("events",{before:1,generation:page.generation},id)).stale,true);
   } finally {service.dispose();await rm(root,{recursive:true,force:true});}
 });
 
@@ -64,5 +66,24 @@ test("identical duplicate rollouts are not counted twice",async()=>{
     assert.equal(reads,initialReads);
     await writeFile(paths[1],header+call("two"));
     assert.equal((await service.read("events",{},id)).available,false);
+  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
+
+test("late append invalidates lineage and old cursors",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-late-"));
+  const id="00000000-0000-0000-0000-000000000001";
+  const path=join(root,"rollout-"+id+".jsonl");
+  const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+  const line=(second)=>JSON.stringify({type:"response_item",timestamp:"2026-12-15T00:00:0"+second+"Z",payload:{type:"custom_tool_call",name:"exec",input:String(second)}})+"\n";
+  try{
+    await writeFile(path,JSON.stringify({type:"session_meta",payload:{id}})+"\n"+line(2)+line(3));
+    const first=await service.read("events",{limit:1},id);
+    await appendFile(path,line(1));
+    const latest=await service.read("events",{limit:1},id);
+    assert.notEqual(latest.lineage,first.lineage);
+    assert.equal(latest.nextBefore,2);
+    assert.equal((await service.read("events",{before:first.nextBefore,generation:first.generation},id)).stale,true);
+    const older=await service.read("events",{before:latest.nextBefore,generation:latest.generation},id);
+    assert.deepEqual([...older.events,...latest.events].map(e=>e.timestamp),[1,2,3].map(n=>"2026-12-15T00:00:0"+n+"Z"));
   }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
