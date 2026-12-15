@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { readExecutionSession } from "../src/collector/execution-reader.mjs";
 import { createExecutionService } from "../src/server/execution-service.mjs";
 
 test("execution service pages selected history and denies unrelated agents", async()=>{
@@ -49,12 +50,16 @@ test("identical duplicate rollouts are not counted twice",async()=>{
   const root=await mkdtemp(join(tmpdir(),"execution-duplicates-"));
   const id="00000000-0000-0000-0000-000000000001";
   const paths=["a","b"].map(x=>join(root,"rollout-"+x+"-"+id+".jsonl"));
-  const service=createExecutionService({discover:async function*(){for(const path of paths)yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+  let reads=0;
+  const service=createExecutionService({discover:async function*(){for(const path of paths)yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()}),read:async(...args)=>{reads++;return readExecutionSession(...args);}});
   try{
     const header=JSON.stringify({type:"session_meta",payload:{id}})+"\n";
     const call=input=>JSON.stringify({type:"response_item",payload:{type:"custom_tool_call",name:"exec",input}})+"\n";
     for(const path of paths)await writeFile(path,header+call("one"));
     assert.equal((await service.read("events",{},id)).total,1);
+    const initialReads=reads;
+    assert.equal((await service.read("events",{},id)).total,1);
+    assert.equal(reads,initialReads);
     await writeFile(paths[1],header+call("two"));
     assert.equal((await service.read("events",{},id)).available,false);
   }finally{service.dispose();await rm(root,{recursive:true,force:true});}

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtemp, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
+import { zstdCompressSync } from "node:zlib";
 import { join } from "node:path";
 import { readExecutionSession } from "../src/collector/execution-reader.mjs";
 
@@ -28,6 +29,17 @@ test("execution decoded budget rejects oversized history",async()=>{
   const path=join(root,"rollout-test.jsonl");
   try{
     await writeFile(path,JSON.stringify({type:"session_meta",payload:{id:"root"}})+"\n"+JSON.stringify({type:"response_item",payload:{type:"custom_tool_call",input:"x".repeat(4096)}})+"\n");
+    await assert.rejects(readExecutionSession({root,path},"root",undefined,{maxBytes:1024}),/limit exceeded/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test("compressed execution respects decoded budget",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-zstd-"));
+  const path=join(root,"rollout-test.jsonl.zst");
+  try{
+    const log=JSON.stringify({type:"session_meta",payload:{id:"root"}})+"\n"+JSON.stringify({type:"response_item",payload:{type:"custom_tool_call",input:"x".repeat(100000)}})+"\n";
+    await writeFile(path,zstdCompressSync(log));
+    assert.equal((await readExecutionSession({root,path},"root")).events.length,1);
     await assert.rejects(readExecutionSession({root,path},"root",undefined,{maxBytes:1024}),/limit exceeded/);
   }finally{await rm(root,{recursive:true,force:true});}
 });

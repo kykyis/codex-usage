@@ -26,10 +26,12 @@ async function fingerprint(file, offset) {
   } finally {await handle.close();}
 }
 
+const fileSignature=(file,info)=>JSON.stringify([file.path,info.dev,info.ino,info.size,info.mtimeMs,info.ctimeMs]);
+
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
-  const cache = createIdleResource(() => ({ snapshot: null, headers:new Map() }));
+  const cache = createIdleResource(() => ({ snapshot: null, headers:new Map(), duplicate:null }));
   async function catalog(activeId, resource) {
     const metadata = await state(home);
     const files = new Map();
@@ -94,14 +96,21 @@ export function createExecutionService({home, discover = discoverSessions, state
         const candidates = files.get(id);
         if (!candidates?.length) return {available:false,reason:"Missing source"};
         let file=candidates[0];
+        let reconciled;
         // Reconcile only exact normalized prefixes, never combine divergent streams.
         if(candidates.length>1){
+          const signatures=await Promise.all(candidates.map(async candidate=>fileSignature(candidate,await stat(candidate.path))));
+          const key=JSON.stringify(signatures.sort());
+          if(resource.duplicate?.key===key && resource.duplicate.id===id){
+            file=candidates.find(candidate=>candidate.path===resource.duplicate.path);
+          }else{
           let chosen=null;
           for(const candidate of candidates){
             const info=await stat(candidate.path);
             if(info.size>128*1024*1024 || candidate.path.endsWith(".zst")&&info.size>16*1024*1024)
               return {available:false,reason:"Duplicate source exceeds read limit"};
             const current=await read(candidate,id);
+            if(fileSignature(candidate,info)!==fileSignature(candidate,await stat(candidate.path)))return {available:false,reason:"Session changed during read"};
             if(chosen){
               const a=chosen.result,b=current;
               const shorter=a.events.length<=b.events.length?a:b;
@@ -114,9 +123,14 @@ export function createExecutionService({home, discover = discoverSessions, state
             }else chosen={file:candidate,result:current};
           }
           file=chosen.file;
+          const finalSignatures=await Promise.all(candidates.map(async candidate=>fileSignature(candidate,await stat(candidate.path))));
+          if(JSON.stringify(finalSignatures.sort())!==key)return {available:false,reason:"Session changed during read"};
+          reconciled=chosen.result;
+          resource.duplicate={key,id,path:file.path};
+          }
         }
         const info = await stat(file.path);
-        const signature = JSON.stringify([file.path,info.dev,info.ino,info.size,info.mtimeMs,info.ctimeMs]);
+        const signature = fileSignature(file,info);
         let snapshot = resource.snapshot;
         if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
           const identity=JSON.stringify([file.path,info.dev,info.ino]);
@@ -129,7 +143,7 @@ export function createExecutionService({home, discover = discoverSessions, state
             return {available:false,reason:"Session exceeds execution read limit"};
           }
           let result;
-          try { result=await read(file,id,append?snapshot:undefined); }
+          try { result=reconciled??await read(file,id,append?snapshot:undefined); }
           catch(error){if(error.message==="Execution read limit exceeded"){resource.snapshot=null;return {available:false,reason:"Session exceeds execution read limit"};}throw error;}
           const after=await stat(file.path);
           if(after.dev!==info.dev||after.ino!==info.ino||after.size!==info.size||after.mtimeMs!==info.mtimeMs||after.ctimeMs!==info.ctimeMs)
