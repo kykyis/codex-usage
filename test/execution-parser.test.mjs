@@ -143,3 +143,8 @@ test("web extension and collaboration events expose allowlisted fields",()=>{
  const agent=parse("event_msg",{type:"item_completed",item:{type:"CollabAgentToolCall",tool:"wait",receiver_thread_ids:["child"],prompt:"private",agents_states:{child:"completed"}}});
  assert.equal(agent.kind,"agent_operation");assert.equal(agent.title,"Wait for agents");assert.deepEqual(agent.arguments.receiverThreadIds,["child"]);assert.equal(JSON.stringify(agent).includes("private"),false);
 });
+
+test("unknown web action remains neutral and missing results stay absent",()=>{
+ const e=parse("event_msg",{type:"item_completed",item:{type:"Extension",kind:"web.search",action:{type:"future",url:"https://example.com"}}});
+ assert.equal(e.title,"Web operation");assert.equal(e.output,null);assert.equal(e.status,null);
+});

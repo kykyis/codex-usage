@@ -185,7 +185,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           let end = Math.min(start+limit,text.length);
           if (end < text.length && /[\uD800-\uDBFF]/.test(text[end-1])) end--;
           if (start > text.length) return {available:false};
-          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(event.kind==="agent_operation"?{agentTargets:[...new Set(event.arguments?.receiverThreadIds??[])].filter(target=>allowed.has(target)&&files.has(target))}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
+          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(["agent_operation","call"].includes(event.kind)?{agentTargets:[...new Set(event.kind==="agent_operation"?event.arguments?.receiverThreadIds??[]:["followup_task","send_message"].includes(event.toolName?.split(".").at(-1))?[event.arguments?.target]:[])].filter(target=>allowed.has(target)&&files.has(target))}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
             nextOffset:end<text.length?end:null};
         }
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
@@ -216,7 +216,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           const start=Math.max(0,end-(args.limit??100));
           const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
             const group=groupMap.get(event.id);
-            return {...event,hasArguments:hasArguments(details),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).map(child=>child.kind))]}}:{})};
+            return {...event,hasArguments:hasArguments(details),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).flatMap(child=>child.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))?["call","agent_operation"]:[child.kind]))]}}:{})};
           });
           return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,...terminalMetadata,gaps:snapshot.gaps,...(args.targetId?{targetParent}: {})};
         }
