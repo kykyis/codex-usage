@@ -29,5 +29,5 @@ export function unmatchedTerminalSessions(state,events){
   if(!state)return [];
   const counts=new Map();
   for(const e of events)if(e.kind==="shell"&&e.processId!=null)counts.set(e.processId,(counts.get(e.processId)??0)+1);
-  return [...state.sessions.values()].filter(s=>!counts.has(s.processId)).slice(0,16);
+  return [...state.sessions.values()].filter(s=>counts.get(s.processId)!==1).map(s=>counts.has(s.processId)?{...s,status:null}:s).slice(0,16);
 }

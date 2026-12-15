@@ -13,6 +13,7 @@ export function createExecutionView(refresh) {
   let agentId, generation, lineage, sourceLineage, before, request, revision=0;
   const queue=[];
   let rows=[];
+  let observedSessions=[];
   let jumpTarget;
   let agents=[];
   const blockPreferences=new Map();
@@ -23,7 +24,7 @@ export function createExecutionView(refresh) {
   const details=new Map();
   const failed=new Map();
   function reset() {
-    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
+    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[];observedSessions=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
     jumpTarget=undefined;restoreRootCount=0;restoreChildCounts.clear();
     queue.length=0; request=undefined; revision++; render();
   }
@@ -34,6 +35,17 @@ export function createExecutionView(refresh) {
     const anchorTop=anchor?.getBoundingClientRect?.().top;
     const keepAnchor=anchorTop!=null && (window.scrollY??0)>0;
     list.replaceChildren();
+    if(observedSessions.length){
+      const block=document.createElement("details");
+      const heading=document.createElement("summary");heading.textContent="Observed terminal sessions · "+observedSessions.length;block.append(heading);
+      for(const session of observedSessions){
+        const line=document.createElement("div");
+        line.className="execution-meta";
+        line.textContent=["#"+session.processId,session.status?"Last observed: "+session.status:"Status unknown",eventTime(session.timestamp).second].filter(Boolean).join(" · ");
+        block.append(line);
+      }
+      list.append(block);
+    }
     let lastMinute;
     function renderEvent(event,container,nested=false) {
       const filter=$("executionFilter").value;
@@ -175,6 +187,7 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
+        if(!req.args.parentId)observedSessions=data.observedSessions??[];
         if(req.args.targetId){
           if(req.args.targetId!==jumpTarget)return;
           if(req.args.parentId){
