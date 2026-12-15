@@ -44,7 +44,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     if (p.type === "message" && ["user", "assistant"].includes(p.role)) {
       event = { kind: "message", title: p.role, output: outputText(p.content) };
     } else if (["custom_tool_call", "function_call"].includes(p.type)) {
-      const agentMessage = ["spawn_agent", "send_message"].includes(p.name);
+      const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message)$/.test(p.name ?? "");
       let raw = p.input ?? p.arguments;
       if (p.type === "function_call" && typeof raw === "string") {
         try { raw = JSON.parse(raw); } catch { /* retain original text */ }
@@ -82,7 +82,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
         arguments: { agentPath: str(item.agent_path), agentThreadId: str(item.agent_thread_id),
           model: str(item.model), reasoningEffort: str(item.reasoning_effort) } };
     }
-  } else if (record.type === "agent_message" || (record.type === "response_item" && p.type === "agent_message")) {
+  } else if (record.type === "agent_message" || (record.type === "event_msg" && p.type === "agent_message")) {
     event = { kind: "agent_message", title: "Agent message",
       arguments: { author: str(p.author), recipient: str(p.recipient) },
       status: "unavailable" };

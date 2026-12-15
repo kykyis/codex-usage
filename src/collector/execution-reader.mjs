@@ -3,13 +3,16 @@ import { parseExecutionRecord, linkExecutionCalls } from "./execution-parser.mjs
 import { extractSessionMetadata } from "./session-metadata.mjs";
 
 // Internal file descriptor from allowlisted discovery only.
-export async function readExecutionSession(file, expectedThreadId, previous) {
+export async function readExecutionSession(file, expectedThreadId, previous, {maxBytes=128*1024*1024}={}) {
   let metadata = previous?.metadata ?? null;
   let ordinal = previous?.ordinal ?? 0;
   let gaps = previous?.gaps ?? 0;
+  let decodedBytes=previous?.decodedBytes??0;
   const events = previous ? previous.events.map(({relatedEventId,...event})=>event.kind==="call_output"?{...event,title:"Tool call output"}:event) : [];
   const offset = await readSessionLines(file, line => {
     ordinal++;
+    decodedBytes+=Buffer.byteLength(line)+1;
+    if(decodedBytes>maxBytes)throw new Error("Execution read limit exceeded");
     let record;
     try { record = JSON.parse(line); } catch { gaps++; return; }
     if (record?.type === "session_meta") {
@@ -21,7 +24,7 @@ export async function readExecutionSession(file, expectedThreadId, previous) {
     }
     const event = parseExecutionRecord(record, ordinal, expectedThreadId);
     if (event) events.push(event);
-  }, previous ? {offset:previous.offset} : undefined);
+  }, previous ? {offset:previous.offset} : undefined,()=>{},{maxDecodedBytes:maxBytes});
   if (!metadata || metadata.id !== expectedThreadId) throw new Error("Missing session identity");
   // Unknown timestamps retain their recorded position relative to each other.
   // Sort known timestamps without inventing timestamps for unknown records.
@@ -29,5 +32,5 @@ export async function readExecutionSession(file, expectedThreadId, previous) {
   known.sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
   let index = 0;
   const ordered = events.map(e => Number.isFinite(Date.parse(e.timestamp)) ? known[index++] : e);
-  return { metadata, events: linkExecutionCalls(ordered), offset, gaps, ordinal };
+  return { metadata, events: linkExecutionCalls(ordered), offset, gaps, ordinal, decodedBytes };
 }

@@ -4,6 +4,7 @@ import { constants } from "node:fs";
 import { relative, isAbsolute, sep } from "node:path";
 import { createInterface } from "node:readline";
 import * as zlib from "node:zlib";
+import { Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
 
 const TAIL_BUFFER_BYTES = 65536;
@@ -22,7 +23,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
 }
 
 // Shared safe reader; consumers own parsing and publish only after success.
-export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{}, { firstLineOnly = false } = {}) {
+export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{}, { firstLineOnly = false, maxDecodedBytes = Infinity } = {}) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -30,6 +31,7 @@ export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{
   let reader;
   let decoded;
   let completion;
+  let bounded;
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
@@ -48,7 +50,20 @@ export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{
       // Attach rejection handler immediately; await before emitting any usage.
       completion = pipeline(stream,decoded).then(()=>null,error=>error);
     }
-    if (stream) reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
+    if (stream) {
+      let input=decoded ?? stream;
+      if(Number.isFinite(maxDecodedBytes)){
+        let bytes=0;
+        bounded=new Transform({transform(chunk,encoding,callback){
+          bytes+=chunk.length;
+          callback(bytes>maxDecodedBytes?new Error("Execution read limit exceeded"):null,chunk);
+        }});
+        const upstream=completion;
+        completion=pipeline(input,bounded).then(async()=>upstream?await upstream:null,error=>error);
+        input=bounded;
+      }
+      reader=createInterface({input,crlfDelay:Infinity});
+    }
     for await (const line of reader ?? []) {
       await onLine(line);
       if (firstLineOnly) break;
@@ -61,6 +76,7 @@ export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{
     return end;
   } finally {
     reader?.close();
+    bounded?.destroy();
     decoded?.destroy();
     stream?.destroy();
     if (completion) await completion;

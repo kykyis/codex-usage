@@ -22,3 +22,12 @@ test("reads complete records from selected session and rejects wrong identity", 
     await assert.rejects(readExecutionSession({root,path},"other"),/identity/);
   } finally { await rm(root,{recursive:true,force:true}); }
 });
+
+test("execution decoded budget rejects oversized history",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-budget-"));
+  const path=join(root,"rollout-test.jsonl");
+  try{
+    await writeFile(path,JSON.stringify({type:"session_meta",payload:{id:"root"}})+"\n"+JSON.stringify({type:"response_item",payload:{type:"custom_tool_call",input:"x".repeat(4096)}})+"\n");
+    await assert.rejects(readExecutionSession({root,path},"root",undefined,{maxBytes:1024}),/limit exceeded/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});

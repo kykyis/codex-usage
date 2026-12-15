@@ -53,7 +53,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           let entry=resource.headers.get(file.path);
           if(!entry||entry.key!==key){
             let header;
-            await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true});
+            await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true,maxDecodedBytes:2*1024*1024});
             const meta=extractSessionMetadata(header);
             entry={key,meta,agentPath:header?.agent_path,nickname:header?.agent_nickname};
             if(meta)resource.headers.set(file.path,entry);
@@ -108,7 +108,9 @@ export function createExecutionService({home, discover = discoverSessions, state
             resource.snapshot=null;
             return {available:false,reason:"Session exceeds execution read limit"};
           }
-          const result = await read(file,id,append?snapshot:undefined);
+          let result;
+          try { result=await read(file,id,append?snapshot:undefined); }
+          catch(error){if(error.message==="Execution read limit exceeded"){resource.snapshot=null;return {available:false,reason:"Session exceeds execution read limit"};}throw error;}
           const after=await stat(file.path);
           if(after.dev!==info.dev||after.ino!==info.ino||after.size!==info.size||after.mtimeMs!==info.mtimeMs||after.ctimeMs!==info.ctimeMs)
             return {available:false,reason:"Session changed during read"};
