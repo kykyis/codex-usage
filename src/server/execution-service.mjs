@@ -1,0 +1,76 @@
+import { discoverSessions } from "../collector/session-discovery.mjs";
+import { readExecutionSession } from "../collector/execution-reader.mjs";
+import { readStateMetadata } from "../collector/state-metadata.mjs";
+import { createIdleResource } from "./idle-resource.mjs";
+import { basename } from "node:path";
+import { stat } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
+  const cache = createIdleResource(() => ({ snapshot: null }));
+  async function catalog(activeId) {
+    const metadata = await state(home);
+    const files = new Map();
+    for await (const file of discover(home)) {
+      const id = basename(file.path).match(/([0-9a-f-]{36})\.jsonl(?:\.zst)?$/i)?.[1];
+      if (!id || !uuid.test(id)) continue;
+      const group = files.get(id) ?? [];
+      group.push(file);
+      files.set(id, group);
+    }
+    const allowed = new Set([activeId]);
+    // Follow only explicit descendant edges; no unrelated session access.
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const [child,parent] of metadata.parents) {
+        if (allowed.has(parent) && !allowed.has(child)) { allowed.add(child); changed = true; }
+      }
+    }
+    return {files, allowed, metadata};
+  }
+
+  return {
+    async read(kind, args, activeId) {
+      if (!activeId || !uuid.test(activeId)) return {available:false};
+      return cache.use(async resource => {
+        const {files,allowed,metadata} = await catalog(activeId);
+        if (kind === "agents") {
+          return {available:files.has(activeId), agents:[...allowed].filter(id=>files.has(id))
+            .map(id=>({id,role:id===activeId?"Root":metadata.threads.get(id)?.agent_role ?? "Subagent"}))};
+        }
+        const id = args.agentId ?? activeId;
+        if (!allowed.has(id)) return {available:false};
+        const candidates = files.get(id);
+        // Conflicting copies are not silently merged.
+        if (candidates?.length !== 1) return {available:false, reason:"Missing or ambiguous source"};
+        const file = candidates[0];
+        const info = await stat(file.path);
+        const signature = JSON.stringify([file.path,info.dev,info.ino,info.size,info.mtimeMs,info.ctimeMs]);
+        let snapshot = resource.snapshot;
+        if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
+          const result = await read(file,id);
+          snapshot = {id,signature,generation:randomUUID(),...result};
+          resource.snapshot = snapshot;
+        }
+        if (args.generation && args.generation !== snapshot.generation) return {available:false, stale:true};
+        if (kind === "detail") {
+          const event = snapshot.events.find(e=>e.id===args.eventId);
+          if (!event) return {available:false};
+          const output = event.output ?? "";
+          const start = args.offset ?? 0;
+          const limit = 16000;
+          return {available:true, generation:snapshot.generation, event:{...event,output:output.slice(start,start+limit)},
+            nextOffset:start+limit<output.length?start+limit:null};
+        }
+        const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
+        const start = Math.max(0,end-(args.limit ?? 100));
+        const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>event);
+        return {available:true,generation:snapshot.generation,events,nextBefore:start||null,total:snapshot.events.length,gaps:snapshot.gaps};
+      });
+    },
+    dispose() { cache.dispose(); }
+  };
+}
