@@ -86,3 +86,16 @@ test("file change keeps exact stdout and stderr boundaries",()=>{
   assert.equal(event.output,"😀error");
   assert.equal(event.outputChars,6);
 });
+
+test("grouping metadata preserves exact identifiers and first header only", () => {
+  const wait = parse("response_item", {type:"custom_tool_call", name:"functions.wait", call_id:"w", input:'{"cell_id":"g4:42"}'});
+  assert.equal(wait.toolName,"functions.wait");
+  assert.equal(wait.waitCellId,"g4:42");
+  const out = parse("response_item",{type:"custom_tool_call_output",call_id:"w",output:[{type:"input_text",text:"Script running with cell ID g4:42\nOutput:"}]});
+  assert.deepEqual(out.cellHeader,{state:"running",cellId:"g4:42"});
+  const fake = parse("response_item",{type:"custom_tool_call_output",call_id:"w",output:"ordinary output\nScript running with cell ID g4:4"});
+  assert.equal(fake.cellHeader,null);
+  const shell = parse("event_msg",{type:"item_completed",item:{type:"CommandExecution",id:"exec-123"}});
+  assert.equal(shell.itemId,"exec-123");
+  assert.equal(shell.callId,null);
+});

@@ -1,4 +1,4 @@
-// Normalize observable rollout events without reconstructing nested tool calls.
+// Normalize observable rollout events; grouping is a separate projection.
 const str = value => typeof value === "string" ? value : null;
 const number = value => Number.isFinite(value) ? value : null;
 const object = value => value !== null && typeof value === "object";
@@ -31,6 +31,20 @@ function safeArguments(value) {
     [key, ["encrypted_content","ciphertext"].includes(key) ? "[encrypted]" : safeArguments(item)]));
 }
 
+// Inspect only the first saved text block and its first line.
+export function cellHeader(value) {
+  if (typeof value === "string") {
+    try { const decoded = JSON.parse(value); if (Array.isArray(decoded) || typeof decoded === "string") value = decoded; } catch { /* plain text */ }
+  }
+  const first = Array.isArray(value) ? value[0]?.text : value;
+  if (typeof first !== "string") return null;
+  const line = first.split(/\r?\n/, 1)[0].trim();
+  const running = /^Script running with cell ID (\S+)$/.exec(line);
+  if (running) return { state: "running", cellId: running[1] };
+  const terminal = /^Script (completed|failed|terminated|cancelled|timed out)$/i.exec(line);
+  return terminal ? { state: terminal[1].toLowerCase(), cellId: null } : null;
+}
+
 export function parseExecutionRecord(record, ordinal, threadId) {
   const p = record?.payload;
   if (!object(p)) return null;
@@ -52,11 +66,16 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       const args = safeArguments(raw);
       if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) args.message = "[unavailable]";
       event = { kind: "call", title: p.name === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
-        callId: str(p.call_id), arguments: agentMessage && typeof args === "string" ? null : args,
+        toolName: str(p.name), callId: str(p.call_id), arguments: agentMessage && typeof args === "string" ? null : args,
         status: str(p.status) };
+      if (str(p.name)?.split(".").at(-1) === "wait") {
+        let waitArgs = raw;
+        if (typeof waitArgs === "string") { try { waitArgs = JSON.parse(waitArgs); } catch { waitArgs = null; } }
+        event.waitCellId = str(waitArgs?.cell_id);
+      }
     } else if (["custom_tool_call_output", "function_call_output"].includes(p.type)) {
       event = { kind: "call_output", title: "Tool call output", callId: str(p.call_id),
-        output: outputText(p.output) };
+        output: outputText(p.output), cellHeader: cellHeader(p.output) };
     }
   } else if (record.type === "event_msg" && p.type === "item_completed") {
     const item = p.item;
@@ -65,7 +84,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     const end = number(p.completed_at_ms);
     const timing = { startedAt: start, completedAt: end,
       durationMs: start !== null && end !== null && end >= start ? end - start : null,
-      status: str(item.status) };
+      status: str(item.status), itemId: str(item.id) };
     if (item.type === "McpToolCall") {
       event = { ...timing, kind: "mcp", title: [item.server, item.tool].filter(x => typeof x === "string").join(" / ") || "MCP tool",
         arguments: safeArguments(item.arguments), output: outputText(item.result) };
