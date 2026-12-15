@@ -190,3 +190,25 @@ test("agent target resolution uses unique explicit paths, never display labels",
  assert.equal(resolveAgentTarget("secret",allowed,files,paths),null);
  paths.delete(b);assert.equal(resolveAgentTarget("luna",allowed,files,paths),a);
 });
+
+test("saved web and agent operations remain accessible in both projections",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-operations-"));
+ const id="00000000-0000-0000-0000-000000000001",child="00000000-0000-0000-0000-000000000002",other="00000000-0000-0000-0000-000000000003";
+ const paths=[id,child,other].map(x=>join(root,"rollout-"+x+".jsonl"));
+ const service=createExecutionService({discover:async function*(){for(const path of paths)yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ const item=(item,n)=>({type:"event_msg",timestamp:new Date(n).toISOString(),payload:{type:"item_completed",item}});
+ try{
+  await writeFile(paths[0],[{type:"session_meta",payload:{id}},item({type:"Extension",kind:"web.search",action:{type:"search",query:"example"},results:[{title:"saved result"}]},1),item({type:"CollabAgentToolCall",tool:"wait",receiver_thread_ids:[child,other,child]},2),{type:"response_item",timestamp:new Date(3).toISOString(),payload:{type:"function_call",name:"followup_task",arguments:JSON.stringify({target:"luna",message:"private"})}}].map(JSON.stringify).join("\n")+"\n");
+  await writeFile(paths[1],JSON.stringify({type:"session_meta",payload:{id:child,parent_thread_id:id,agent_path:"/root/luna"}})+"\n");
+  await writeFile(paths[2],JSON.stringify({type:"session_meta",payload:{id:other,agent_path:"/root/other"}})+"\n");
+  for(const view of ["timeline","grouped"]){
+   const page=await service.read("events",{view},id);
+   assert.equal(page.total,3);
+   const web=page.events.find(e=>e.kind==="web");assert.equal(web.output,undefined);
+   const detail=async e=>(await service.read("detail",{eventId:e.id,generation:page.generation},id)).event;
+   assert.match((await detail(web)).text,/saved result/);
+   assert.deepEqual((await detail(page.events.find(e=>e.kind==="agent_operation"))).agentTargets,[child]);
+   const direct=await detail(page.events.find(e=>e.kind==="call"));assert.deepEqual(direct.agentTargets,[child]);assert.doesNotMatch(direct.text,/private/);
+  }
+ }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
