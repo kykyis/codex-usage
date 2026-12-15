@@ -14,6 +14,15 @@ const inside = (root, path) => {
 };
 
 export async function readSession(file, createParser, onUsage, parseResponseUsage, checkpoint, onBytes = ()=>{}) {
+  const parser = createSessionParser(createParser, parseResponseUsage, checkpoint);
+  const end = await readSessionLines(file, line => parser.accept(line), checkpoint, onBytes);
+  const { metadata, context, selected, gaps } = parser.finish(end);
+  for (const event of selected) await onUsage(event);
+  return {metadata,gaps,events:selected.length,context};
+}
+
+// Shared safe reader; consumers own parsing and publish only after success.
+export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{}) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -24,7 +33,6 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error("Not a regular session file");
-    const parser = createSessionParser(createParser, parseResponseUsage, checkpoint);
     const incremental = checkpoint !== undefined;
     const start = checkpoint?.offset ?? 0;
     let end = stat.size;
@@ -34,22 +42,20 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
     }
     stream = end > start ? handle.createReadStream({autoClose:false,start,end:end-1}) : null;
     if (stream) stream.on("data",chunk=>onBytes(chunk.length));
-    if (path.endsWith(".zst")) {
+    if (stream && path.endsWith(".zst")) {
       if (typeof zlib.createZstdDecompress !== "function") throw new Error("Zstandard unavailable");
       decoded = zlib.createZstdDecompress();
       // Attach rejection handler immediately; await before emitting any usage.
       completion = pipeline(stream,decoded).then(()=>null,error=>error);
     }
     if (stream) reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
-    for await (const line of reader ?? []) parser.accept(line);
+    for await (const line of reader ?? []) await onLine(line);
 
     if (completion) {
       const error = await completion;
       if (error) throw error;
     }
-    const { metadata, context, selected, gaps } = parser.finish(end);
-    for (const event of selected) await onUsage(event);
-    return {metadata,gaps,events:selected.length,context};
+    return end;
   } finally {
     reader?.close();
     decoded?.destroy();
