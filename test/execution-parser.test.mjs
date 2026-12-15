@@ -64,3 +64,12 @@ test("duplicate outputs are not linked", () => {
   const out = parse("response_item",{type:"custom_tool_call_output",call_id:"c",output:"ok"},2);
   assert.equal(linkExecutionCalls([call,out,{...out,id:"3"}])[1].relatedEventId,undefined);
 });
+
+test("structured-only MCP results are labeled as serialized JSON",()=>{
+  const event=parse("event_msg",{type:"item_completed",item:{type:"McpToolCall",result:{structuredContent:{count:2}}}});
+  assert.equal(event.output,'{"count":2}');
+  assert.equal(event.outputFormat,"json");
+  assert.equal(event.outputChars,11);
+  const image=parse("event_msg",{type:"item_completed",item:{type:"McpToolCall",result:{content:[{type:"image",data:"base64"}]}}});
+  assert.equal(image.output,null);
+});

@@ -19,7 +19,7 @@ export function createExecutionView(refresh) {
       const row=document.createElement("details");
       const summary=document.createElement("summary");
       summary.textContent=[event.title,event.timestamp,event.durationMs==null?null:event.durationMs+" ms",
-        event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+" chars",event.status].filter(Boolean).join(" · ");
+        event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.status].filter(Boolean).join(" · ");
       row.append(summary);
       const body=document.createElement("pre");
       const detail=details.get(event.id);

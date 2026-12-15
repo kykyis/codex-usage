@@ -44,7 +44,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     if (p.type === "message" && ["user", "assistant"].includes(p.role)) {
       event = { kind: "message", title: p.role, output: outputText(p.content) };
     } else if (["custom_tool_call", "function_call"].includes(p.type)) {
-      const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message)$/.test(p.name ?? "");
+      const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message)$/.test(str(p.name) ?? "");
       let raw = p.input ?? p.arguments;
       if (p.type === "function_call" && typeof raw === "string") {
         try { raw = JSON.parse(raw); } catch { /* retain original text */ }
@@ -69,6 +69,10 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     if (item.type === "McpToolCall") {
       event = { ...timing, kind: "mcp", title: [item.server, item.tool].filter(x => typeof x === "string").join(" / ") || "MCP tool",
         arguments: safeArguments(item.arguments), output: outputText(item.result) };
+      if(event.output===null && object(item.result?.structuredContent)) {
+        event.output=JSON.stringify(safeArguments(item.result.structuredContent));
+        event.outputFormat="json";
+      }
     } else if (item.type === "CommandExecution") {
       event = { ...timing, kind: "shell", title: "Shell command",
         arguments: { command: item.command ?? null, cwd: str(item.cwd) },
