@@ -4,7 +4,7 @@ import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readExecutionSession } from "../src/collector/execution-reader.mjs";
-import { createExecutionService } from "../src/server/execution-service.mjs";
+import { createExecutionService, resolveAgentTarget } from "../src/server/execution-service.mjs";
 
 test("execution service pages selected history and denies unrelated agents", async()=>{
   const root=await mkdtemp(join(tmpdir(),"execution-service-"));
@@ -178,4 +178,15 @@ test("terminal observations survive append and disappear on canonical completion
   const done=await service.read("events",{},id);
   assert.deepEqual(done.observedSessions,[]);assert.equal(done.total,1);
  }finally{service.dispose();cold.dispose();await rm(root,{recursive:true,force:true});}
+});
+
+test("agent target resolution uses unique explicit paths, never display labels",()=>{
+ const a="00000000-0000-0000-0000-000000000001",b="00000000-0000-0000-0000-000000000002",c="00000000-0000-0000-0000-000000000003";
+ const allowed=new Set([a,b]),files=new Map([[a,[]],[b,[]],[c,[]]]),paths=new Map([[a,"/root/luna"],[b,"/root/other/luna"],[c,"/root/secret"]]);
+ assert.equal(resolveAgentTarget(a,allowed,files,paths),a);
+ assert.equal(resolveAgentTarget(c,allowed,files,paths),null);
+ assert.equal(resolveAgentTarget("luna",allowed,files,paths),null);
+ assert.equal(resolveAgentTarget("/root/luna",allowed,files,paths),a);
+ assert.equal(resolveAgentTarget("secret",allowed,files,paths),null);
+ paths.delete(b);assert.equal(resolveAgentTarget("luna",allowed,files,paths),a);
 });

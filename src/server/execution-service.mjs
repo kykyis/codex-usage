@@ -44,6 +44,14 @@ function agentLabel(header,meta){
   return nonemptyLabel(header?.agent_nickname)??nonemptyLabel(spawn?.agent_nickname)??nonemptyLabel(meta?.role);
 }
 
+export function resolveAgentTarget(target,allowed,files,agentPaths){
+  if(typeof target!=="string"||!target)return null;
+  if(uuid.test(target))return allowed.has(target)&&files.has(target)?target:null;
+  const matches=[...allowed].filter(id=>files.has(id)&&agentPaths.has(id)&&
+    (target.startsWith("/")?agentPaths.get(id)===target:agentPaths.get(id).split("/").at(-1)===target));
+  return matches.length===1?matches[0]:null;
+}
+
 export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
   const cache = createIdleResource(() => ({ snapshot: null, headers:new Map(), duplicate:null }));
   async function catalog(activeId, resource) {
@@ -58,6 +66,7 @@ export function createExecutionService({home, discover = discoverSessions, state
     }
     const parents=new Map(metadata.parents);
     const labels=new Map();
+    const agentPaths=new Map();
     const seen=new Set();
     for(const [id,candidates] of files){
       const evidence=[];
@@ -71,7 +80,7 @@ export function createExecutionService({home, discover = discoverSessions, state
             let header;
             await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true,maxDecodedBytes:2*1024*1024});
             const meta=extractSessionMetadata(header);
-            entry={key,meta,label:agentLabel(header,meta)};
+            entry={key,meta,label:agentLabel(header,meta),agentPath:nonemptyLabel(header?.agent_path)??nonemptyLabel(header?.source?.subagent?.thread_spawn?.agent_path)};
             if(fileSignature(file,await stat(file.path))!==key)continue;
             if(meta)resource.headers.set(file.path,entry);
           }
@@ -84,6 +93,8 @@ export function createExecutionService({home, discover = discoverSessions, state
       else if(explicit.size===1)parents.set(id,[...explicit][0]);
       const names=new Set(evidence.map(e=>e.label).filter(Boolean));
       if(names.size===1)labels.set(id,[...names][0]);
+      const paths=new Set(evidence.map(e=>e.agentPath).filter(Boolean));
+      if(paths.size===1)agentPaths.set(id,[...paths][0]);
     }
     for(const path of resource.headers.keys())if(!seen.has(path))resource.headers.delete(path);
     const allowed = new Set([activeId]);
@@ -95,14 +106,14 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (allowed.has(parent) && !allowed.has(child)) { allowed.add(child); changed = true; }
       }
     }
-    return {files, allowed, metadata, labels};
+    return {files, allowed, metadata, labels, agentPaths};
   }
 
   return {
     async read(kind, args, activeId) {
       if (!activeId || !uuid.test(activeId)) return {available:false};
       return cache.use(async resource => {
-        const {files,allowed,metadata,labels} = await catalog(activeId,resource);
+        const {files,allowed,metadata,labels,agentPaths} = await catalog(activeId,resource);
         if (kind === "agents") {
           return {available:files.has(activeId), agents:[...allowed].filter(id=>files.has(id))
             .map(id=>({id,role:id===activeId?"Root":labels.get(id) ?? nonemptyLabel(metadata.threads.get(id)?.agent_role) ?? "Subagent"}))};
@@ -185,7 +196,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           let end = Math.min(start+limit,text.length);
           if (end < text.length && /[\uD800-\uDBFF]/.test(text[end-1])) end--;
           if (start > text.length) return {available:false};
-          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(["agent_operation","call"].includes(event.kind)?{agentTargets:[...new Set(event.kind==="agent_operation"?event.arguments?.receiverThreadIds??[]:["followup_task","send_message"].includes(event.toolName?.split(".").at(-1))?[event.arguments?.target]:[])].filter(target=>allowed.has(target)&&files.has(target))}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
+          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(["agent_operation","call"].includes(event.kind)?{agentTargets:[...new Set(event.kind==="agent_operation"?event.arguments?.receiverThreadIds??[]:["followup_task","send_message"].includes(event.toolName?.split(".").at(-1))?[event.arguments?.target]:[])].map(target=>event.kind==="agent_operation"?(allowed.has(target)&&files.has(target)?target:null):resolveAgentTarget(target,allowed,files,agentPaths)).filter(Boolean)}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
             nextOffset:end<text.length?end:null};
         }
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
