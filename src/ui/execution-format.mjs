@@ -33,11 +33,11 @@ function codeBlock(labelText,text,loaded,language,preferences={}){
   const label=document.createElement("small");label.textContent=labelText;bar.append(label);
   const pre=document.createElement("pre");pre.textContent=text;
   if(loaded){
-    if(language==="json"||language==="js"){
+    if((language==="json"||language==="js"||language==="diff") && text.length<=32000){
       const toggle=document.createElement("button");toggle.textContent="Formatted";let formatted=preferences.formatted!==false;toggle.textContent=formatted?"Formatted":"Raw";
       const paint=()=>{pre.replaceChildren();if(!formatted){pre.textContent=text;return;}let source=text;if(language==="json"){try{source=JSON.stringify(JSON.parse(text),null,2);}catch{}}
         let line=document.createElement("span");line.className="syntax-line";pre.append(line);
-        for(const token of tokenize(source)){
+        for(const token of language==="diff"?diffTokens(source):tokenize(source)){
           const parts=token.text.split("\n");
           for(let i=0;i<parts.length;i++){
             if(i){line=document.createElement("span");line.className="syntax-line";pre.append(line);}
@@ -53,6 +53,9 @@ function codeBlock(labelText,text,loaded,language,preferences={}){
   box.append(bar,pre);return box;
 }
 
+export function diffTokens(source){
+  return source.split("\n").map((line,i)=>({text:(i?"\n":"")+line,kind:line.startsWith("+++")||line.startsWith("---")||line.startsWith("@@")?"diff-header":line.startsWith("+")?"diff-add":line.startsWith("-")?"diff-remove":undefined}));
+}
 export function tokenize(source){
   const pattern=/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b(?:await|async|const|let|var|return|if|else|new|throw|function|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b/g;
   const tokens=[];let offset=0;
@@ -74,7 +77,15 @@ export function detailBlock(event,text,loaded,detail,preferences=new Map()){
     let shell;
     if(event.kind==="shell" && args.length===detail.argumentLength){try{shell=JSON.parse(args);}catch{}}
     if(typeof shell?.command==="string"){container.append(block("Command · Shell",shell.command,true));if(shell.cwd)container.append(block("Working directory",shell.cwd,true));}
-    else container.append(block(script?"Script · JavaScript":"Arguments",args,true,script?"js":detail.argumentFormat==="json"?"json":null));
+    else {
+      container.append(block(script?"Script · JavaScript":event.kind==="file_change"?"Changes":"Arguments",args,true,script?"js":detail.argumentFormat==="json"?"json":null));
+      if(event.kind==="file_change"&&args.length===detail.argumentLength){
+        let changes;try{changes=JSON.parse(args);}catch{}
+        if(Array.isArray(changes))for(const [i,change] of changes.entries()){
+          if(typeof change?.diff==="string")container.append(block("Diff · "+(typeof change.path==="string"?change.path:String(i+1)),change.diff,true,"diff"));
+        }
+      }
+    }
   }
   if(detail.hasOutput&&text.length>=detail.outputStart){
     const output=text.slice(detail.outputStart);

@@ -9,13 +9,14 @@ export function createExecutionView(refresh) {
   let rows=[];
   let agents=[];
   const blockPreferences=new Map();
+  const renderedDetails=new Map();
   function selectAgent(id){agentId=id;$("executionAgent").value=id;reset();request={kind:"events"};refresh();}
   const pendingDetails=new Set();
   const expanded=new Set();
   const details=new Map();
   const failed=new Map();
   function reset() {
-    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); expanded.clear(); pendingDetails.clear();
+    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -41,7 +42,13 @@ export function createExecutionView(refresh) {
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
       const detail=details.get(event.id);
-      row.append(detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail,detail,blockPreferences));
+      const cached=renderedDetails.get(event.id);
+      if(detail&&cached?.detail===detail)row.append(cached.node);
+      else {
+        const node=detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail,detail,blockPreferences);
+        if(detail)renderedDetails.set(event.id,{detail,node});
+        row.append(node);
+      }
       if(detail?.agentThreadId && agents.some(agent=>agent.id===detail.agentThreadId)){
         const jump=document.createElement("button");jump.textContent="Open "+(detail.agentPath??"subagent");jump.onclick=()=>selectAgent(detail.agentThreadId);row.append(jump);
       }
@@ -100,7 +107,7 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
+        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;

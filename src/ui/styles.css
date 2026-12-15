@@ -143,3 +143,8 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-code pre { counter-reset:source-line; }
 .syntax-line { display:block; min-height:1.5em; padding-left:3.2em; position:relative; }
 .syntax-line::before { counter-increment:source-line; content:counter(source-line); position:absolute; left:0; width:2.5em; text-align:right; color:var(--muted); user-select:none; }
+
+.syntax-diff-add { color:#15803d; }
+.syntax-diff-remove { color:#b91c1c; }
+.syntax-diff-header { color:var(--muted); }
+@media (prefers-color-scheme:dark) { .syntax-diff-add {color:#86efac;} .syntax-diff-remove {color:#fca5a5;} }
