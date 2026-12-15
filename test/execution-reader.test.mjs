@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { zstdCompressSync } from "node:zlib";
 import { join } from "node:path";
@@ -41,5 +41,24 @@ test("compressed execution respects decoded budget",async()=>{
     await writeFile(path,zstdCompressSync(log));
     assert.equal((await readExecutionSession({root,path},"root")).events.length,1);
     await assert.rejects(readExecutionSession({root,path},"root",undefined,{maxBytes:1024}),/limit exceeded/);
+  }finally{await rm(root,{recursive:true,force:true});}
+});
+
+test("append matches cold read including late timestamps and ambiguous call IDs",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-append-"));
+  const path=join(root,"rollout-test.jsonl");
+  const line=(type,fields,timestamp)=>JSON.stringify({type:"response_item",timestamp,payload:{type,...fields}})+"\n";
+  try{
+    await writeFile(path,JSON.stringify({type:"session_meta",payload:{id:"root"}})+"\n"+
+      line("custom_tool_call",{name:"exec",call_id:"c",input:"first"},"2026-12-15T00:00:02Z")+
+      line("custom_tool_call_output",{call_id:"c",output:"ok"},"2026-12-15T00:00:03Z"));
+    const first=await readExecutionSession({root,path},"root");
+    await appendFile(path,line("custom_tool_call",{name:"exec",call_id:"c",input:"duplicate"},"2026-12-15T00:00:01Z"));
+    const incremental=await readExecutionSession({root,path},"root",first);
+    const cold=await readExecutionSession({root,path},"root");
+    assert.deepEqual(JSON.parse(JSON.stringify(incremental.events)),JSON.parse(JSON.stringify(cold.events)));
+    assert.equal(first.events[1].title,"Group output");
+    assert.equal(incremental.events[2].title,"Tool call output");
+    assert.equal(incremental.events[2].relatedEventId,undefined);
   }finally{await rm(root,{recursive:true,force:true});}
 });
