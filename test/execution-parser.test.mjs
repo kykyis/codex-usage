@@ -119,3 +119,20 @@ test("grouping metadata preserves exact identifiers and first header only", () =
       item:{type:"CommandExecution",turn_id:"wrong"}}).turnId,undefined);
   }
 });
+
+test("shell process identity is lossless and zero exit code is retained",()=>{
+ for(const [input,expected] of [[123,"123"],["90071992547409931234","90071992547409931234"],[9007199254740992,null],["12x",null],[-1,null],[null,null]]){
+  const event=parse("event_msg",{type:"item_completed",item:{type:"CommandExecution",process_id:input,exit_code:0}});
+  assert.equal(event.processId,expected);assert.equal(event.exitCode,0);
+ }
+});
+test("followup messages are redacted before details or copy",()=>{
+ for(const type of ["function_call","custom_tool_call"]){
+  for(const name of ["followup_task","agents.followup_task"]){
+   const event=parse("response_item",{type,name,arguments:JSON.stringify({target:"luna",message:"opaque-secret"})});
+   assert.deepEqual(event.arguments,{target:"luna",message:"[unavailable]"});
+   assert.equal(parse("response_item",{type,name,arguments:"opaque-secret"}).arguments,null);
+   assert.equal(parse("response_item",{type,name,arguments:["opaque-secret"]}).arguments,null);
+  }
+ }
+});
