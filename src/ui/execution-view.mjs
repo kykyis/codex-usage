@@ -8,7 +8,7 @@ export function createExecutionView(refresh) {
   const pendingChildren=new Set();
   let newestFirst=true;
   try { newestFirst=localStorage.getItem("codexUsage.executionOrder")!=="oldest"; } catch {}
-  let agentId, generation, lineage, before, request, revision=0;
+  let agentId, generation, lineage, sourceLineage, before, request, revision=0;
   const queue=[];
   let rows=[];
   let agents=[];
@@ -20,7 +20,7 @@ export function createExecutionView(refresh) {
   const details=new Map();
   const failed=new Map();
   function reset() {
-    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
+    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -33,7 +33,7 @@ export function createExecutionView(refresh) {
     let lastMinute;
     function renderEvent(event,container,nested=false) {
       const filter=$("executionFilter").value;
-      if(filter && filter!=="all" && event.kind!==filter && !event.group)return;
+      if(filter && filter!=="all" && event.kind!==filter && !event.group?.childKinds?.includes(filter))return;
       const time=eventTime(event.timestamp);
       if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
       const row=document.createElement("details");row.dataset.eventId=event.id;
@@ -42,7 +42,8 @@ export function createExecutionView(refresh) {
       const icon=eventIcon(event);if(icon)heading.append(icon);
       const title=document.createElement("span");title.textContent=event.group?"Code cell"+(event.group.cellId?" · "+event.group.cellId:""):eventTitle(event);heading.append(title);
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+" events":null,["unlinked","ambiguous"].includes(event.relation)?event.relation:null].filter(Boolean).join(" · ");
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+" events":null,["unlinked","ambiguous"].includes(event.relation)?event.relation:null,event.lateCompletion==="after_terminal"?"Completed after cell":event.lateCompletion==="after_observation"?"Completed after last observation":null].filter(Boolean).join(" · ");
+      if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
       const detail=details.get(event.id);
@@ -122,7 +123,7 @@ export function createExecutionView(refresh) {
       const data=message.result?.structuredContent;
       if(!data?.available){
         $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
-        if(data?.stale){reset();request={kind:"events"};refresh();}
+        if(data?.stale){if(!grouped)reset();request={kind:"events"};refresh();}
         else if(req.kind==="detail"){failed.set(req.args.eventId,req.args.offset??0);render();if(queue.length)refresh();}
         return;
       }
@@ -142,7 +143,7 @@ export function createExecutionView(refresh) {
           childPages.set(req.args.parentId,{events:[...data.events,...(req.args.before!=null?old?.events??[]:[])],before:data.nextBefore});
           render();if(queue.length)refresh();return;
         }
-        if(grouped&&generation!==data.generation){childPages.clear();pendingChildren.clear();}
+        if(grouped&&generation!==data.generation){childPages.clear();pendingChildren.clear();if(sourceLineage&&sourceLineage!==data.sourceLineage)expanded.clear();sourceLineage=data.sourceLineage;}
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
@@ -157,7 +158,11 @@ export function createExecutionView(refresh) {
         } else rows=data.events;
         before=req.args.before!=null?data.nextBefore:(sameLineage?Math.max(0,data.total-rows.length)||null:data.nextBefore);
         if(data.total==null)before=data.nextBefore;
-        render();return;
+        render();
+        if(grouped){
+          for(const event of rows)if(expanded.has(event.id)&&event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
+        }
+        return;
       }
       const event=data.event;
       failed.delete(event.id);

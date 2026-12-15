@@ -150,3 +150,5 @@ details[open] .execution-heading::before { content:"⌄"; }
 @media (prefers-color-scheme:dark) { .syntax-diff-add {color:#86efac;} .syntax-diff-remove {color:#fca5a5;} }
 
 .execution-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--border, #64748b); }
+
+.execution-unlinked { color: #d97706; }

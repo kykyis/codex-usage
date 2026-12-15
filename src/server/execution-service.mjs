@@ -194,9 +194,9 @@ export function createExecutionService({home, discover = discoverSessions, state
           const start=Math.max(0,end-(args.limit??100));
           const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
             const group=groupMap.get(event.id);
-            return {...event,...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0}}:{})};
+            return {...event,...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).map(child=>child.kind))]}}:{})};
           });
-          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,events,nextBefore:start||null,total:source.length,gaps:snapshot.gaps};
+          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,gaps:snapshot.gaps};
         }
         const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));
