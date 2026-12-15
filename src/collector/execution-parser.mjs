@@ -1,0 +1,110 @@
+// Normalize observable rollout events without reconstructing nested tool calls.
+const str = value => typeof value === "string" ? value : null;
+const number = value => Number.isFinite(value) ? value : null;
+const object = value => value !== null && typeof value === "object";
+
+export function outputText(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) {
+    const texts = value.filter(block => ["text", "input_text", "output_text"].includes(block?.type)
+      && typeof block.text === "string").map(block => block.text);
+    return texts.length ? texts.join("") : null;
+  }
+  if (object(value) && Array.isArray(value.content)) return outputText(value.content);
+  return null;
+}
+
+export function characterCount(text) {
+  if (typeof text !== "string") return null;
+  let count = 0;
+  for (const character of text) count++;
+  return count;
+}
+
+function safeArguments(value) {
+  if (typeof value === "string") {
+    try { return safeArguments(JSON.parse(value)); } catch { return value; }
+  }
+  if (Array.isArray(value)) return value.map(safeArguments);
+  if (!object(value)) return value ?? null;
+  return Object.fromEntries(Object.entries(value).map(([key, item]) =>
+    [key, key === "encrypted_content" ? "[encrypted]" : safeArguments(item)]));
+}
+
+export function parseExecutionRecord(record, ordinal, threadId) {
+  const p = record?.payload;
+  if (!object(p)) return null;
+  const base = {
+    id: String(ordinal), threadId, timestamp: str(record.timestamp),
+    callId: null, startedAt: null, completedAt: null, durationMs: null,
+    status: null, arguments: null, output: null
+  };
+  let event;
+  if (record.type === "response_item") {
+    if (p.type === "message" && ["user", "assistant"].includes(p.role)) {
+      event = { kind: "message", title: p.role, output: outputText(p.content) };
+    } else if (["custom_tool_call", "function_call"].includes(p.type)) {
+      const agentMessage = ["spawn_agent", "send_message"].includes(p.name);
+      const args = safeArguments(p.input ?? p.arguments);
+      if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) args.message = "[unavailable]";
+      event = { kind: "call", title: p.name === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
+        callId: str(p.call_id), arguments: agentMessage && typeof args === "string" ? null : args,
+        status: str(p.status) };
+    } else if (["custom_tool_call_output", "function_call_output"].includes(p.type)) {
+      event = { kind: "call_output", title: "Tool call output", callId: str(p.call_id),
+        output: outputText(p.output) };
+    }
+  } else if (record.type === "event_msg" && p.type === "item_completed") {
+    const item = p.item;
+    if (!object(item)) return null;
+    const start = number(p.started_at_ms);
+    const end = number(p.completed_at_ms);
+    const timing = { startedAt: start, completedAt: end,
+      durationMs: start !== null && end !== null && end >= start ? end - start : null,
+      status: str(item.status) };
+    if (item.type === "McpToolCall") {
+      event = { ...timing, kind: "mcp", title: [item.server, item.tool].filter(x => typeof x === "string").join(" / ") || "MCP tool",
+        arguments: safeArguments(item.arguments), output: outputText(item.result) };
+    } else if (item.type === "CommandExecution") {
+      event = { ...timing, kind: "shell", title: "Shell command",
+        arguments: { command: item.command ?? null, cwd: str(item.cwd) },
+        exitCode: number(item.exit_code), output: str(item.aggregated_output) };
+    } else if (item.type === "FileChange") {
+      event = { ...timing, kind: "file_change", title: "File change",
+        arguments: safeArguments(item.changes), output: outputText([item.stdout, item.stderr]
+          .filter(x => typeof x === "string").map(text => ({type:"text",text}))) };
+    } else if (item.type === "SubAgentActivity") {
+      event = { ...timing, kind: "agent", title: str(item.kind) ?? "Agent activity",
+        arguments: { agentPath: str(item.agent_path), agentThreadId: str(item.agent_thread_id),
+          model: str(item.model), reasoningEffort: str(item.reasoning_effort) } };
+    }
+  } else if (record.type === "agent_message") {
+    event = { kind: "agent_message", title: "Agent message",
+      arguments: { author: str(p.author), recipient: str(p.recipient) },
+      status: "unavailable" };
+  }
+  if (!event) return null;
+  const normalized = { ...base, ...event };
+  return { ...normalized, outputChars: characterCount(normalized.output) };
+}
+
+// Pair only unique IDs in the selected thread. No temporal nesting.
+export function linkExecutionCalls(events) {
+  const calls = new Map();
+  const outputs = new Map();
+  for (const event of events) {
+    if (!event.callId) continue;
+    const map = event.kind === "call" ? calls : event.kind === "call_output" ? outputs : null;
+    if (!map) continue;
+    const key = JSON.stringify([event.threadId, event.callId]);
+    map.set(key, map.has(key) ? null : event);
+  }
+  return events.map(event => {
+    if (event.kind !== "call_output" || !event.callId) return event;
+    const key = JSON.stringify([event.threadId, event.callId]);
+    const call = calls.get(key);
+    if (!call || outputs.get(key) !== event) return event;
+    return { ...event, relatedEventId: call.id,
+      title: call.title === "Grouped tool call" ? "Group output" : event.title };
+  });
+}

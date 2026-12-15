@@ -1,0 +1,47 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseExecutionRecord, linkExecutionCalls, characterCount, outputText } from "../src/collector/execution-parser.mjs";
+
+const parse = (type, payload, ordinal = 1, thread = "root") =>
+  parseExecutionRecord({ type, payload, timestamp: "2026-12-15T05:58:50Z" }, ordinal, thread);
+
+test("flat calls and results link only by exact thread and call ID", () => {
+  const call = parse("response_item", {type:"custom_tool_call", name:"exec", call_id:"c", input:"await Promise.all([])"});
+  const shell = parse("event_msg", {type:"item_completed", started_at_ms:10, completed_at_ms:20,
+    item:{type:"CommandExecution", command:"echo ok", aggregated_output:"ok", exit_code:0}}, 2);
+  const out = parse("response_item", {type:"custom_tool_call_output", call_id:"c", output:[{type:"input_text",text:"ok"}]}, 3);
+  const late = {...shell,id:"4"};
+  const events = linkExecutionCalls([call,shell,out,late]);
+  assert.deepEqual(events.map(x=>x.id), ["1","2","3","4"]);
+  assert.equal(events[2].title,"Group output");
+  assert.equal(events[2].relatedEventId,"1");
+  assert.equal(events[1].durationMs,10);
+  assert.equal(events[1].relatedEventId,undefined);
+  assert.equal(linkExecutionCalls([call,{...out,threadId:"child"}])[1].relatedEventId,undefined);
+  assert.equal(linkExecutionCalls([call,{...call,id:"5"},out])[2].relatedEventId,undefined);
+});
+
+test("counts saved text in Unicode code points, excluding images", () => {
+  assert.equal(characterCount("a😀"),2);
+  assert.equal(characterCount(""),0);
+  assert.equal(characterCount(null),null);
+  assert.equal(outputText([{type:"text",text:"a"},{type:"image",data:"base64"},{type:"input_text",text:"😀"}]),"a😀");
+  assert.equal(outputText([{type:"image",data:"base64"}]),null);
+});
+
+test("MCP result and model output are independent", () => {
+  const raw = parse("event_msg",{type:"item_completed",item:{type:"McpToolCall",server:"context7",tool:"query-docs",result:{content:[{type:"text",text:"abcdef"}]}}});
+  const out = parse("response_item",{type:"custom_tool_call_output",call_id:"c",output:[{type:"input_text",text:"abc"}]});
+  assert.equal(raw.outputChars,6);
+  assert.equal(out.outputChars,3);
+  assert.equal(raw.callId,null);
+});
+
+test("private records and encrypted message bodies are not exposed", () => {
+  for (const role of ["developer","system"]) assert.equal(parse("response_item",{type:"message",role,content:[{type:"input_text",text:"secret"}]}),null);
+  assert.equal(parse("response_item",{type:"reasoning",encrypted_content:"secret"}),null);
+  assert.equal(parse("world_state",{secret:"secret"}),null);
+  const agent = parse("response_item",{type:"function_call",name:"spawn_agent",arguments:JSON.stringify({task_name:"child",message:"secret"})});
+  assert.equal(agent.arguments.message,"[unavailable]");
+  assert.equal(parse("agent_message",{author:"root",recipient:"child",content:[{type:"encrypted_content",text:"secret"}]}).output,null);
+});
