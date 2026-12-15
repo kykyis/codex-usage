@@ -1,3 +1,4 @@
+import { groupExecution } from "../collector/execution-grouping.mjs";
 import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readSessionLines } from "../collector/session-reader.mjs";
 import { extractSessionMetadata } from "../collector/session-metadata.mjs";
@@ -170,6 +171,32 @@ export function createExecutionService({home, discover = discoverSessions, state
           if (start > text.length) return {available:false};
           return {available:true, generation:snapshot.generation, event:{id:event.id, ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
             nextOffset:end<text.length?end:null};
+        }
+        if(args.view==="grouped") {
+          if(!snapshot.grouped) {
+            const {groups,relations}=groupExecution(snapshot.events);
+            const groupMap=new Map(groups.map(g=>[g.id,g]));
+            const children=new Map();
+            const roots=[];
+            for(const event of snapshot.events) {
+              const relation=relations.get(event.id);
+              if(relation?.parentId) {
+                if(!children.has(relation.parentId))children.set(relation.parentId,[]);
+                children.get(relation.parentId).push(event);
+              } else roots.push(event);
+            }
+            snapshot.grouped={groupMap,relations,children,roots};
+          }
+          const {groupMap,relations,children,roots}=snapshot.grouped;
+          if(args.parentId&&!groupMap.has(args.parentId))return {available:false};
+          const source=args.parentId?(children.get(args.parentId)??[]):roots;
+          const end=Math.min(args.before??source.length,source.length);
+          const start=Math.max(0,end-(args.limit??100));
+          const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
+            const group=groupMap.get(event.id);
+            return {...event,...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).map(child=>child.kind))]}}:{})};
+          });
+          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,gaps:snapshot.gaps};
         }
         const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));
