@@ -113,18 +113,51 @@ footer { padding: 12px 0 18px; }
 .chart-legend span { display: inline-flex; align-items: center; overflow-wrap: anywhere; min-width: 0; }
 .chart-legend .dot { flex-shrink: 0; }
 
-.execution-tabs { margin: 8px 0; gap: 8px; }
-.execution-tabs button { flex: 1; }
-.execution-tabs button[aria-pressed="true"] { font-weight: 600; }
-#executionRows details { border-bottom: 1px solid currentColor; padding: 8px 0; }
-#executionRows summary { cursor: pointer; overflow-wrap: anywhere; }
-#executionRows pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: 11px; }
-[hidden] { display: none !important; }
+.execution-tabs { display:flex; gap:14px; align-items:center; }
+.execution-tabs button { font:600 16px/32px system-ui; padding:0 0 2px; background:none; border:0; border-bottom:2px solid transparent; color:var(--muted); cursor:pointer; }
+.execution-tabs button[aria-pressed=true] { color:var(--fg); border-bottom-color:#60a5fa; }
+#executionView button { font:inherit; color:var(--fg); background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:5px 8px; cursor:pointer; white-space:nowrap; }
+#executionRefresh { flex-shrink:0; min-width:32px; height:32px; }
+.execution-controls { margin-top:8px; }
+#executionStatus { color:var(--muted); font-size:11px; margin:8px 0; }
+#executionOlder { width:100%; margin-bottom:8px; }
+.execution-time { color:var(--muted); font-size:11px; margin:12px 0 6px; border-bottom:1px solid var(--line); }
+#executionRows details { border:1px solid var(--line); border-radius:6px; margin:5px 0; padding:7px 8px; min-width:0; }
+#executionRows summary { cursor:pointer; list-style:none; overflow-wrap:anywhere; }
+.execution-heading { display:flex; align-items:center; gap:6px; font-weight:600; }
+.execution-heading::before { content:"›"; color:var(--muted); }
+details[open] .execution-heading::before { content:"⌄"; }
+.execution-meta { display:block; font-size:11px; color:var(--muted); margin-left:12px; }
+.execution-icon { display:inline-flex; width:15px; height:15px; flex-shrink:0; }
+.execution-icon svg { width:100%; height:100%; }
+.execution-failed { color:var(--warn); }
+.execution-code { margin-top:8px; border:1px solid var(--line); border-radius:6px; background:var(--tooltip-bg); padding:7px; }
+.execution-code pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; font:11px/1.5 ui-monospace,monospace; margin:8px 0 0; }
+.execution-code pre[data-wrap=false] { white-space:pre; overflow-wrap:normal; }
+.execution-code .row { flex-wrap:wrap; }
+
+#executionOlderBottom { width:100%; margin-top:8px; }
+#executionOrder { flex-shrink:0; font-size:11px; }
+
+.syntax-string { color:#15803d; }
+.syntax-keyword { color:#7e22ce; }
+.syntax-number { color:#0369a1; }
+.syntax-comment { color:var(--muted); }
+@media (prefers-color-scheme:dark) { .syntax-string {color:#86efac;} .syntax-keyword {color:#c084fc;} .syntax-number {color:#7dd3fc;} }
+
+.execution-code pre { counter-reset:source-line; }
+.syntax-line { display:block; min-height:1.5em; padding-left:3.2em; position:relative; }
+.syntax-line::before { counter-increment:source-line; content:counter(source-line); position:absolute; left:0; width:2.5em; text-align:right; color:var(--muted); user-select:none; }
+
+.syntax-diff-add { color:#15803d; }
+.syntax-diff-remove { color:#b91c1c; }
+.syntax-diff-header { color:var(--muted); }
+@media (prefers-color-scheme:dark) { .syntax-diff-add {color:#86efac;} .syntax-diff-remove {color:#fca5a5;} }
 </style>
 <div class="row header">
-<h1>Usage</h1>
+<nav class="execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
 <select id="refreshRate" aria-label="Refresh interval" style="width:auto"><option value="5000">5s</option><option value="30000" selected>30s</option><option value="60000">1m</option><option value="300000">5m</option><option value="900000">15m</option><option value="0">Sleep</option></select></div>
-<nav class="row execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
+
 <div id="usageView"><div class="filters">
 <label>Scope<select id="scope"><option value="Session" selected>Session</option><option value="Project">Project</option><option value="Global">Global</option></select></label>
 <label>Period<select id="period"><option value="1 hour">1 hour</option><option value="3 hours">3 hours</option><option value="12 hours" selected>12 hours</option><option value="24 hours">24 hours</option><option value="7 days">7 days</option><option value="30 days">30 days</option><option value="1 year">1 year</option><option value="All time">All time</option></select></label></div>
@@ -171,12 +204,12 @@ footer { padding: 12px 0 18px; }
 <div id="warning" class="warning"></div></section>
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </div>
-<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh">Refresh</button></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div></div>
+<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh" aria-label="Refresh execution" title="Refresh execution">↻</button></div><div class="row execution-controls"><select id="executionFilter" aria-label="Event type"><option value="all">All events</option><option value="call">Tool calls</option><option value="shell">Shell</option><option value="mcp">MCP</option><option value="call_output">Tool outputs</option><option value="agent">Subagents</option><option value="message">Messages</option><option value="file_change">File changes</option></select><button id="executionOrder" aria-label="Change event order">Newest first</button></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div><button id="executionOlderBottom" hidden>Load older events</button></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.3.0-rc.1">v1.3.0-rc.1</small></span>
+<small id="version" data-version="1.3.0-rc.2">v1.3.0-rc.2</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -678,15 +711,260 @@ function createUsageState() {
 }
 
 },
+"src/ui/execution-format.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.eventIcon = eventIcon;
+exports.eventTitle = eventTitle;
+exports.eventTime = eventTime;
+exports.duration = duration;
+exports.diffTokens = diffTokens;
+exports.tokenize = tokenize;
+exports.detailBlock = detailBlock;
+exports.formatScript = formatScript;
+const paths = {
+    call: "M8 6l-6 6 6 6 M16 6l6 6-6 6",
+    shell: "M4 6l6 6-6 6 M12 18h8",
+    mcp: "M8 3v6 M16 3v6 M6 9h12v3a6 6 0 0 1-12 0z M12 18v4",
+    call_output: "M18 5v13H5 M5 18l6-6 M5 18l6 5",
+    agent: "M12 3v3 M5 7h14v12H5z M8 12h1 M15 12h1 M9 16h6",
+    message: "M4 4h16v13H9l-5 4z",
+    file_change: "M5 3h10l4 4v14H5z M8 12h8 M8 16h8"
+};
+const colors = { call: "#a78bfa", shell: "#60a5fa", mcp: "#0891b2", call_output: "var(--muted)", agent: "#a78bfa", message: "#60a5fa", file_change: "#b7791f" };
+function eventIcon(event) {
+    if (!Object.hasOwn(paths, event.kind) || !document.createElementNS)
+        return null;
+    const span = document.createElement("span");
+    span.className = "execution-icon";
+    span.style.color = colors[event.kind];
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    const path = document.createElementNS(ns, "path");
+    for (const [k, v] of Object.entries({ d: paths[event.kind], fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round" }))
+        path.setAttribute(k, v);
+    svg.append(path);
+    span.append(svg);
+    return span;
+}
+function eventTitle(event) {
+    if (event.kind === "agent")
+        return "Subagent " + (event.title === "completed" ? "completed" : event.title === "spawned" ? "spawned" : event.title ?? "activity");
+    if (event.kind === "message")
+        return event.title === "user" ? "User" : event.title === "assistant" ? "Assistant" : event.title;
+    return event.title ?? "Event";
+}
+function eventTime(timestamp) {
+    const d = new Date(timestamp ?? NaN);
+    if (!Number.isFinite(d.getTime()))
+        return { minute: "Unknown time", second: "" };
+    return { minute: d.toLocaleDateString("en-GB") + " · " + d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false }), second: String(d.getSeconds()).padStart(2, "0") + "." + String(d.getMilliseconds()).padStart(3, "0") };
+}
+function duration(ms) { return ms == null ? null : ms < 1000 ? ms + " ms" : (ms / 1000).toFixed(2) + " s"; }
+function codeBlock(labelText, text, loaded, language, preferences = {}) {
+    const box = document.createElement("div");
+    box.className = "execution-code";
+    const bar = document.createElement("div");
+    bar.className = "row";
+    const label = document.createElement("small");
+    label.textContent = labelText;
+    bar.append(label);
+    const pre = document.createElement("pre");
+    pre.textContent = text;
+    if (loaded) {
+        if ((language === "json" || language === "js" || language === "diff") && text.length <= 32000) {
+            const toggle = document.createElement("button");
+            toggle.textContent = "Formatted";
+            let formatted = preferences.formatted !== false;
+            toggle.textContent = formatted ? "Formatted" : "Raw";
+            const paint = () => {
+                pre.replaceChildren();
+                if (!formatted) {
+                    pre.textContent = text;
+                    return;
+                }
+                let source = language === "js" ? formatScript(text) : text;
+                if (language === "json") {
+                    try {
+                        source = JSON.stringify(JSON.parse(text), null, 2);
+                    }
+                    catch { }
+                }
+                let line = document.createElement("span");
+                line.className = "syntax-line";
+                pre.append(line);
+                for (const token of language === "diff" ? diffTokens(source) : tokenize(source)) {
+                    const parts = token.text.split("\n");
+                    for (let i = 0; i < parts.length; i++) {
+                        if (i) {
+                            line = document.createElement("span");
+                            line.className = "syntax-line";
+                            pre.append(line);
+                        }
+                        const span = document.createElement("span");
+                        span.className = token.kind ? "syntax-" + token.kind : "";
+                        span.textContent = parts[i];
+                        line.append(span);
+                    }
+                }
+            };
+            toggle.onclick = () => { formatted = !formatted; preferences.formatted = formatted; toggle.textContent = formatted ? "Formatted" : "Raw"; paint(); };
+            bar.append(toggle);
+            paint();
+        }
+        const wrap = document.createElement("button");
+        wrap.textContent = "Wrap";
+        pre.dataset.wrap = String(preferences.wrap !== false);
+        wrap.setAttribute("aria-pressed", pre.dataset.wrap);
+        wrap.onclick = () => { const on = pre.dataset.wrap !== "false"; preferences.wrap = !on; pre.dataset.wrap = String(!on); wrap.setAttribute("aria-pressed", String(!on)); };
+        bar.append(wrap);
+        const copy = document.createElement("button");
+        copy.textContent = "Copy loaded";
+        copy.onclick = async () => { try {
+            await navigator.clipboard.writeText(text);
+            copy.textContent = "Copied";
+        }
+        catch {
+            copy.textContent = "Copy unavailable";
+        } };
+        bar.append(copy);
+    }
+    box.append(bar, pre);
+    return box;
+}
+function diffTokens(source) {
+    return source.split("\n").map((line, i) => ({ text: (i ? "\n" : "") + line, kind: line.startsWith("+++") || line.startsWith("---") || line.startsWith("@@") ? "diff-header" : line.startsWith("+") ? "diff-add" : line.startsWith("-") ? "diff-remove" : undefined }));
+}
+function tokenize(source) {
+    const pattern = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|`(?:\\.|[^`\\])*`|\/\/[^\n]*|\/\*[\s\S]*?\*\/|\b(?:await|async|const|let|var|return|if|else|new|throw|function|true|false|null|undefined)\b|\b\d+(?:\.\d+)?\b/g;
+    const tokens = [];
+    let offset = 0;
+    for (const match of source.matchAll(pattern)) {
+        if (match.index > offset)
+            tokens.push({ text: source.slice(offset, match.index) });
+        const text = match[0];
+        const kind = /^["'`]/.test(text) ? "string" : text.startsWith("/") ? "comment" : /^\d/.test(text) ? "number" : "keyword";
+        tokens.push({ text, kind });
+        offset = match.index + text.length;
+    }
+    if (offset < source.length)
+        tokens.push({ text: source.slice(offset) });
+    return tokens;
+}
+function detailBlock(event, text, loaded, detail, preferences = new Map()) {
+    const block = (label, content, ready, language) => { const key = event.id + ":" + label; if (!preferences.has(key))
+        preferences.set(key, {}); return codeBlock(label, content, ready, language, preferences.get(key)); };
+    const script = event.title === "Grouped tool call";
+    if (!loaded || !Number.isInteger(detail?.argumentLength))
+        return block(script ? "Script · JavaScript" : event.kind === "call_output" ? "Output" : event.kind === "message" ? "Message" : "Details", text, loaded);
+    const container = document.createElement("div");
+    if (detail.argumentLength > 0) {
+        const args = text.slice(0, detail.argumentLength);
+        let shell;
+        if (event.kind === "shell" && args.length === detail.argumentLength) {
+            try {
+                shell = JSON.parse(args);
+            }
+            catch { }
+        }
+        if (typeof shell?.command === "string") {
+            container.append(block("Command · Shell", shell.command, true));
+            if (shell.cwd)
+                container.append(block("Working directory", shell.cwd, true));
+        }
+        else {
+            container.append(block(script ? "Script · JavaScript" : event.kind === "file_change" ? "Changes" : "Arguments", args, true, script ? "js" : detail.argumentFormat === "json" ? "json" : null));
+            if (event.kind === "file_change" && args.length === detail.argumentLength) {
+                let changes;
+                try {
+                    changes = JSON.parse(args);
+                }
+                catch { }
+                if (Array.isArray(changes))
+                    for (const [i, change] of changes.entries()) {
+                        if (typeof change?.diff === "string")
+                            container.append(block("Diff · " + (typeof change.path === "string" ? change.path : String(i + 1)), change.diff, true, "diff"));
+                    }
+            }
+        }
+    }
+    if (detail.hasOutput && text.length >= detail.outputStart) {
+        const output = text.slice(detail.outputStart);
+        if (event.kind === "file_change" && (detail.stdoutLength != null || detail.stderrLength != null)) {
+            const boundary = detail.stdoutLength ?? 0;
+            if (detail.stdoutLength != null)
+                container.append(block("Stdout", output.slice(0, boundary), true));
+            if (detail.stderrLength != null && output.length >= boundary)
+                container.append(block("Stderr", output.slice(boundary), true));
+        }
+        else
+            container.append(block(event.kind === "message" ? "Message" : "Output", output, true, event.outputFormat === "json" ? "json" : null));
+    }
+    if (!detail.argumentLength && !detail.hasOutput)
+        container.append(block("Details", "No saved content", false));
+    return container;
+}
+// Display-only layout for a deliberately narrow subset of single-line scripts.
+// Leave ambiguous syntax untouched; Copy always uses the saved source.
+function formatScript(source) {
+    if (source.includes("\n") || source.length > 32000 || ["`", "/", "\\"].some(ch => source.includes(ch)))
+        return source;
+    let depth = 0, quote = "", out = "";
+    for (const ch of source) {
+        if (quote) {
+            out += ch;
+            if (ch === quote)
+                quote = "";
+            continue;
+        }
+        if (ch === '"' || ch === "'") {
+            quote = ch;
+            out += ch;
+            continue;
+        }
+        if (ch === "(" || ch === "[" || ch === "{") {
+            depth++;
+            out += ch;
+            continue;
+        }
+        if (ch === ")" || ch === "]" || ch === "}") {
+            depth--;
+            if (depth < 0)
+                return source;
+            out += ch;
+            continue;
+        }
+        out += ch;
+        if (ch === ";" && depth === 0)
+            out += "\n";
+        if (ch === "," && depth > 0)
+            out += "\n" + "  ".repeat(Math.min(depth, 12));
+    }
+    return quote || depth !== 0 ? source : out.trimEnd();
+}
+
+},
 "src/ui/execution-view.mjs": function(module, exports, require) {
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.createExecutionView = createExecutionView;
 const dom_mjs_1 = require("./dom.mjs");
+const execution_format_mjs_1 = require("./execution-format.mjs");
 function createExecutionView(refresh) {
+    let newestFirst = true;
+    try {
+        newestFirst = localStorage.getItem("codexUsage.executionOrder") !== "oldest";
+    }
+    catch { }
     let agentId, generation, lineage, before, request, revision = 0;
     const queue = [];
     let rows = [];
+    let agents = [];
+    const blockPreferences = new Map();
+    const renderedDetails = new Map();
+    function selectAgent(id) { agentId = id; (0, dom_mjs_1.$)("executionAgent").value = id; reset(); request = { kind: "events" }; refresh(); }
     const pendingDetails = new Set();
     const expanded = new Set();
     const details = new Map();
@@ -697,6 +975,9 @@ function createExecutionView(refresh) {
         before = undefined;
         rows = [];
         details.clear();
+        failed.clear();
+        blockPreferences.clear();
+        renderedDetails.clear();
         expanded.clear();
         pendingDetails.clear();
         queue.length = 0;
@@ -707,17 +988,57 @@ function createExecutionView(refresh) {
     function render() {
         const list = (0, dom_mjs_1.$)("executionRows");
         const scrollTop = list.scrollTop;
+        const anchor = Array.from(list.children).find(el => el.dataset.eventId && el.getBoundingClientRect?.().bottom > 0);
+        const anchorTop = anchor?.getBoundingClientRect?.().top;
+        const keepAnchor = anchorTop != null && (window.scrollY ?? 0) > 0;
         list.replaceChildren();
-        for (const event of rows) {
+        let lastMinute;
+        for (const event of newestFirst ? [...rows].reverse() : rows) {
+            const filter = (0, dom_mjs_1.$)("executionFilter").value;
+            if (filter && filter !== "all" && event.kind !== filter)
+                continue;
+            const time = (0, execution_format_mjs_1.eventTime)(event.timestamp);
+            if (time.minute !== lastMinute) {
+                const divider = document.createElement("div");
+                divider.className = "execution-time";
+                divider.textContent = time.minute;
+                list.append(divider);
+                lastMinute = time.minute;
+            }
             const row = document.createElement("details");
+            row.dataset.eventId = event.id;
             const summary = document.createElement("summary");
-            summary.textContent = [event.title, event.timestamp, event.durationMs == null ? null : event.durationMs + " ms",
-                event.outputChars == null ? null : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.status].filter(Boolean).join(" · ");
+            const heading = document.createElement("span");
+            heading.className = "execution-heading";
+            const icon = (0, execution_format_mjs_1.eventIcon)(event);
+            if (icon)
+                heading.append(icon);
+            const title = document.createElement("span");
+            title.textContent = (0, execution_format_mjs_1.eventTitle)(event);
+            heading.append(title);
+            const meta = document.createElement("span");
+            meta.className = "execution-meta";
+            meta.textContent = [time.second, (0, execution_format_mjs_1.duration)(event.durationMs), event.outputChars == null ? null : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.status].filter(Boolean).join(" · ");
+            if (event.status === "failed")
+                heading.className += " execution-failed";
+            summary.append(heading, meta);
             row.append(summary);
-            const body = document.createElement("pre");
             const detail = details.get(event.id);
-            body.textContent = detail ? detail.text : failed.has(event.id) ? "Detail unavailable" : "Loading…";
-            row.append(body);
+            const cached = renderedDetails.get(event.id);
+            if (detail && cached?.detail === detail)
+                row.append(cached.node);
+            else {
+                const node = (0, execution_format_mjs_1.detailBlock)(event, detail ? detail.text : failed.has(event.id) ? "Detail unavailable" : "Loading…", !!detail, detail, blockPreferences);
+                if (detail)
+                    renderedDetails.set(event.id, { detail, node });
+                row.append(node);
+            }
+            if (detail?.agentThreadId && agents.some(agent => agent.id === detail.agentThreadId)) {
+                const jump = document.createElement("button");
+                jump.textContent = "Open " + (detail.agentPath ?? "subagent");
+                jump.onclick = () => selectAgent(detail.agentThreadId);
+                row.append(jump);
+            }
             if (failed.has(event.id) || detail?.nextOffset != null) {
                 const more = document.createElement("button");
                 more.textContent = failed.has(event.id) ? "Retry" : "Load more output";
@@ -740,19 +1061,28 @@ function createExecutionView(refresh) {
             list.append(row);
         }
         list.scrollTop = scrollTop;
-        (0, dom_mjs_1.$)("executionOlder").hidden = before == null;
+        (0, dom_mjs_1.$)("executionOlder").hidden = before == null || newestFirst;
+        (0, dom_mjs_1.$)("executionOlderBottom").hidden = before == null || !newestFirst;
+        (0, dom_mjs_1.$)("executionOrder").textContent = newestFirst ? "Newest first" : "Oldest first";
+        if (keepAnchor) {
+            const next = Array.from(list.children).find(el => el.dataset.eventId === anchor.dataset.eventId);
+            if (next)
+                window.scrollBy?.(0, next.getBoundingClientRect().top - anchorTop);
+        }
     }
+    (0, dom_mjs_1.$)("executionFilter").onchange = render;
     (0, dom_mjs_1.$)("executionAgent").onchange = () => {
-        agentId = (0, dom_mjs_1.$)("executionAgent").value;
-        reset();
-        request = { kind: "events" };
-        refresh();
+        selectAgent((0, dom_mjs_1.$)("executionAgent").value);
     };
-    (0, dom_mjs_1.$)("executionOlder").onclick = () => { request = { kind: "events", before }; refresh(); };
+    (0, dom_mjs_1.$)("executionOrder").onclick = () => { newestFirst = !newestFirst; try {
+        localStorage.setItem("codexUsage.executionOrder", newestFirst ? "newest" : "oldest");
+    }
+    catch { } render(); };
+    (0, dom_mjs_1.$)("executionOlderBottom").onclick = (0, dom_mjs_1.$)("executionOlder").onclick = () => { request = { kind: "events", before }; refresh(); };
     (0, dom_mjs_1.$)("executionRefresh").onclick = () => { request = { kind: "events" }; refresh(); };
     return {
         activate() { reset(); request = { kind: "agents" }; },
-        deactivate() { reset(); agentId = undefined; (0, dom_mjs_1.$)("executionAgent").replaceChildren(); },
+        deactivate() { reset(); agentId = undefined; agents = []; (0, dom_mjs_1.$)("executionAgent").replaceChildren(); },
         snapshot() {
             const next = request ?? queue.shift() ?? { kind: "events" };
             request = undefined;
@@ -785,7 +1115,8 @@ function createExecutionView(refresh) {
             if (req.kind === "agents") {
                 const select = (0, dom_mjs_1.$)("executionAgent");
                 select.replaceChildren();
-                for (const agent of data.agents) {
+                agents = data.agents;
+                for (const agent of agents) {
                     const option = document.createElement("option");
                     option.value = agent.id;
                     option.textContent = agent.role + " · " + agent.id.slice(0, 8);
@@ -800,6 +1131,8 @@ function createExecutionView(refresh) {
                 if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
                     details.clear();
                     failed.clear();
+                    blockPreferences.clear();
+                    renderedDetails.clear();
                     expanded.clear();
                     pendingDetails.clear();
                     queue.length = 0;
@@ -831,7 +1164,7 @@ function createExecutionView(refresh) {
             failed.delete(event.id);
             const previous = details.get(event.id);
             const prefix = req.args.offset ? previous?.text ?? "" : "";
-            details.set(event.id, { text: prefix + (event.text ?? ""), nextOffset: data.nextOffset });
+            details.set(event.id, { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset });
             render();
             if (queue.length)
                 refresh();

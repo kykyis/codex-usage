@@ -79,7 +79,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
         exitCode: number(item.exit_code), output: str(item.aggregated_output) };
     } else if (item.type === "FileChange") {
       event = { ...timing, kind: "file_change", title: "File change",
-        arguments: safeArguments(item.changes), output: outputText([item.stdout, item.stderr]
+        arguments: safeArguments(item.changes), stdoutLength:typeof item.stdout==="string"?item.stdout.length:null, stderrLength:typeof item.stderr==="string"?item.stderr.length:null, output: outputText([item.stdout, item.stderr]
           .filter(x => typeof x === "string").map(text => ({type:"text",text}))) };
     } else if (item.type === "SubAgentActivity") {
       event = { ...timing, kind: "agent", title: str(item.kind) ?? "Agent activity",
