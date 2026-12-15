@@ -1,0 +1,1035 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --fg: #202124;
+  --muted: #606773;
+  --line: #ddd;
+  --track: #e5e7eb;
+  --warn: #b91c1c;
+  --tooltip-bg: #f8fafc;
+  --radius: 6px;
+  --bar-height: 5px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #181818;
+    --fg: #f1f5f9;
+    --muted: #94a3b8;
+    --line: #333;
+    --track: #303030;
+    --warn: #f87171;
+    --tooltip-bg: #252525;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0;
+  padding: 0 14px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 13px/1.45 system-ui;
+  font-variant-numeric: tabular-nums;
+}
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 13px; margin: 0; font-weight: 600; }
+.row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.row > * { min-width: 0; overflow-wrap: anywhere; }
+.header { padding-top: 16px; margin-bottom: 12px; align-items: center; }
+.header h1 { line-height: 32px; }
+.header select { flex-shrink: 0; max-width: 45%; }
+.muted, small { color: var(--muted); }
+.filters, .metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+label { display: grid; gap: 4px; min-width: 0; }
+select {
+  appearance: none;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 4l4 4 4-4' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center / 12px;
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 5px 30px 5px 9px;
+  font: inherit;
+}
+section { border-bottom: 1px solid var(--line); padding: 13px 0; }
+.track, .stack {
+  height: var(--bar-height);
+  background: var(--track);
+  border-radius: 5px;
+  overflow: hidden;
+  display: flex;
+  margin: 7px 0;
+}
+.stack { height: 9px; }
+.fill { height: 100%; }
+.metric { display: flex; justify-content: space-between; gap: 4px; align-items: center; min-width: 0; }
+.metric > * { min-width: 0; overflow-wrap: anywhere; }
+.dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; }
+.info { font: inherit; font-size: 11px; color: var(--muted); cursor: default; border: 0; margin-left: 4px; padding: 0 2px; background: transparent; }
+.total { font-size: 25px; font-weight: 650; }
+.entry { margin-top: 10px; }
+.entry .row > :first-child { flex: 1; }
+.entry .row > :last-child { text-align: right; flex-shrink: 0; max-width: 60%; }
+.entry .track { margin: 4px 0; }
+.warning { color: var(--warn); margin-top: 12px; line-height: 1.5; }
+#chart { width: 100%; height: auto; max-height: 200px; display: block; margin: 8px 0; }
+#chart g:focus { outline: none; }
+#chart g:focus-visible rect, #chart g[data-pinned=true] rect { stroke: var(--fg); stroke-width: 1px; vector-effect: non-scaling-stroke; }
+.tooltip {
+  position: fixed;
+  z-index: 10;
+  width: max-content;
+  max-width: calc(100vw - 16px);
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--tooltip-bg);
+  color: var(--fg);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  box-shadow: 0 3px 12px #0002;
+}
+.tooltip .row { gap: 12px; }
+.tooltip .tip-label { display: inline-flex; align-items: center; gap: 6px; }
+.tooltip .tip-label .dot { margin: 0; flex-shrink: 0; }
+.tooltip .tip-total { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 4px; font-weight: 600; }
+footer { padding: 12px 0 18px; }
+.demo { color: var(--muted); font-size: 11px; }
+#status[data-state=error] { color: var(--warn); }
+@media (max-width: 290px) {
+  .metrics { grid-template-columns: 1fr; }
+  body { padding-inline: 10px; }
+}
+
+.chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
+.chart-legend span { display: inline-flex; align-items: center; overflow-wrap: anywhere; min-width: 0; }
+.chart-legend .dot { flex-shrink: 0; }
+
+.execution-tabs { margin: 8px 0; gap: 8px; }
+.execution-tabs button { flex: 1; }
+.execution-tabs button[aria-pressed="true"] { font-weight: 600; }
+#executionRows details { border-bottom: 1px solid currentColor; padding: 8px 0; }
+#executionRows summary { cursor: pointer; overflow-wrap: anywhere; }
+#executionRows pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: 11px; }
+[hidden] { display: none !important; }
+</style>
+<div class="row header">
+<h1>Usage</h1>
+<select id="refreshRate" aria-label="Refresh interval" style="width:auto"><option value="5000">5s</option><option value="30000" selected>30s</option><option value="60000">1m</option><option value="300000">5m</option><option value="900000">15m</option><option value="0">Sleep</option></select></div>
+<nav class="row execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
+<div id="usageView"><div class="filters">
+<label>Scope<select id="scope"><option value="Session" selected>Session</option><option value="Project">Project</option><option value="Global">Global</option></select></label>
+<label>Period<select id="period"><option value="1 hour">1 hour</option><option value="3 hours">3 hours</option><option value="12 hours" selected>12 hours</option><option value="24 hours">24 hours</option><option value="7 days">7 days</option><option value="30 days">30 days</option><option value="1 year">1 year</option><option value="All time">All time</option></select></label></div>
+<section>
+<div class="row muted">
+<span id="scopeName">Current session</span>
+<span class="demo">Local data</span></div>
+<div class="row">
+<h2>Total tokens</h2>
+<span class="total" id="total"></span></div>
+<div class="stack" id="stack"></div>
+<div class="metrics" id="metrics"></div></section>
+<section>
+<div class="row">
+<h2>Cache hit ratio</h2>
+<span id="hit"></span></div>
+<div class="track">
+<div class="fill" id="hitBar" style="background:#A78BFA"></div></div>
+<div id="context">
+<div class="row">
+<h2>Context window</h2>
+<span>Unavailable</span></div>
+<div class="track">
+<div class="fill" style="width:0%;background:#60A5FA"></div></div></div></section>
+<section>
+<label>
+<div class="row">
+<h2>Token consumption</h2>
+<small id="bucket"></small></div>
+<select id="chartMode" aria-label="Chart distribution"><option value="tokens">Tokens</option><option value="models">Models</option><option value="agents">Agents</option></select></label>
+<svg id="chart" viewBox="0 0 320 105" role="img" aria-label="Stacked token consumption"></svg>
+<div id="legend" class="chart-legend"></div>
+</section>
+<section>
+<div class="row">
+<h2>Agent breakdown</h2>
+<small>By role</small></div>
+<div id="agents"></div></section>
+<section>
+<div class="row">
+<h2>Model breakdown</h2>
+<small id="modelCount"></small></div>
+<div id="models"></div>
+<div id="warning" class="warning"></div></section>
+<div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</div>
+<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh">Refresh</button></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div></div>
+<footer class="row muted">
+<span>
+<span id="status" role="status" aria-live="polite">Connecting…</span>
+<br>
+<small id="version" data-version="1.3.0-rc.1">v1.3.0-rc.1</small></span>
+<span id="refreshLabel">30s refresh</span></footer>
+<script>
+(() => {
+  const modules = {"src/ui/palette.mjs": function(module) { module.exports.palette = ["#EF5350","#66BB6A","#42A5F5","#FFCA28","#AB47BC","#26C6DA","#FF7043","#EC407A","#9CCC65","#7986CB","#0A0AC2","#993333","#F76EF7","#6C0DF2","#997733","#335D99","#0DF20D","#6EF7E0","#0D6CF2","#D9AC8C","#339990","#6E3399","#DF0DF2","#BEF76E","#E085B3","#B81474","#339933","#B89C14","#B375F0","#A60DF2","#C2470A","#3DF599","#7A5CD6","#0D33F2","#E052BD","#1481B8","#333399","#0AC20A","#CC8866","#26D9AC","#F2930D","#D2D98C","#570AC2","#8CACD9","#850AC2","#C20A38","#75DBF0","#404ABF","#6E79F7","#CC6699","#26D962","#993391","#809933","#40AABF","#995533","#E61919","#CAD926","#14B89C","#C20AA3","#F7EC6E","#BF8CD9","#8BEB47","#F76E85","#CCBB66","#F20DCC","#BF6A40","#C952E0","#8CD9B9","#D9268E","#993366","#85C20A","#4747EB","#406ABF","#BF406A","#F76EC9","#5AAD1F","#F7906E","#7540BF","#F7BE6E","#A166CC","#8A3DF5","#1FAD66","#B88114","#B8B814","#BB26D9","#CC666E","#1991E6","#A30AC2","#4095BF","#F53DF5","#7DC4E8","#143DB8","#85E094","#D56EF7","#339966","#4426D9","#96AD1F","#A747EB","#7D98E8","#9C85E0","#D92653","#F20DA6","#338899","#E08585","#19E6D4","#D98026","#F2F20D","#E085E0","#E65D19","#0DB9F2","#5C7AD6","#CC33BF","#E6B319","#380AC2","#BF409F","#5229A3","#525EE0","#D6A35C","#66CCBB","#F7A76E","#336F99","#0DF26C","#AAE87D","#906EF7","#C466CC","#80D926","#66CC88","#B9F20D","#0D80F2","#47EBB4","#CC3333","#E07552","#AD1F4E","#D9C68C","#6EB3F7","#D6CC5C","#B83014","#F76EA7","#F53D99","#8529A3","#2644D9","#F20D59","#7047EB","#0AC266","#F2DF0D","#8E26D9","#1458B8","#5933CC","#5CA3D6","#C73DF5","#D6E87D","#D9998C","#998833","#9540BF","#AD661F","#2947A3","#0DF2F2","#F20D80","#AD1FAD","#F7D56E","#66B3CC","#52E081","#0DDFF2","#D94426","#7D86E8","#721FAD","#F5A83D","#26D926","#40BFB5","#E05299","#F7796E","#0D59F2","#6EF7BE","#E05269","#2662D9","#CCA633","#D92671","#F2800D","#B3CC33","#E08D52","#7126D9","#C20A57","#E052E0","#1F1FAD","#CD7DE8","#AD1F2A","#F53DB8","#7DE8E8","#AD1F8A","#3DC7F5","#59CC33","#6EF779","#A5E052","#2626D9","#ACD98C","#7DE87D","#C20AC2","#66CC66","#F26C0D","#6666CC","#D926D9","#14B83D","#40BF8A","#4770EB","#CC7766","#A633CC","#269DD9","#F53D5C","#1FA1AD","#800DF2","#60BF40","#E0F76E","#BF5540","#5DE619","#460DF2","#421FAD","#CC66B3","#8D52E0","#E6C319","#8866CC","#85D65C","#D926AC","#5C8FD6","#5CD6D6","#7DE8C4","#F2460D","#BF9540","#AD4E1F","#29A385","#8CCCD9","#E87D98","#D5E619","#CCBF33","#930DF2","#2671D9","#B90DF2","#2680D9","#0A75C2","#338CCC","#F53DD6","#0A66C2","#CC7333","#996633","#6BF53D","#CC0DF2","#99334D","#26ACD9","#B8AA14","#B85CD6","#961FAD","#E87DC4","#95BF40","#BBCC66","#D98CCC","#0D0DF2","#70A329","#5E9933","#66C3CC","#9CF76E","#47A329","#E8CD7D","#CC9966","#994433","#1FADAD","#8C9FD9","#3D8AF5","#999933","#D98C9F","#33CCA6","#D6F53D","#8CD9D2","#E0B152","#E6A219","#75F09E","#F20DF2","#33CC80","#B85814","#6614B8","#26D98E","#5C3DF5","#BF8040","#6040BF","#EB7E47","#52BDE0","#D9B98C","#19E66E","#26D9CA","#EB6347","#BF4080","#D65C85","#CCCC33","#BF404A","#8033CC","#D98E26","#F76EE0","#3D5CF5","#590DF2","#995CD6","#B3E619","#A3A329","#A3297A","#1F66AD","#C2660A","#3D99F5","#C20A0A","#6E90F7","#E8A17D","#0A29C2","#E0E052","#750AC2","#F5B83D","#1F96AD","#B87414","#1FAD1F","#19E6A1","#E675F0","#99CC33","#144BB8","#1FAD7E","#6EA7F7","#C20A85","#99F53D","#8CB9D9","#6EF7F7","#40B5BF","#52E0BD","#33CC59","#297AA3","#3333CC","#2653D9","#E6D519","#52B1E0","#29A352","#14B874","#1F72AD","#8F7DE8","#9E75F0","#ADD65C","#BF40B5","#3DF5D6","#8C8CD9","#B88F14","#5E3399","#AD1F66","#E88F7D","#0D46F2","#940AC2","#CCB233","#CC5933","#477EEB","#F20D33","#5EE052","#F53D3D","#33CCCC","#B385E0","#E0BD52","#1FAD96","#47CFEB","#B30AC2","#148FB8","#B152E0","#0AA3C2","#7EAD1F","#C2E085","#9DD926","#EBCF47","#EBEB47","#58B814","#19E64D","#D65CCC","#6EBEF7","#9D26D9","#D6665C","#665CD6","#4075BF","#66CCA2","#85E0AB","#CA26D9","#E8DF7D","#7DAAE8","#E8BB7D","#2952A3","#81B814","#7552E0","#E05252","#330DF2","#5CD699","#F20DB9","#F20D93","#57C20A","#B83DF5","#D63DF5","#CCD65C","#E63DF5","#A3293D","#EB9947","#8FA329","#A68CD9","#CC3399","#F58A3D","#1FAD4E","#F20DDF","#29A370","#B366CC","#40BF9F","#29A399","#4080BF","#993DF5","#81E052","#CC334D","#47EB7E","#5D52E0","#F7F76E","#6E85F7","#0AC247","#3359CC","#470AC2","#796EF7","#5299E0","#6226D9","#CC3380","#6680CC","#6699CC","#BF33CC","#A38F29","#75D1F0","#A35C29","#5CD666","#F7B36E","#EB47A7","#CC3366","#443399","#80E619","#19E619","#6629A3","#3D3DF5","#33994D","#F79C6E","#F2200D","#80CC33","#52E0A5","#4060BF","#BB7DE8","#2929A3","#A3C20A","#26BBD9","#40BF75","#52E0E0","#BDE052","#AA7DE8","#C775F0","#336699","#3DF5B8","#5CD6B8","#D92635","#BF9F40","#6E9CF7","#F20D6C","#14B858","#D99D26","#C2EB47","#AABF40","#9CE085","#5C70D6","#CC6680","#A32999","#E619D5","#BF8A40","#883399","#C2380A","#5326D9","#8AF075","#62D926","#AC26D9","#66AACC","#A3295C","#7766CC","#D1F075","#7A3DF5","#F7856E","#E619C3","#F5D63D","#E619E6","#E6194D","#BE6EF7","#8026D9","#D185E0","#B3F075","#AD421F","#D65CA3","#D65CB8","#6EF790","#3366CC","#7333CC","#7DE8D6","#9933CC","#334CCC","#7E1FAD","#C2C20A","#63EB47","#D519E6","#D95326","#293DA3","#47EB99","#66CCCC","#7DB3E8","#D65C66","#CC5CD6","#E63C19","#4055BF","#CC6633","#80BF40","#EB47C2","#47EBDD","#EB47EB","#339980","#338099","#339099","#F7E06E","#6B3DF5","#290AC2","#3DF53D","#F0759E","#5CD685","#7DA1E8","#5A1FAD","#F7C96E","#CC4D33","#EB4755","#CCC466","#3340CC","#DF7DE8","#EBC247","#5269E0","#9CB814","#1F36AD","#80CC66","#CC8C33","#E619B3","#4A40BF","#D96226","#6633CC","#DD47EB","#C20A94","#EB478B","#BF7540","#B233CC","#C319E6","#BF6040","#993380","#33BFCC","#4D19E6","#7E47EB","#6EC9F7","#192BE6","#8C33CC","#A33329","#E6196F","#E8E87D","#E8D67D","#A76EF7","#7D8FE8","#C20AB3","#14B814","#BFD98C","#E8C47D","#CC9933","#F76E6E","#D9269D","#D97126","#AD961F","#E619A2","#D926BB","#8CD999","#CC8033","#C20A66","#8C85E0","#7DE8AA","#4E1FAD","#7F75F0","#3C19E6","#194DE6","#E61990","#85E0C9","#BF4A40","#E05281","#3373CC","#E61980","#C4E87D","#7D7DE8","#66BBCC","#E8AA7D","#D926CA","#D9AC26","#75F0E5","#B814AA","#E87DD6","#9929A3","#19D4E6","#3D6BF5","#14B8B8","#A21FAD","#75F0D1","#E69019","#F56B3D","#E6E619","#A37029","#CCF20D","#33B3CC","#4755EB","#E64D19","#B81430","#E6F075","#4763EB","#CF47EB","#BD52E0","#5281E0","#C2A30A","#C285E0","#193BE6","#998033","#E87D86","#E8987D","#C2940A","#3DE5F5","#A552E0","#D93526","#AA14B8","#D6AD5C","#7DBBE8","#19E6C4","#D6705C","#F2CC0D","#D28CD9","#B8144B","#195EE6","#6688CC","#E085A3","#19E6E6","#E085D1","#19E6B3","#335599","#26D9D9","#33A6CC","#F2590D","#0DF2A6","#F53DC7","#B8149C","#2635D9","#CC6E66","#6347EB","#3D4DF5","#8B47EB","#AD361F","#D92680","#E87DAA","#33CC33","#9952E0","#AD7E1F","#361FAD","#E06952","#F075B3","#3DF57A","#E6195D","#3D29A3","#F53DE6","#E66F19","#3D7AF5","#9947EB","#8A1FAD","#C247EB","#14AAB8","#5D19E6","#0AC2C2","#E05D52","#99D65C","#26D9BB","#0AC285","#F2B90D","#B540BF","#8A40BF","#D92662","#B814B8","#6EECF7","#B3C20A","#F2A60D","#E68019","#3DF5E5","#19B3E6","#B447EB","#CCAA66","#C2850A","#85E0E0","#A83DF5","#7A29A3","#A7EB47","#0DA6F2","#EB47DD","#1422B8","#409FBF","#CC9166","#7DE88F","#4D33CC","#1F42AD","#EBB447","#14B8AA","#3380CC","#E085C2","#1F4EAD","#BFAA40","#52E069","#334D99","#B8148F","#E08594","#19E691","#A37A29","#E8B37D","#B319E6","#29A33D","#8152E0","#D552E0","#6F19E6","#149CB8","#8F29A3","#F54C3D","#47EB63","#0AB2C2","#2999A3","#3DF55C","#F53DA8","#996E33","#5275E0","#B81481","#3DF5C7","#CC33A6","#7029A3","#CC8066","#D9E085","#19C4E6","#40BF55","#EB4770","#3DD6F5","#E08152","#EB4799","#408ABF","#CCA166","#4C3DF5","#D9D28C","#1430B8","#A34729","#E6193C","#333C99","#F53D8A","#19E680","#47EBEB","#9C14B8","#3399CC","#F55C3D","#F53D6B","#B81414","#AD5CD6","#CC33CC","#19A1E6","#F0757F","#D9BB26","#F5C73D","#994D33","#CC4033","#26D99D","#661FAD","#D67A5C","#2A19E6","#BBD926","#47EBCF","#5C85D6","#3D14B8","#5547EB","#B81466","#F20D46","#2933A3","#EB47B4","#C20A75","#C20A47","#3014B8","#CC3373","#C3E619","#1F5AAD","#AD721F","#5C29A3","#528DE0","#268ED9","#334499","#EB47CF","#E09952","#E0A552","#EC6EF7","#B81458","#A2E619","#CCB366","#5C66D6","#E0D552","#6F9933","#C2290A","#66CC77","#A35229","#E06EF7","#85D9E0","#75F0B3","#196EE6","#AD1F7E","#666FCC","#AD1F72","#BFB540","#0A38C2","#85E0BA","#F075DB","#9F40BF","#AD1F96","#D9D926","#CC66C4","#0DCCF2","#B83D14","#DB75F0","#0AC2B2","#A219E6","#4B14B8","#D98CBF","#9EF075","#1F2BAD","#98E87D","#C96EF7","#B38CD9","#1F8AAD","#0A47C2","#33CCBF","#A33D29","#52C9E0","#99D98C","#93F20D","#8040BF","#AD2A1F","#B84B14","#AAB814","#EB7047","#DDEB47","#B36EF7","#995E33","#D98CAC","#6690CC","#6677CC","#14B88F","#D6855C","#9019E6","#8019E6","#295CA3","#998CD9","#CC338C","#AD8A1F","#BFBF40","#6952E0","#CC33B2","#AD5A1F","#8C93D9","#3526D9","#AD1F5A","#D98C8C","#A36629","#C2570A","#5CA329","#75F080","#855CD6","#6EF7A7","#B3E085","#9C6EF7","#F57A3D","#B86614","#4033CC","#85F76E","#C25CD6","#0A94C2","#E052B1","#E052A5","#33CC99","#85E085","#C2750A","#D6995C","#1980E6","#E052C9","#C2B30A","#47EBC2","#913399","#E8867D","#2985A3","#D68F5C","#0AC294","#E6F53D","#D9CA26","#8F14B8","#4729A3","#773399","#EB4763","#A32985","#E0528D","#6A40BF","#8CD9AC","#0D93F2","#0AC275","#A35CD6","#52D4E0","#3DF58A","#F075C7","#ACD926","#5540BF","#AD1F42","#EB8B47","#26D980","#26D944","#94C20A","#2214B8","#F075F0","#14B881","#EBA747","#F5993D","#33CCB3","#AD1FA2","#AACC66","#47EBA7","#47A7EB","#80F20D","#856EF7","#D175F0","#52E0D4","#1FAD8A","#42AD1F","#8114B8","#F2330D","#8F5CD6","#553399","#7594F0","#298FA3","#BF40AA","#75E5F0","#F76EB3","#75C20A","#478BEB","#5CB8D6","#0A85C2","#59F20D","#8CD9C6","#E05275","#1F7EAD","#BD75F0","#5CC2D6","#BF4075","#D92644","#5C99D6","#5814B8","#859CE0","#1919E6","#47C2EB","#0DF293","#4D9933","#A6F20D","#0DF2DF","#2966A3","#C20A29","#8FB814","#F53D7A","#8CD2D9","#8CC6D9","#8CBFD9","#F5E63D","#CC3359","#8CB3D9","#A2AD1F","#4ABF40","#47DDEB","#A38529","#1FADA1","#8A75F0","#A32929","#E052D5","#0DF2CC","#8CA6D9","#47B4EB","#660AC2","#EB4747","#0A57C2","#758AF0","#D4E052","#A875F0","#14B866","#0AC2A3","#CFEB47","#52E0B1","#A32970","#7414B8","#91E619","#F76EBE","#F76ED5"]; },
+"src/ui/dom.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.sum = exports.pct = exports.keys = exports.colors = exports.names = exports.$ = void 0;
+exports.el = el;
+exports.bar = bar;
+exports.beginTooltipRender = beginTooltipRender;
+exports.endTooltipRender = endTooltipRender;
+exports.hideTooltip = hideTooltip;
+exports.bindTooltip = bindTooltip;
+const $ = id => document.getElementById(id);
+exports.$ = $;
+exports.names = ["Input", "Cached", "Output", "Reasoning"];
+exports.colors = ["#60A5FA", "#A78BFA", "#34D399", "#FBBF24"];
+exports.keys = ["input", "cached", "output", "reasoning"];
+const pct = n => n.toFixed(1) + "%";
+exports.pct = pct;
+const sum = a => a.reduce((x, y) => x + y, 0);
+exports.sum = sum;
+function el(tag, txt) {
+    const e = document.createElement(tag);
+    if (txt !== undefined)
+        e.textContent = txt;
+    return e;
+}
+function bar(parent, width, color) {
+    const e = el("div");
+    e.className = "fill";
+    e.style.width = width + "%";
+    e.style.background = color;
+    parent.append(e);
+}
+let activeTooltipAnchor = null;
+let pinned = false;
+let pinnedKey = null;
+let restoreKey = null;
+let repositionPinned = null;
+function viewportChanged() {
+    if (pinned)
+        repositionPinned?.();
+    else
+        hideTooltip();
+}
+window.addEventListener("scroll", viewportChanged, { capture: true, passive: true });
+window.addEventListener("resize", viewportChanged);
+function beginTooltipRender() {
+    restoreKey = pinnedKey;
+    hideTooltip();
+}
+function endTooltipRender() { restoreKey = null; }
+document.addEventListener("click", event => {
+    if (pinned && !activeTooltipAnchor?.contains(event.target))
+        hideTooltip();
+});
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape")
+        hideTooltip();
+});
+function hideTooltip() {
+    activeTooltipAnchor?.setAttribute("data-pinned", "false");
+    activeTooltipAnchor = null;
+    pinned = false;
+    pinnedKey = null;
+    repositionPinned = null;
+    const tip = (0, exports.$)("tooltip");
+    tip.hidden = true;
+    tip.replaceChildren();
+}
+function bindTooltip(anchor, content, description, key = null) {
+    anchor.setAttribute("aria-label", description);
+    function position(event) {
+        const tip = (0, exports.$)("tooltip");
+        const rect = anchor.getBoundingClientRect();
+        const width = document.documentElement.clientWidth;
+        const height = document.documentElement.clientHeight;
+        if (pinned && (rect.bottom <= 0 || rect.top >= height || rect.right <= 0 || rect.left >= width)) {
+            tip.hidden = true;
+            return;
+        }
+        tip.hidden = false;
+        const size = tip.getBoundingClientRect();
+        const pointer = !pinned && Number.isFinite(event?.clientX) && Number.isFinite(event?.clientY);
+        const x = pointer ? event.clientX : (rect.left + rect.right) / 2;
+        const y = pointer ? event.clientY : rect.top;
+        const gap = 4;
+        const left = x - size.width / 2;
+        const above = y - gap - size.height;
+        const top = above >= 8 ? above : (pointer ? y : rect.bottom) + gap;
+        tip.style.left = Math.max(8, Math.min(left, width - size.width - 8)) + "px";
+        tip.style.top = Math.max(8, Math.min(top, height - size.height - 8)) + "px";
+    }
+    function show(event) {
+        if (pinned && activeTooltipAnchor !== anchor)
+            return;
+        if (activeTooltipAnchor !== anchor) {
+            hideTooltip();
+            activeTooltipAnchor = anchor;
+            const tip = (0, exports.$)("tooltip");
+            tip.append(...content());
+            tip.hidden = false;
+        }
+        position(event);
+    }
+    function dismiss() {
+        if (!pinned && activeTooltipAnchor === anchor)
+            hideTooltip();
+    }
+    anchor.addEventListener("mouseenter", show);
+    anchor.addEventListener("mousemove", event => {
+        if (!pinned)
+            show(event);
+    });
+    anchor.addEventListener("focus", () => show());
+    anchor.addEventListener("mouseleave", dismiss);
+    anchor.addEventListener("blur", dismiss);
+    function toggle() {
+        if (pinned && activeTooltipAnchor === anchor) {
+            hideTooltip();
+            return;
+        }
+        hideTooltip();
+        show();
+        pinned = true;
+        pinnedKey = key;
+        repositionPinned = () => position();
+        anchor.setAttribute("data-pinned", "true");
+        position();
+    }
+    if (key !== null)
+        anchor.addEventListener("click", toggle);
+    anchor.addEventListener("keydown", event => {
+        if (event.key === "Escape")
+            hideTooltip();
+        if (key !== null && (event.key === "Enter" || event.key === " ")) {
+            event.preventDefault();
+            toggle();
+        }
+    });
+    if (key !== null && key === restoreKey)
+        toggle();
+}
+
+},
+"src/ui/chart.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.renderChart = renderChart;
+const dom_mjs_1 = require("./dom.mjs");
+const palette_mjs_1 = require("./palette.mjs");
+function renderChart(data) {
+    const count = data.buckets.length;
+    const mode = (0, dom_mjs_1.$)("chartMode").value;
+    const ranked = mode === "tokens" ? [] : [...data[mode]].sort((a, b) => b.tokens.total - a.tokens.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    const legend = (0, dom_mjs_1.$)("legend");
+    legend.replaceChildren();
+    const labels = mode === "tokens" ? dom_mjs_1.keys.map((key, j) => ({ name: dom_mjs_1.names[j], color: dom_mjs_1.colors[j], value: data.total[key] })) : ranked.map((item, j) => ({ name: item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name, color: palette_mjs_1.palette[j % palette_mjs_1.palette.length], value: item.tokens.total }));
+    for (const item of labels.filter(item => item.value > 0)) {
+        const label = (0, dom_mjs_1.el)("span");
+        const dot = (0, dom_mjs_1.el)("i");
+        dot.className = "dot";
+        dot.style.background = item.color;
+        label.append(dot, document.createTextNode(item.name));
+        legend.append(label);
+    }
+    const ms = data.buckets[0].end - data.buckets[0].start;
+    (0, dom_mjs_1.$)("bucket").textContent = ms < 3600000 ? Math.round(ms / 60000) + " min / bar" :
+        ms < 86400000 ? (ms / 3600000).toFixed(1) + " h / bar" : (ms / 86400000).toFixed(1) + " d / bar";
+    const max = Math.max(1, ...data.buckets.map(b => b.tokens.total));
+    const svg = (0, dom_mjs_1.$)("chart");
+    svg.replaceChildren();
+    for (let i = 0; i < count; i++) {
+        const group = shape("g", { tabindex: 0 });
+        let y = 80;
+        const bucket = data.buckets[i];
+        const values = new Map(mode === "tokens" ? [] : bucket[mode] ?? []);
+        const entries = mode === "tokens" ? dom_mjs_1.keys.map((key, j) => ({ name: dom_mjs_1.names[j], value: bucket.tokens[key], color: dom_mjs_1.colors[j] })) : ranked.map((item, j) => ({ name: item.name === "Subagent (unspecified)" && mode === "agents" ? "Subagent" : item.name, value: values.get(item.name) ?? 0, color: palette_mjs_1.palette[j % palette_mjs_1.palette.length] })).filter(item => item.value > 0);
+        const amounts = entries.map(item => item.value);
+        amounts.forEach((value, j) => {
+            const height = 75 * value / max;
+            y -= height;
+            group.append(shape("rect", { x: i * 320 / count + 1, y, width: 320 / count - 2, height, fill: entries[j].color }));
+        });
+        const detail = new Date(bucket.start).toLocaleString() + " – " +
+            new Date(bucket.end).toLocaleString() + " | " +
+            entries.map(item => item.name + ": " + item.value.toLocaleString()).join(" · ") +
+            " · Total: " + (0, dom_mjs_1.sum)(amounts).toLocaleString();
+        svg.append(group);
+        (0, dom_mjs_1.bindTooltip)(group, () => {
+            const period = (0, dom_mjs_1.el)("div", detail.split(" | ")[0]);
+            const rows = entries.map(({ name, value, color }) => {
+                const row = (0, dom_mjs_1.el)("div");
+                row.className = "row";
+                const label = (0, dom_mjs_1.el)("span");
+                label.className = "tip-label";
+                const dot = (0, dom_mjs_1.el)("i");
+                dot.className = "dot";
+                dot.style.background = color;
+                label.append(dot, document.createTextNode(name));
+                row.append(label, (0, dom_mjs_1.el)("span", value.toLocaleString()));
+                return row;
+            });
+            const total = (0, dom_mjs_1.el)("div");
+            total.className = "row tip-total";
+            total.append((0, dom_mjs_1.el)("span", "Total"), (0, dom_mjs_1.el)("span", (0, dom_mjs_1.sum)(amounts).toLocaleString()));
+            return [period, ...rows, total];
+        }, detail, mode + ":" + bucket.start);
+    }
+    svg.append(shape("text", { x: 0, y: 99, fill: "currentColor", "font-size": 9 }, new Date(data.buckets[0].start).toLocaleDateString()), shape("text", { x: 320, y: 99, fill: "currentColor", "font-size": 9, "text-anchor": "end" }, "Now"));
+}
+function shape(tag, attrs, text) {
+    const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, String(value)));
+    if (text)
+        element.textContent = text;
+    return element;
+}
+
+},
+"src/ui/renderer.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.render = render;
+exports.clear = clear;
+const dom_mjs_1 = require("./dom.mjs");
+const format_mjs_1 = require("./format.mjs");
+const chart_mjs_1 = require("./chart.mjs");
+const scopeNames = ["Current session", "Current project", "All projects"];
+function breakdown(id, entries, outdated = []) {
+    const parent = (0, dom_mjs_1.$)(id);
+    parent.replaceChildren();
+    for (const item of entries) {
+        const entry = (0, dom_mjs_1.el)("div");
+        entry.className = "entry";
+        const row = (0, dom_mjs_1.el)("div");
+        row.className = "row";
+        const label = (0, dom_mjs_1.el)("span", id === "agents" && item.name === "Subagent (unspecified)" ? "Subagent" : item.name);
+        const stale = outdated.includes(item.name);
+        if (stale)
+            label.style.color = "var(--warn)";
+        row.append(label, (0, dom_mjs_1.el)("span", (0, format_mjs_1.formatTokens)(item.tokens.total) + " · " + (item.share === null ? "—" : (0, dom_mjs_1.pct)(item.share))));
+        const track = (0, dom_mjs_1.el)("div");
+        track.className = "track";
+        (0, dom_mjs_1.bar)(track, item.share ?? 0, stale ? "var(--warn)" : "#64748B");
+        entry.append(row, track);
+        parent.append(entry);
+    }
+}
+function renderMetrics(data) {
+    const values = dom_mjs_1.keys.map(key => data.total[key]);
+    const total = data.total.total;
+    (0, dom_mjs_1.$)("total").textContent = (0, format_mjs_1.formatTokens)(total);
+    (0, dom_mjs_1.$)("stack").replaceChildren();
+    (0, dom_mjs_1.$)("metrics").replaceChildren();
+    dom_mjs_1.names.forEach((name, i) => {
+        (0, dom_mjs_1.bar)((0, dom_mjs_1.$)("stack"), total ? 100 * values[i] / total : 0, dom_mjs_1.colors[i]);
+        const row = (0, dom_mjs_1.el)("div");
+        row.className = "metric";
+        const label = (0, dom_mjs_1.el)("span");
+        const dot = (0, dom_mjs_1.el)("i");
+        dot.className = "dot";
+        dot.style.background = dom_mjs_1.colors[i];
+        label.append(dot, document.createTextNode(name));
+        if (i === 0 || i === 2) {
+            const info = (0, dom_mjs_1.el)("button", "ⓘ");
+            info.className = "info";
+            info.setAttribute("type", "button");
+            const description = i === 0 ? "Input tokens excluding cached tokens." : "Output tokens excluding reasoning tokens.";
+            (0, dom_mjs_1.bindTooltip)(info, () => [(0, dom_mjs_1.el)("span", description)], description);
+            label.append(info);
+        }
+        row.append(label, (0, dom_mjs_1.el)("strong", (0, format_mjs_1.formatTokens)(values[i])));
+        (0, dom_mjs_1.$)("metrics").append(row);
+    });
+}
+function render(data) {
+    (0, dom_mjs_1.beginTooltipRender)();
+    const scope = (0, dom_mjs_1.$)("scope").selectedIndex;
+    (0, dom_mjs_1.$)("scopeName").textContent = scopeNames[scope];
+    renderMetrics(data);
+    const hit = data.cacheHitRatio;
+    (0, dom_mjs_1.$)("hit").textContent = hit === null ? "—" : (0, dom_mjs_1.pct)(hit);
+    (0, dom_mjs_1.$)("hitBar").style.width = (hit ?? 0) + "%";
+    (0, dom_mjs_1.$)("context").hidden = scope !== 0;
+    const ctx = data.context;
+    (0, dom_mjs_1.$)("context").querySelector(".row span").textContent = ctx ?
+        (0, format_mjs_1.formatTokens)(ctx.used) + " / " + (0, format_mjs_1.formatTokens)(ctx.capacity) + " · " + ctx.percent + "%" : "Unavailable";
+    (0, dom_mjs_1.$)("context").querySelector(".fill").style.width = (ctx?.percent ?? 0) + "%";
+    (0, chart_mjs_1.renderChart)(data);
+    (0, dom_mjs_1.endTooltipRender)();
+    breakdown("agents", data.agents);
+    breakdown("models", data.models, data.outdatedModels ?? []);
+    (0, dom_mjs_1.$)("modelCount").textContent = data.models.length + " models";
+    (0, dom_mjs_1.$)("warning").hidden = !data.outdatedModels?.length;
+    (0, dom_mjs_1.$)("warning").textContent = data.outdatedModels?.length ? "⚠ Outdated model detected · newer catalog version available" : "";
+}
+function clear() {
+    (0, dom_mjs_1.$)("warning").hidden = true;
+    (0, dom_mjs_1.$)("warning").textContent = "";
+    (0, dom_mjs_1.$)("scopeName").textContent = scopeNames[(0, dom_mjs_1.$)("scope").selectedIndex];
+    for (const id of ["total", "hit", "bucket", "modelCount"])
+        (0, dom_mjs_1.$)(id).textContent = "—";
+    for (const id of ["stack", "metrics", "chart", "legend", "agents", "models"])
+        (0, dom_mjs_1.$)(id).replaceChildren();
+    (0, dom_mjs_1.hideTooltip)();
+    (0, dom_mjs_1.$)("hitBar").style.width = "0%";
+    (0, dom_mjs_1.$)("context").hidden = true;
+    (0, dom_mjs_1.$)("context").querySelector(".row span").textContent = "Unavailable";
+    (0, dom_mjs_1.$)("context").querySelector(".fill").style.width = "0%";
+}
+
+},
+"src/ui/preferences.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.restorePreference = restorePreference;
+exports.savePreference = savePreference;
+const dom_mjs_1 = require("./dom.mjs");
+function restorePreference(id, key = id) {
+    const control = (0, dom_mjs_1.$)(id);
+    try {
+        const saved = localStorage.getItem("codex-usage." + key);
+        if ([...control.options].some(option => option.value === saved))
+            control.value = saved;
+    }
+    catch { }
+}
+function savePreference(id, key = id) {
+    try {
+        localStorage.setItem("codex-usage." + key, (0, dom_mjs_1.$)(id).value);
+    }
+    catch { }
+}
+
+},
+"src/ui/format.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.formatTokens = formatTokens;
+// Compact presentation only; never used for token accounting.
+function formatTokens(value) {
+    if (!Number.isSafeInteger(value) || value < 0)
+        return "—";
+    const units = ["", "K", "M", "B", "T"];
+    let unit = 0, scale = 1;
+    while (unit < units.length - 1 && value >= scale * 1000) {
+        unit++;
+        scale *= 1000;
+    }
+    if (unit === 0)
+        return String(value);
+    let rounded = Math.round(value / (scale / 100));
+    if (rounded >= 100000 && unit < units.length - 1) {
+        unit++;
+        scale *= 1000;
+        rounded = Math.round(value / (scale / 100));
+    }
+    return String(rounded / 100) + units[unit];
+}
+
+},
+"src/ui/polling.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createPolling = createPolling;
+const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
+// Browser-safe controller; embedded in the MCP HTML without external scripts.
+function createPolling({ send, snapshot, onTimeout, onResult, clock = globalThis, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS }) {
+    let connected = false, visible = true, suspended = false, interval = 0;
+    let timer, watchdog, pending, queued = false, nextId = 2;
+    const ready = () => connected && visible && !suspended;
+    function stop() {
+        if (timer !== undefined)
+            clock.clearInterval(timer);
+        timer = undefined;
+    }
+    function stopWatchdog() {
+        if (watchdog !== undefined)
+            clock.clearTimeout(watchdog);
+        watchdog = undefined;
+    }
+    function schedule() {
+        stop();
+        if (ready() && interval && !pending?.timedOut)
+            timer = clock.setInterval(() => { if (!pending)
+                refresh(); }, interval);
+    }
+    function refresh() {
+        queued = true;
+        if (!ready() || pending)
+            return;
+        queued = false;
+        const request = { id: nextId++, ...snapshot() };
+        pending = request;
+        watchdog = clock.setTimeout(() => {
+            request.timedOut = true;
+            stop();
+            onTimeout();
+        }, timeoutMs);
+        send(request);
+    }
+    return {
+        connect() {
+            if (connected)
+                return;
+            connected = true;
+            schedule();
+            refresh();
+        },
+        setInterval(ms) {
+            interval = ms;
+            schedule();
+            if (ms && ready())
+                refresh();
+        },
+        setVisible(value) {
+            if (visible === value)
+                return;
+            visible = value;
+            schedule();
+            if (ready() && (interval || queued))
+                refresh();
+        },
+        suspend() {
+            suspended = true;
+            stop();
+            stopWatchdog();
+        },
+        resume() {
+            if (!suspended)
+                return;
+            suspended = false;
+            if (pending) {
+                pending.timedOut = true;
+                onTimeout();
+            }
+            schedule();
+            if (ready() && (interval || queued))
+                refresh();
+        },
+        refresh,
+        receive(message) {
+            if (!pending || message.id !== pending.id)
+                return;
+            const request = pending;
+            pending = undefined;
+            stopWatchdog();
+            if (!suspended)
+                onResult(request, message);
+            schedule();
+            if (queued && ready())
+                refresh();
+        }
+    };
+}
+
+},
+"src/ui/usage-state.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createUsageState = createUsageState;
+// Pure dashboard state; safe to embed in the browser resource.
+function createUsageState() {
+    let previous = false;
+    function state(kind, message, data) {
+        return { kind, message, data, retain: previous };
+    }
+    return {
+        reset() {
+            previous = false;
+            return state("loading", "Loading…");
+        },
+        start() {
+            return previous ? state("refreshing", "Refreshing…") : state("loading", "Loading…");
+        },
+        fail(message = "Request failed") {
+            return state("error", previous ? message + " · showing previous data" : message);
+        },
+        receive(message) {
+            if (message?.error || message?.result?.isError)
+                return this.fail();
+            const data = message?.result?.structuredContent;
+            if (data?.available === false) {
+                previous = false;
+                return state("unavailable", "Usage data unavailable");
+            }
+            if (data?.available !== true || !Number.isFinite(data.total?.total) || data.total.total < 0 ||
+                !Array.isArray(data.buckets) || !data.buckets.length || !Array.isArray(data.agents) || !Array.isArray(data.models)) {
+                return this.fail("Invalid usage response");
+            }
+            previous = true;
+            const partial = data.coverage?.complete !== true ? " · partial coverage" : "";
+            return data.total.total === 0 ? state("empty", "No recorded usage" + partial, data) : state("ready", "Updated" + partial, data);
+        }
+    };
+}
+
+},
+"src/ui/execution-view.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+exports.createExecutionView = createExecutionView;
+const dom_mjs_1 = require("./dom.mjs");
+function createExecutionView(refresh) {
+    let agentId, generation, lineage, before, request, revision = 0;
+    const queue = [];
+    let rows = [];
+    const pendingDetails = new Set();
+    const expanded = new Set();
+    const details = new Map();
+    const failed = new Map();
+    function reset() {
+        generation = undefined;
+        lineage = undefined;
+        before = undefined;
+        rows = [];
+        details.clear();
+        expanded.clear();
+        pendingDetails.clear();
+        queue.length = 0;
+        request = undefined;
+        revision++;
+        render();
+    }
+    function render() {
+        const list = (0, dom_mjs_1.$)("executionRows");
+        const scrollTop = list.scrollTop;
+        list.replaceChildren();
+        for (const event of rows) {
+            const row = document.createElement("details");
+            const summary = document.createElement("summary");
+            summary.textContent = [event.title, event.timestamp, event.durationMs == null ? null : event.durationMs + " ms",
+                event.outputChars == null ? null : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.status].filter(Boolean).join(" · ");
+            row.append(summary);
+            const body = document.createElement("pre");
+            const detail = details.get(event.id);
+            body.textContent = detail ? detail.text : failed.has(event.id) ? "Detail unavailable" : "Loading…";
+            row.append(body);
+            if (failed.has(event.id) || detail?.nextOffset != null) {
+                const more = document.createElement("button");
+                more.textContent = failed.has(event.id) ? "Retry" : "Load more output";
+                more.onclick = () => { if (pendingDetails.has(event.id))
+                    return; const offset = failed.get(event.id) ?? detail?.nextOffset ?? 0; failed.delete(event.id); pendingDetails.add(event.id); queue.push({ kind: "detail", eventId: event.id, offset }); refresh(); };
+                row.append(more);
+            }
+            row.open = expanded.has(event.id);
+            row.ontoggle = () => {
+                if (row.open)
+                    expanded.add(event.id);
+                else
+                    expanded.delete(event.id);
+                if (row.open && !details.has(event.id) && !failed.has(event.id) && !pendingDetails.has(event.id)) {
+                    pendingDetails.add(event.id);
+                    queue.push({ kind: "detail", eventId: event.id, offset: 0 });
+                    refresh();
+                }
+            };
+            list.append(row);
+        }
+        list.scrollTop = scrollTop;
+        (0, dom_mjs_1.$)("executionOlder").hidden = before == null;
+    }
+    (0, dom_mjs_1.$)("executionAgent").onchange = () => {
+        agentId = (0, dom_mjs_1.$)("executionAgent").value;
+        reset();
+        request = { kind: "events" };
+        refresh();
+    };
+    (0, dom_mjs_1.$)("executionOlder").onclick = () => { request = { kind: "events", before }; refresh(); };
+    (0, dom_mjs_1.$)("executionRefresh").onclick = () => { request = { kind: "events" }; refresh(); };
+    return {
+        activate() { reset(); request = { kind: "agents" }; },
+        deactivate() { reset(); agentId = undefined; (0, dom_mjs_1.$)("executionAgent").replaceChildren(); },
+        snapshot() {
+            const next = request ?? queue.shift() ?? { kind: "events" };
+            request = undefined;
+            const { kind, ...args } = next;
+            return { execution: true, revision, kind, args: kind === "agents" ? {} : { ...args, ...(agentId ? { agentId } : {}),
+                    ...(generation && (kind === "detail" || args.before != null) ? { generation } : {}) } };
+        },
+        receive(req, message) {
+            if (req.revision !== revision)
+                return;
+            if (req.kind === "detail")
+                pendingDetails.delete(req.args.eventId);
+            const data = message.result?.structuredContent;
+            if (!data?.available) {
+                (0, dom_mjs_1.$)("executionStatus").textContent = data?.stale ? "History changed · refresh" : "Execution unavailable";
+                if (data?.stale) {
+                    reset();
+                    request = { kind: "events" };
+                    refresh();
+                }
+                else if (req.kind === "detail") {
+                    failed.set(req.args.eventId, req.args.offset ?? 0);
+                    render();
+                    if (queue.length)
+                        refresh();
+                }
+                return;
+            }
+            (0, dom_mjs_1.$)("executionStatus").textContent = data.gaps ? "Partial history" : "Local history";
+            if (req.kind === "agents") {
+                const select = (0, dom_mjs_1.$)("executionAgent");
+                select.replaceChildren();
+                for (const agent of data.agents) {
+                    const option = document.createElement("option");
+                    option.value = agent.id;
+                    option.textContent = agent.role + " · " + agent.id.slice(0, 8);
+                    select.append(option);
+                }
+                agentId = data.agents[0]?.id;
+                request = { kind: "events" };
+                refresh();
+                return;
+            }
+            if (req.kind === "events") {
+                if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
+                    details.clear();
+                    failed.clear();
+                    expanded.clear();
+                    pendingDetails.clear();
+                    queue.length = 0;
+                }
+                else if (generation === data.generation && req.args.before == null && rows.length && rows.at(-1)?.id === data.events.at(-1)?.id)
+                    return;
+                const sameLineage = lineage && lineage === data.lineage;
+                generation = data.generation;
+                lineage = data.lineage;
+                if (req.args.before != null)
+                    rows = [...data.events, ...rows];
+                else if (sameLineage && rows.length) {
+                    const incoming = new Map(data.events.map(event => [event.id, event]));
+                    const overlap = rows.some(event => incoming.has(event.id));
+                    const existing = new Set(rows.map(event => event.id));
+                    rows = overlap ? [...rows.map(event => incoming.get(event.id) ?? event), ...data.events.filter(event => !existing.has(event.id))] : data.events;
+                    if (overlap && rows.every(event => Number.isFinite(Date.parse(event.timestamp))))
+                        rows.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
+                }
+                else
+                    rows = data.events;
+                before = req.args.before != null ? data.nextBefore : (sameLineage ? Math.max(0, data.total - rows.length) || null : data.nextBefore);
+                if (data.total == null)
+                    before = data.nextBefore;
+                render();
+                return;
+            }
+            const event = data.event;
+            failed.delete(event.id);
+            const previous = details.get(event.id);
+            const prefix = req.args.offset ? previous?.text ?? "" : "";
+            details.set(event.id, { text: prefix + (event.text ?? ""), nextOffset: data.nextOffset });
+            render();
+            if (queue.length)
+                refresh();
+        }
+    };
+}
+
+},
+"src/ui/app.mjs": function(module, exports, require) {
+"use strict";
+Object.defineProperty(exports, "__esModule", { value: true });
+const execution_view_mjs_1 = require("./execution-view.mjs");
+const dom_mjs_1 = require("./dom.mjs");
+const renderer_mjs_1 = require("./renderer.mjs");
+const preferences_mjs_1 = require("./preferences.mjs");
+const polling_mjs_1 = require("./polling.mjs");
+const usage_state_mjs_1 = require("./usage-state.mjs");
+let executionActive = false;
+const executionView = (0, execution_view_mjs_1.createExecutionView)(() => refresh());
+let debug = false;
+let forceReload = false;
+let lastDebug = null;
+let filterRevision = 0;
+let displayedData = null;
+const usageState = (0, usage_state_mjs_1.createUsageState)();
+function applyState(state) {
+    const status = (0, dom_mjs_1.$)("status");
+    status.textContent = state.message;
+    status.dataset.state = state.kind;
+    if (state.data) {
+        try {
+            (0, renderer_mjs_1.render)(state.data);
+            displayedData = state.data;
+        }
+        catch {
+            displayedData = null;
+            (0, renderer_mjs_1.clear)();
+            usageState.reset();
+            applyState(usageState.fail("Invalid usage response"));
+            return;
+        }
+    }
+    else if (!state.retain) {
+        displayedData = null;
+        (0, renderer_mjs_1.clear)();
+    }
+    if (state.kind === "error" || state.kind === "refreshing")
+        (0, dom_mjs_1.$)("warning").hidden = true;
+}
+const polling = (0, polling_mjs_1.createPolling)({
+    snapshot() {
+        if (executionActive)
+            return executionView.snapshot();
+        const args = {
+            scope: (0, dom_mjs_1.$)("scope").value,
+            period: (0, dom_mjs_1.$)("period").value,
+            filterRevision,
+            ...(debug ? { debug: true } : {}),
+            ...(forceReload ? { fullReload: true } : {})
+        };
+        forceReload = false;
+        return args;
+    },
+    send({ id, filterRevision, ...args }) {
+        if (args.execution) {
+            window.parent.postMessage({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "execution_" + args.kind, arguments: args.args } }, "*");
+            return;
+        }
+        applyState(usageState.start());
+        window.parent.postMessage({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "usage_stats", arguments: args } }, "*");
+    },
+    onTimeout() {
+        if (executionActive) {
+            (0, dom_mjs_1.$)("executionStatus").textContent = "Request timed out";
+            return;
+        }
+        applyState(usageState.fail("Request timed out · reopen panel if needed"));
+    },
+    onResult(request, message) {
+        if (request.execution) {
+            if (executionActive)
+                executionView.receive(request, message);
+            return;
+        }
+        if (executionActive)
+            return;
+        if (debug && message.result?.structuredContent?.debug) {
+            lastDebug = message.result.structuredContent.debug;
+            console.log("[Codex Usage]", lastDebug);
+        }
+        if (request.filterRevision === filterRevision)
+            applyState(usageState.receive(message));
+    }
+});
+function switchView(active) {
+    if (executionActive === active)
+        return;
+    executionActive = active;
+    (0, dom_mjs_1.$)("usageView").hidden = active;
+    (0, dom_mjs_1.$)("executionView").hidden = !active;
+    (0, dom_mjs_1.$)("usageTab").setAttribute("aria-pressed", String(!active));
+    (0, dom_mjs_1.$)("executionTab").setAttribute("aria-pressed", String(active));
+    filterRevision++;
+    if (active)
+        executionView.activate();
+    else
+        executionView.deactivate();
+    refresh();
+}
+(0, dom_mjs_1.$)("usageTab").onclick = () => switchView(false);
+(0, dom_mjs_1.$)("executionTab").onclick = () => switchView(true);
+function refresh() {
+    polling.refresh();
+}
+window.codexUsage = Object.freeze({
+    debug: Object.freeze({
+        enable() { debug = true; refresh(); },
+        disable() { debug = false; lastDebug = null; },
+        stats() { return lastDebug ? JSON.parse(JSON.stringify(lastDebug)) : null; },
+        fullReload() { debug = true; forceReload = true; refresh(); }
+    })
+});
+(0, preferences_mjs_1.restorePreference)("scope");
+(0, preferences_mjs_1.restorePreference)("period");
+(0, preferences_mjs_1.restorePreference)("chartMode");
+(0, dom_mjs_1.$)("chartMode").onchange = () => {
+    (0, preferences_mjs_1.savePreference)("chartMode");
+    if (displayedData)
+        (0, renderer_mjs_1.render)(displayedData);
+};
+(0, dom_mjs_1.$)("scope").onchange = (0, dom_mjs_1.$)("period").onchange = () => {
+    (0, preferences_mjs_1.savePreference)("scope");
+    (0, preferences_mjs_1.savePreference)("period");
+    filterRevision++;
+    applyState(usageState.reset());
+    refresh();
+};
+(0, renderer_mjs_1.clear)();
+window.addEventListener("message", event => {
+    if (event.source !== window.parent || event.data?.jsonrpc !== "2.0")
+        return;
+    const message = event.data;
+    if (message.id === 1) {
+        if (message.error || !message.result) {
+            applyState(usageState.fail("Host unavailable"));
+            return;
+        }
+        window.parent.postMessage({ jsonrpc: "2.0", method: "ui/notifications/initialized" }, "*");
+        polling.connect();
+        return;
+    }
+    polling.receive(message);
+});
+const rate = (0, dom_mjs_1.$)("refreshRate");
+(0, preferences_mjs_1.restorePreference)("refreshRate", "refresh");
+function schedule() {
+    const ms = Number(rate.value);
+    (0, dom_mjs_1.$)("refreshLabel").textContent = ms ? rate.options[rate.selectedIndex].text + " refresh" : "Sleep";
+    polling.setInterval(ms);
+}
+rate.onchange = () => {
+    (0, preferences_mjs_1.savePreference)("refreshRate", "refresh");
+    schedule();
+};
+polling.setVisible(!document.hidden);
+schedule();
+document.addEventListener("visibilitychange", () => polling.setVisible(!document.hidden));
+window.addEventListener("pagehide", () => polling.suspend());
+window.addEventListener("pageshow", () => {
+    polling.setVisible(!document.hidden);
+    polling.resume();
+});
+window.parent.postMessage({
+    jsonrpc: "2.0",
+    id: 1,
+    method: "ui/initialize",
+    params: {
+        protocolVersion: "2026-01-26",
+        appInfo: { name: "Codex Usage", version: (0, dom_mjs_1.$)("version").dataset.version },
+        appCapabilities: {}
+    }
+}, "*");
+
+}};
+  const cache = Object.create(null);
+
+  function load(id) {
+    if (cache[id]) return cache[id].exports;
+    if (!Object.hasOwn(modules, id)) throw Error("Unknown UI module: " + id);
+    const module = { exports: {} };
+    cache[id] = module;
+    modules[id](module, module.exports, specifier => {
+      const path = new URL(specifier, "https://local.invalid/" + id).pathname.slice(1);
+      return load(path);
+    });
+    return module.exports;
+  }
+
+  load("src/ui/app.mjs");
+})();</script>
+</html>
