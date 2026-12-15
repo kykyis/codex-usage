@@ -2,6 +2,10 @@
 const str = value => typeof value === "string" ? value : null;
 const turnId = value => typeof value === "string" && value.trim() === value && value.length > 0 ? value : null;
 const number = value => Number.isFinite(value) ? value : null;
+export function processId(value) {
+  if (typeof value === "number") return Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
+  return typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value) && value.length <= 32 ? value : null;
+}
 const object = value => value !== null && typeof value === "object";
 
 export function outputText(value) {
@@ -59,15 +63,15 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     if (p.type === "message" && ["user", "assistant"].includes(p.role)) {
       event = { kind: "message", title: p.role, output: outputText(p.content) };
     } else if (["custom_tool_call", "function_call"].includes(p.type)) {
-      const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message)$/.test(str(p.name) ?? "");
+      const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message|followup_task)$/.test(str(p.name) ?? "");
       let raw = p.input ?? p.arguments;
-      if (p.type === "function_call" && typeof raw === "string") {
+      if ((p.type === "function_call" || agentMessage) && typeof raw === "string") {
         try { raw = JSON.parse(raw); } catch { /* retain original text */ }
       }
       const args = safeArguments(raw);
       if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) args.message = "[unavailable]";
       event = { kind: "call", title: p.name === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
-        toolName: str(p.name), callId: str(p.call_id), arguments: agentMessage && typeof args === "string" ? null : args,
+        toolName: str(p.name), callId: str(p.call_id), arguments: agentMessage && (!object(args) || Array.isArray(args)) ? null : args,
         status: str(p.status) };
       if (str(p.name)?.split(".").at(-1) === "wait") {
         let waitArgs = raw;
@@ -96,11 +100,26 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     } else if (item.type === "CommandExecution") {
       event = { ...timing, kind: "shell", title: "Shell command",
         arguments: { command: item.command ?? null, cwd: str(item.cwd) },
-        exitCode: number(item.exit_code), output: str(item.aggregated_output) };
+        processId: processId(item.process_id), exitCode: number(item.exit_code), output: str(item.aggregated_output) };
     } else if (item.type === "FileChange") {
       event = { ...timing, kind: "file_change", title: "File change",
         arguments: safeArguments(item.changes), stdoutLength:typeof item.stdout==="string"?item.stdout.length:null, stderrLength:typeof item.stderr==="string"?item.stderr.length:null, output: outputText([item.stdout, item.stderr]
           .filter(x => typeof x === "string").map(text => ({type:"text",text}))) };
+    } else if (item.type === "Extension" && item.kind === "web.search") {
+      const action=item.action;
+      const name=str(action?.type)??str(action?.kind);
+      const titles={search:"Web search",openPage:"Open web page",open_page:"Open web page",findInPage:"Find in web page",find_in_page:"Find in web page"};
+      const args={};
+      for(const key of ["query","url","pattern"])if(typeof action?.[key]==="string")args[key]=action[key];
+      if(Array.isArray(action?.queries))args.queries=action.queries.filter(x=>typeof x==="string");
+      if(!Object.keys(args).length&&typeof item.query==="string")args.query=item.query;
+      event={...timing,kind:"web",title:Object.hasOwn(titles,name)?titles[name]:"Web operation",arguments:args,
+        output:Array.isArray(item.results)?JSON.stringify(safeArguments(item.results)):null,outputFormat:"json"};
+    } else if (item.type === "CollabAgentToolCall") {
+      event={...timing,kind:"agent_operation",title:item.tool==="wait"?"Wait for agents":"Agent operation",
+        arguments:{tool:str(item.tool),senderThreadId:str(item.sender_thread_id),
+          receiverThreadIds:Array.isArray(item.receiver_thread_ids)?item.receiver_thread_ids.filter(x=>typeof x==="string"):[],
+          agentStates:object(item.agents_states)?Object.fromEntries(Object.entries(item.agents_states).map(([id,state])=>[id,typeof state==="string"?state:"[unavailable]"])):null}};
     } else if (item.type === "SubAgentActivity") {
       event = { ...timing, kind: "agent", title: str(item.kind) ?? "Agent activity",
         arguments: { agentPath: str(item.agent_path), agentThreadId: str(item.agent_thread_id),

@@ -1,0 +1,47 @@
+// Static evidence only. Unsupported JavaScript is deliberately ignored.
+import { processId } from "./execution-parser.mjs";
+
+export function staticProcessIds(source) {
+  if(typeof source!=="string" || source.length>32000 || /[\x60\\/]/.test(source))return [];
+  // Replace quoted strings with opaque tokens before matching executable syntax.
+  const tokens=source.match(/"[^"\r\n]*"|'[^'\r\n]*'|[A-Za-z_$][\w$]*|[0-9]+|[^\s]/g)??[];
+  const ids=new Set();
+  for(let i=0;i<tokens.length;i++){
+    if(tokens[i]!=="write_stdin" || tokens[i+1]!=="(" || tokens[i+2]!=="{")continue;
+    if(tokens[i-1]!=="." || tokens[i-2]!=="tools")continue;
+    let j=i+3, id=null, valid=true;
+    // Accept only flat literal argument objects, with no spreads or duplicate keys.
+    const keys=new Set();
+    while(j<tokens.length && tokens[j]!=="}"){
+      const key=tokens[j++].replace(/^["']|["']$/g,"");
+      if(!/^[A-Za-z_$][\w$]*$/.test(key)||keys.has(key)||tokens[j++]!==":"){valid=false;break;}
+      keys.add(key);
+      const value=tokens[j++];
+      if(!value || !/^(?:[0-9]+|true|false|null|"[^"]*"|'[^']*')$/.test(value)){valid=false;break;}
+      if(key==="session_id")id=processId(/^[0-9]+$/.test(value)?Number(value):value.replace(/^["']|["']$/g,""));
+      if(tokens[j]===",")j++;
+      else if(tokens[j]!=="}"){valid=false;break;}
+    }
+    if(valid && id!==null && tokens[j]==="}" && tokens[j+1]===")")ids.add(id);
+  }
+  return [...ids];
+}
+
+export function processReferences(events) {
+  const shells=new Map(), refs=new Map();
+  const key=(thread,id)=>JSON.stringify([thread,id]);
+  for(const event of events){
+    if(event.kind!=="shell"||event.processId==null)continue;
+    const k=key(event.threadId,event.processId);
+    shells.set(k,shells.has(k)?null:event);
+  }
+  for(const event of events){
+    if(event.kind!=="call"||event.toolName?.split(".").at(-1)!=="exec")continue;
+    const links=staticProcessIds(event.arguments).flatMap(id=>{
+      const target=shells.get(key(event.threadId,id));
+      return target?[{processId:id,eventId:target.id,provenance:"static_literal"}]:[];
+    });
+    if(links.length)refs.set(event.id,links);
+  }
+  return refs;
+}

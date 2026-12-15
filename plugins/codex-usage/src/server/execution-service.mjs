@@ -1,3 +1,5 @@
+import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
+import { processReferences } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
 import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readSessionLines } from "../collector/session-reader.mjs";
@@ -42,6 +44,14 @@ function agentLabel(header,meta){
   return nonemptyLabel(header?.agent_nickname)??nonemptyLabel(spawn?.agent_nickname)??nonemptyLabel(meta?.role);
 }
 
+export function resolveAgentTarget(target,allowed,files,agentPaths){
+  if(typeof target!=="string"||!target)return null;
+  if(uuid.test(target))return allowed.has(target)&&files.has(target)?target:null;
+  const matches=[...allowed].filter(id=>files.has(id)&&agentPaths.has(id)&&
+    (target.startsWith("/")?agentPaths.get(id)===target:agentPaths.get(id).split("/").at(-1)===target));
+  return matches.length===1?matches[0]:null;
+}
+
 export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
   const cache = createIdleResource(() => ({ snapshot: null, headers:new Map(), duplicate:null }));
   async function catalog(activeId, resource) {
@@ -56,6 +66,7 @@ export function createExecutionService({home, discover = discoverSessions, state
     }
     const parents=new Map(metadata.parents);
     const labels=new Map();
+    const agentPaths=new Map();
     const seen=new Set();
     for(const [id,candidates] of files){
       const evidence=[];
@@ -69,7 +80,7 @@ export function createExecutionService({home, discover = discoverSessions, state
             let header;
             await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true,maxDecodedBytes:2*1024*1024});
             const meta=extractSessionMetadata(header);
-            entry={key,meta,label:agentLabel(header,meta)};
+            entry={key,meta,label:agentLabel(header,meta),agentPath:nonemptyLabel(header?.agent_path)??nonemptyLabel(header?.source?.subagent?.thread_spawn?.agent_path)};
             if(fileSignature(file,await stat(file.path))!==key)continue;
             if(meta)resource.headers.set(file.path,entry);
           }
@@ -82,6 +93,8 @@ export function createExecutionService({home, discover = discoverSessions, state
       else if(explicit.size===1)parents.set(id,[...explicit][0]);
       const names=new Set(evidence.map(e=>e.label).filter(Boolean));
       if(names.size===1)labels.set(id,[...names][0]);
+      const paths=new Set(evidence.map(e=>e.agentPath).filter(Boolean));
+      if(paths.size===1)agentPaths.set(id,[...paths][0]);
     }
     for(const path of resource.headers.keys())if(!seen.has(path))resource.headers.delete(path);
     const allowed = new Set([activeId]);
@@ -93,14 +106,14 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (allowed.has(parent) && !allowed.has(child)) { allowed.add(child); changed = true; }
       }
     }
-    return {files, allowed, metadata, labels};
+    return {files, allowed, metadata, labels, agentPaths};
   }
 
   return {
     async read(kind, args, activeId) {
       if (!activeId || !uuid.test(activeId)) return {available:false};
       return cache.use(async resource => {
-        const {files,allowed,metadata,labels} = await catalog(activeId,resource);
+        const {files,allowed,metadata,labels,agentPaths} = await catalog(activeId,resource);
         if (kind === "agents") {
           return {available:files.has(activeId), agents:[...allowed].filter(id=>files.has(id))
             .map(id=>({id,role:id===activeId?"Root":labels.get(id) ?? nonemptyLabel(metadata.threads.get(id)?.agent_role) ?? "Subagent"}))};
@@ -173,6 +186,8 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (kind === "detail") {
           const event = snapshot.events.find(e=>e.id===args.eventId);
           if (!event) return {available:false};
+          snapshot.processReferences ??= processReferences(snapshot.events);
+          const references=snapshot.processReferences.get(event.id);
           const output = event.output;
           const argumentText = typeof event.arguments === "string" ? event.arguments : event.arguments == null ? "" : JSON.stringify(event.arguments,null,2);
           const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
@@ -181,9 +196,11 @@ export function createExecutionService({home, discover = discoverSessions, state
           let end = Math.min(start+limit,text.length);
           if (end < text.length && /[\uD800-\uDBFF]/.test(text[end-1])) end--;
           if (start > text.length) return {available:false};
-          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
+          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(["agent_operation","call"].includes(event.kind)?{agentTargets:[...new Set(event.kind==="agent_operation"?event.arguments?.receiverThreadIds??[]:["followup_task","send_message"].includes(event.toolName?.split(".").at(-1))?[event.arguments?.target]:[])].map(target=>event.kind==="agent_operation"?(allowed.has(target)&&files.has(target)?target:null):resolveAgentTarget(target,allowed,files,agentPaths)).filter(Boolean)}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
             nextOffset:end<text.length?end:null};
         }
+        snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
+        const terminalMetadata=args.parentId?{}:{observedSessions:snapshot.observedSessions,terminalOmitted:snapshot.terminalSessions?.omitted??null,terminalPollingUnavailable:snapshot.terminalSessions?.pollingUnavailable??null};
         const hasArguments=value=>value!=null && (typeof value!=="string" || value.length>0);
         if(args.view==="grouped") {
           if(!snapshot.grouped) {
@@ -202,19 +219,24 @@ export function createExecutionService({home, discover = discoverSessions, state
           }
           const {groupMap,relations,children,roots}=snapshot.grouped;
           if(args.parentId&&!groupMap.has(args.parentId))return {available:false};
+          const targetParent=args.targetId?relations.get(args.targetId)?.parentId:undefined;
           const source=args.parentId?(children.get(args.parentId)??[]):roots;
-          const end=Math.min(args.before??source.length,source.length);
+          const targetIndex=args.targetId?source.findIndex(e=>e.id===(args.parentId?args.targetId:targetParent??args.targetId)):-1;
+          if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
+          const end=Math.min(args.targetId?targetIndex+1:args.before??source.length,source.length);
           const start=Math.max(0,end-(args.limit??100));
           const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
             const group=groupMap.get(event.id);
-            return {...event,hasArguments:hasArguments(details),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).map(child=>child.kind))]}}:{})};
+            return {...event,hasArguments:hasArguments(details),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).flatMap(child=>child.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))?["call","agent_operation"]:[child.kind]))]}}:{})};
           });
-          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,gaps:snapshot.gaps};
+          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,...terminalMetadata,gaps:snapshot.gaps,...(args.targetId?{targetParent}: {})};
         }
-        const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
+        const targetIndex=args.targetId?snapshot.events.findIndex(e=>e.id===args.targetId):-1;
+        if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
+        const end = Math.min(args.targetId?targetIndex+1:args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));
         const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>({...event,hasArguments:hasArguments(details)}));
-        return {available:true,generation:snapshot.generation,lineage:snapshot.lineage,events,nextBefore:start||null,total:snapshot.events.length,gaps:snapshot.gaps};
+        return {available:true,generation:snapshot.generation,lineage:snapshot.lineage,events,nextBefore:start||null,total:snapshot.events.length,...terminalMetadata,gaps:snapshot.gaps};
       });
     },
     dispose() { cache.dispose(); }

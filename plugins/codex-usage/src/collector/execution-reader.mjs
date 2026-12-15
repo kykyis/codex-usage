@@ -1,9 +1,11 @@
+import { observeTerminalSessions } from "./execution-terminal-sessions.mjs";
 import { readSessionLines } from "./session-reader.mjs";
 import { parseExecutionRecord, linkExecutionCalls } from "./execution-parser.mjs";
 import { extractSessionMetadata } from "./session-metadata.mjs";
 
 // Internal file descriptor from allowlisted discovery only.
 export async function readExecutionSession(file, expectedThreadId, previous, {maxBytes=128*1024*1024,onBytes=()=>{}}={}) {
+  let terminalSessions=previous?.terminalSessions??null;
   let metadata = previous?.metadata ?? null;
   let ordinal = previous?.ordinal ?? 0;
   let gaps = previous?.gaps ?? 0;
@@ -23,6 +25,7 @@ export async function readExecutionSession(file, expectedThreadId, previous, {ma
       if (metadata.id !== expectedThreadId) throw new Error("Unexpected session identity");
       return;
     }
+    terminalSessions=observeTerminalSessions(terminalSessions,record,ordinal);
     const event = parseExecutionRecord(record, ordinal, expectedThreadId);
     if (event) events.push(event);
   }, previous ? {offset:previous.offset} : undefined,onBytes,{maxDecodedBytes:maxBytes});
@@ -30,11 +33,11 @@ export async function readExecutionSession(file, expectedThreadId, previous, {ma
   // Unknown timestamps retain their recorded position relative to each other.
   // Sort known timestamps without inventing timestamps for unknown records.
   const appended=events.slice(previousCount);
-  if(previous && appended.length===0)return {metadata,events:previous.events,offset,gaps,ordinal,decodedBytes};
+  if(previous && appended.length===0)return {terminalSessions,metadata,events:previous.events,offset,gaps,ordinal,decodedBytes};
   // Reuse immutable event objects; only linked outputs need a new object.
   const known = events.filter(e => Number.isFinite(Date.parse(e.timestamp)));
   known.sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
   let index = 0;
   const ordered = events.map(e => Number.isFinite(Date.parse(e.timestamp)) ? known[index++] : e);
-  return { metadata, events: linkExecutionCalls(ordered), offset, gaps, ordinal, decodedBytes };
+  return { terminalSessions,metadata, events: linkExecutionCalls(ordered), offset, gaps, ordinal, decodedBytes };
 }
