@@ -130,3 +130,6 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-code pre { white-space:pre-wrap; overflow-wrap:anywhere; max-height:320px; overflow:auto; font:11px/1.5 ui-monospace,monospace; margin:8px 0 0; }
 .execution-code pre[data-wrap=false] { white-space:pre; overflow-wrap:normal; }
 .execution-code .row { flex-wrap:wrap; }
+
+#executionOlderBottom { width:100%; margin-top:8px; }
+#executionOrder { flex-shrink:0; font-size:11px; }

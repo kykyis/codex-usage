@@ -2,6 +2,8 @@ import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
 export function createExecutionView(refresh) {
+  let newestFirst=true;
+  try { newestFirst=localStorage.getItem("codexUsage.executionOrder")!=="oldest"; } catch {}
   let agentId, generation, lineage, before, request, revision=0;
   const queue=[];
   let rows=[];
@@ -16,14 +18,17 @@ export function createExecutionView(refresh) {
   function render() {
     const list=$("executionRows");
     const scrollTop=list.scrollTop;
+    const anchor=Array.from(list.children).find(el=>el.dataset.eventId && el.getBoundingClientRect?.().bottom>0);
+    const anchorTop=anchor?.getBoundingClientRect?.().top;
+    const keepAnchor=anchorTop!=null && (window.scrollY??0)>0;
     list.replaceChildren();
     let lastMinute;
-    for (const event of rows) {
+    for (const event of newestFirst?[...rows].reverse():rows) {
       const filter=$("executionFilter").value;
       if(filter && filter!=="all" && event.kind!==filter)continue;
       const time=eventTime(event.timestamp);
       if(time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
-      const row=document.createElement("details");
+      const row=document.createElement("details");row.dataset.eventId=event.id;
       const summary=document.createElement("summary");
       const heading=document.createElement("span");heading.className="execution-heading";
       const icon=eventIcon(event);if(icon)heading.append(icon);
@@ -48,13 +53,17 @@ export function createExecutionView(refresh) {
       list.append(row);
     }
     list.scrollTop=scrollTop;
-    $("executionOlder").hidden=before==null;
+    $("executionOlder").hidden=before==null||newestFirst;
+    $("executionOlderBottom").hidden=before==null||!newestFirst;
+    $("executionOrder").textContent=newestFirst?"Newest first":"Oldest first";
+    if(keepAnchor){const next=Array.from(list.children).find(el=>el.dataset.eventId===anchor.dataset.eventId);if(next)window.scrollBy?.(0,next.getBoundingClientRect().top-anchorTop);}
   }
   $("executionFilter").onchange=render;
   $("executionAgent").onchange=()=>{
     agentId=$("executionAgent").value; reset(); request={kind:"events"}; refresh();
   };
-  $("executionOlder").onclick=()=>{request={kind:"events",before};refresh();};
+  $("executionOrder").onclick=()=>{newestFirst=!newestFirst;try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}render();};
+  $("executionOlderBottom").onclick=$("executionOlder").onclick=()=>{request={kind:"events",before};refresh();};
   $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
   return {
     activate(){reset();request={kind:"agents"};},
