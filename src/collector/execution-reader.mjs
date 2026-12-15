@@ -8,7 +8,8 @@ export async function readExecutionSession(file, expectedThreadId, previous, {ma
   let ordinal = previous?.ordinal ?? 0;
   let gaps = previous?.gaps ?? 0;
   let decodedBytes=previous?.decodedBytes??0;
-  const events = previous ? previous.events.map(({relatedEventId,...event})=>event.kind==="call_output"?{...event,title:"Tool call output"}:event) : [];
+  const events = previous ? previous.events.slice() : [];
+  const previousCount=events.length;
   const offset = await readSessionLines(file, line => {
     ordinal++;
     decodedBytes+=Buffer.byteLength(line)+1;
@@ -28,6 +29,9 @@ export async function readExecutionSession(file, expectedThreadId, previous, {ma
   if (!metadata || metadata.id !== expectedThreadId) throw new Error("Missing session identity");
   // Unknown timestamps retain their recorded position relative to each other.
   // Sort known timestamps without inventing timestamps for unknown records.
+  const appended=events.slice(previousCount);
+  if(previous && appended.length===0)return {metadata,events:previous.events,offset,gaps,ordinal,decodedBytes};
+  // Reuse immutable event objects; only linked outputs need a new object.
   const known = events.filter(e => Number.isFinite(Date.parse(e.timestamp)));
   known.sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
   let index = 0;

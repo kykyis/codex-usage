@@ -107,8 +107,10 @@ export function linkExecutionCalls(events) {
     if (event.kind !== "call_output" || !event.callId) return event;
     const key = JSON.stringify([event.threadId, event.callId]);
     const call = calls.get(key);
-    if (!call || outputs.get(key) !== event) return event;
-    return { ...event, relatedEventId: call.id,
-      title: call.title === "Grouped tool call" ? "Group output" : event.title };
+    const linked=call && outputs.get(key)===event;
+    const title=linked && call.title==="Grouped tool call"?"Group output":"Tool call output";
+    const relatedEventId=linked?call.id:undefined;
+    if(event.relatedEventId===relatedEventId && event.title===title)return event;
+    return {...event,relatedEventId,title};
   });
 }
