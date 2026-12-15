@@ -87,3 +87,25 @@ test("late append invalidates lineage and old cursors",async()=>{
     assert.deepEqual([...older.events,...latest.events].map(e=>e.timestamp),[1,2,3].map(n=>"2026-12-15T00:00:0"+n+"Z"));
   }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("grouped pagination uses full history and bounded child pages",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-grouped-"));
+ const id="00000000-0000-0000-0000-000000000001";
+ const path=join(root,"rollout-"+id+".jsonl");
+ const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ const ts=n=>new Date(n).toISOString();
+ try {
+  await writeFile(path,[{type:"session_meta",payload:{id}},
+   {type:"response_item",timestamp:ts(0),payload:{type:"custom_tool_call",name:"exec",call_id:"c",input:"text('ok')"}},
+   {type:"event_msg",timestamp:ts(20),payload:{type:"item_completed",started_at_ms:10,completed_at_ms:20,item:{type:"CommandExecution",id:"exec-1",aggregated_output:"ok"}}},
+   {type:"response_item",timestamp:ts(30),payload:{type:"custom_tool_call_output",call_id:"c",output:"Script completed"}}].map(JSON.stringify).join("\n")+"\n");
+  const page=await service.read("events",{view:"grouped",limit:1},id);
+  assert.equal(page.total,1);
+  assert.equal(page.events[0].group.childCount,2);
+  const child=await service.read("events",{view:"grouped",parentId:page.events[0].id,limit:1,generation:page.generation},id);
+  assert.equal(child.total,2);
+  assert.equal(child.nextBefore,1);
+  assert.equal(child.events[0].relation,"exact_call");
+  assert.equal((await service.read("events",{},id)).total,3);
+ } finally {service.dispose();await rm(root,{recursive:true,force:true});}
+});
