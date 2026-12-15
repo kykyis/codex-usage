@@ -23,6 +23,10 @@ export function eventIcon(event){
   svg.append(path);span.append(svg);return span;
 }
 export function eventTitle(event){
+  if(event.kind==="call"){
+    const labels={spawn_agent:"Spawn agent",followup_task:"Follow up agent",send_message:"Send agent message",list_agent_models:"List agent models"};
+    const name=event.toolName?.split(".").at(-1);if(Object.hasOwn(labels,name))return labels[name];
+  }
   if(event.kind==="agent")return "Subagent "+(event.title==="completed"?"completed":event.title==="spawned"?"spawned":event.title??"activity");
   if(event.kind==="message")return event.title==="user"?"User":event.title==="assistant"?"Assistant":event.title;
   return event.title==="Group output"?"Script response":event.title??"Event";

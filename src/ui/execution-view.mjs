@@ -52,7 +52,7 @@ export function createExecutionView(refresh) {
     let lastMinute;
     function renderEvent(event,container,nested=false) {
       const filter=$("executionFilter").value;
-      if(filter && filter!=="all" && event.kind!==filter && !event.group?.childKinds?.includes(filter))return;
+      if(filter && filter!=="all" && event.kind!==filter && !(filter==="agent_operation"&&event.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(event.toolName?.split(".").at(-1))) && !event.group?.childKinds?.includes(filter))return;
       const time=eventTime(event.timestamp);
       if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
       const empty=!event.group && event.outputChars===0 && event.hasArguments===false;
@@ -95,6 +95,11 @@ export function createExecutionView(refresh) {
           request={kind:"events",targetId:jumpTarget};refresh();
         };
         detailRow.append(jump);
+      }
+      for(const target of detail?.agentTargets??[]){
+        const agent=agents.find(a=>a.id===target);
+        if(!agent)continue;
+        const jump=document.createElement("button");jump.textContent="Open "+agent.role;jump.onclick=()=>selectAgent(target);detailRow.append(jump);
       }
       if(detail?.agentThreadId && agents.some(agent=>agent.id===detail.agentThreadId)){
         const jump=document.createElement("button");jump.textContent="Open "+(detail.agentPath??"subagent");jump.onclick=()=>selectAgent(detail.agentThreadId);detailRow.append(jump);
