@@ -31,7 +31,7 @@ test("actual MCP entrypoint preserves wire contract and rejects invalid requests
   assert.equal(replies.length, 13);
   const reply = id => replies.find(r => r.id === id);
   assert.equal(reply(1).result.protocolVersion, "2025-11-25");
-  assert.deepEqual(reply(2).result.tools.map(t => t.name), ["usage_probe", "usage_stats"]);
+  assert.deepEqual(reply(2).result.tools.map(t => t.name), ["usage_probe", "usage_stats", "execution_agents", "execution_events", "execution_detail"]);
   assert.ok(reply(2).result.tools.every(t => t._meta.ui.visibility.includes("app")));
   assert.equal(reply(3).result.resources[0].uri, "ui://codex-usage/probe");
   assert.equal(reply(4).error.code, -32602);

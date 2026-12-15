@@ -59,11 +59,11 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (kind === "detail") {
           const event = snapshot.events.find(e=>e.id===args.eventId);
           if (!event) return {available:false};
-          const output = event.output ?? "";
+          const output = event.output;
           const start = args.offset ?? 0;
           const limit = 16000;
-          return {available:true, generation:snapshot.generation, event:{...event,output:output.slice(start,start+limit)},
-            nextOffset:start+limit<output.length?start+limit:null};
+          return {available:true, generation:snapshot.generation, event:{...event,output:output?.slice(start,start+limit) ?? null},
+            nextOffset:start+limit<(output?.length??0)?start+limit:null};
         }
         const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));

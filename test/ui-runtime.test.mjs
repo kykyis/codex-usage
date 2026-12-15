@@ -39,7 +39,7 @@ function fixture() {
     const node = nodes.get(match[1]);
     node.options = [...match[2].matchAll(/<option value="([^"]+)"( selected)?>([^<]+)<\/option>/g)]
       .map(m => ({ value: m[1], selected: !!m[2], text: m[3] }));
-    node.value = (node.options.find(o => o.selected) ?? node.options[0]).value;
+    node.value = (node.options.find(o => o.selected) ?? node.options[0])?.value ?? "";
     Object.defineProperty(node, "selectedIndex", { get() { return this.options.findIndex(o => o.value === this.value); } });
   }
 

@@ -1,0 +1,26 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createExecutionService } from "../src/server/execution-service.mjs";
+
+test("execution service pages selected history and denies unrelated agents", async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-service-"));
+  const id="00000000-0000-0000-0000-000000000001";
+  const path=join(root,"rollout-"+id+".jsonl");
+  const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+  try {
+    await writeFile(path,[{type:"session_meta",payload:{id}},
+      {type:"response_item",payload:{type:"custom_tool_call",name:"exec",call_id:"c",input:"text('ok')"}},
+      {type:"response_item",payload:{type:"custom_tool_call_output",call_id:"c",output:"ok"}}].map(JSON.stringify).join("\n")+"\n");
+    const page=await service.read("events",{limit:1},id);
+    assert.equal(page.events[0].title,"Group output");
+    assert.equal(page.events[0].output,undefined);
+    assert.equal(page.nextBefore,1);
+    const detail=await service.read("detail",{eventId:page.events[0].id,generation:page.generation},id);
+    assert.equal(detail.event.output,"ok");
+    assert.equal((await service.read("events",{agentId:"other"},id)).available,false);
+    assert.equal((await service.read("events",{generation:"wrong"},id)).stale,true);
+  } finally {service.dispose();await rm(root,{recursive:true,force:true});}
+});

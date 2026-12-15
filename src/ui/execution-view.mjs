@@ -3,9 +3,10 @@ import { $ } from "./dom.mjs";
 export function createExecutionView(refresh) {
   let agentId, generation, before, request, revision=0;
   let rows=[];
+  const expanded=new Set();
   const details=new Map();
   function reset() {
-    generation=undefined; before=undefined; rows=[]; details.clear();
+    generation=undefined; before=undefined; rows=[]; details.clear(); expanded.clear();
     revision++; render();
   }
   function render() {
@@ -27,8 +28,9 @@ export function createExecutionView(refresh) {
         more.onclick=()=>{request={kind:"detail",eventId:event.id,offset:detail.nextOffset};refresh();};
         row.append(more);
       }
-      row.open=!!detail;
+      row.open=expanded.has(event.id);
       row.ontoggle=()=>{
+        if(row.open)expanded.add(event.id);else expanded.delete(event.id);
         if(row.open&&!details.has(event.id)) {request={kind:"detail",eventId:event.id,offset:0};refresh();}
       };
       list.append(row);
@@ -65,7 +67,7 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation)details.clear();
+        if(generation!==data.generation){details.clear();expanded.clear();}
         generation=data.generation;
         rows=req.args.before!=null?[...data.events,...rows]:data.events;
         before=data.nextBefore;render();return;
