@@ -68,7 +68,14 @@ export function groupExecution(events) {
     if(!byThread.has(g.threadId))byThread.set(g.threadId,[]);
     byThread.get(g.threadId).push(g);
   }
-  for(const e of operations) {
+  // Sweep starts in chronological order; retain only intervals within grace.
+  const activeByThread=new Map();
+  for(const [thread,list] of byThread) {
+    list.sort((a,b)=>a.start-b.start);
+    activeByThread.set(thread,{list,index:0,active:[]});
+  }
+  const sortedOperations=operations.slice().sort((a,b)=>(a.startedAt??Infinity)-(b.startedAt??Infinity));
+  for(const e of sortedOperations) {
     const k=key(e.threadId,e.itemId);
     const direct=e.itemId&&items.get(k)===e?calls.get(k):null;
     if(direct&&!["exec","wait"].includes(name(direct))) {
@@ -76,7 +83,16 @@ export function groupExecution(events) {
       continue;
     }
     const start=e.startedAt;
-    const candidates=valid(start)?byThread.get(e.threadId)??[]:[];
+    const cursor=activeByThread.get(e.threadId);
+    let candidates=[];
+    if(valid(start)&&cursor) {
+      cursor.active=cursor.active.filter(g=>g.end+100>=start);
+      while(cursor.index<cursor.list.length&&cursor.list[cursor.index].start<=start) {
+        const group=cursor.list[cursor.index++];
+        if(group.end+100>=start)cursor.active.push(group);
+      }
+      candidates=cursor.active;
+    }
     const full=candidates.filter(g=>g.start<=start&&start<=g.end);
     let matches=full,relation="inferred_cell";
     if(full.length>1) {
