@@ -205,16 +205,21 @@ export function createExecutionService({home, discover = discoverSessions, state
           }
           const {groupMap,relations,children,roots}=snapshot.grouped;
           if(args.parentId&&!groupMap.has(args.parentId))return {available:false};
+          const targetParent=args.targetId?relations.get(args.targetId)?.parentId:undefined;
           const source=args.parentId?(children.get(args.parentId)??[]):roots;
-          const end=Math.min(args.before??source.length,source.length);
+          const targetIndex=args.targetId?source.findIndex(e=>e.id===(args.parentId?args.targetId:targetParent??args.targetId)):-1;
+          if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
+          const end=Math.min(args.targetId?targetIndex+1:args.before??source.length,source.length);
           const start=Math.max(0,end-(args.limit??100));
           const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
             const group=groupMap.get(event.id);
             return {...event,hasArguments:hasArguments(details),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).map(child=>child.kind))]}}:{})};
           });
-          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,gaps:snapshot.gaps};
+          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,gaps:snapshot.gaps,...(args.targetId?{targetParent}: {})};
         }
-        const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
+        const targetIndex=args.targetId?snapshot.events.findIndex(e=>e.id===args.targetId):-1;
+        if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
+        const end = Math.min(args.targetId?targetIndex+1:args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));
         const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>({...event,hasArguments:hasArguments(details)}));
         return {available:true,generation:snapshot.generation,lineage:snapshot.lineage,events,nextBefore:start||null,total:snapshot.events.length,gaps:snapshot.gaps};

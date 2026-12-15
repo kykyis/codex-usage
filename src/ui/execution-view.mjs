@@ -13,6 +13,7 @@ export function createExecutionView(refresh) {
   let agentId, generation, lineage, sourceLineage, before, request, revision=0;
   const queue=[];
   let rows=[];
+  let jumpTarget;
   let agents=[];
   const blockPreferences=new Map();
   const renderedDetails=new Map();
@@ -23,7 +24,7 @@ export function createExecutionView(refresh) {
   const failed=new Map();
   function reset() {
     childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
-    restoreRootCount=0;restoreChildCounts.clear();
+    jumpTarget=undefined;restoreRootCount=0;restoreChildCounts.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -70,6 +71,15 @@ export function createExecutionView(refresh) {
       }
       if(event.kind==="shell" && (event.processId!=null||event.exitCode!=null)){
         const metadata=document.createElement("small");metadata.textContent=[event.processId!=null?"Process ID: "+event.processId:null,event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");detailRow.append(metadata);
+      }
+      for(const reference of detail?.processReferences??[]){
+        const jump=document.createElement("button");jump.textContent="References process #"+reference.processId;
+        jump.onclick=()=>{
+          jumpTarget=reference.eventId;
+          $("executionFilter").value="all";
+          request={kind:"events",targetId:jumpTarget};refresh();
+        };
+        detailRow.append(jump);
       }
       if(detail?.agentThreadId && agents.some(agent=>agent.id===detail.agentThreadId)){
         const jump=document.createElement("button");jump.textContent="Open "+(detail.agentPath??"subagent");jump.onclick=()=>selectAgent(detail.agentThreadId);detailRow.append(jump);
@@ -136,7 +146,7 @@ export function createExecutionView(refresh) {
       const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,...args}=next;
       return {execution:true,revision,kind,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
-        ...(kind==="events"&&grouped?{view:"grouped"}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId)?{generation}:{})}};
+        ...(kind==="events"&&grouped?{view:"grouped"}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId||args.targetId)?{generation}:{})}};
     },
     receive(req,message){
       if(req.revision!==revision)return;
@@ -145,6 +155,7 @@ export function createExecutionView(refresh) {
       if(req.args.parentId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
       if(!data?.available){
+        if(req.args.targetId){jumpTarget=undefined;$("executionStatus").textContent="Target unavailable · refresh history";return;}
         $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
         if(data?.stale){
           if(!grouped)reset();
@@ -164,6 +175,26 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
+        if(req.args.targetId){
+          if(req.args.targetId!==jumpTarget)return;
+          if(req.args.parentId){
+            childPages.set(req.args.parentId,{events:data.events,before:data.nextBefore});
+          }else{
+            rows=data.events;before=data.nextBefore;childPages.clear();
+            restoreRootCount=0;restoreChildCounts.clear();
+            if(data.targetParent){
+              expanded.add(data.targetParent);
+              request={kind:"events",parentId:data.targetParent,targetId:jumpTarget};render();refresh();return;
+            }
+          }
+          expanded.add(jumpTarget);
+          const target=jumpTarget;jumpTarget=undefined;
+          render();
+          const node=$("executionRows").querySelector?.('[data-event-id="'+target+'"]');
+          node?.scrollIntoView?.({block:"center"});
+          loadDetail(target);
+          return;
+        }
         if(req.args.parentId){
           if(data.generation!==generation)return;
           const old=childPages.get(req.args.parentId);

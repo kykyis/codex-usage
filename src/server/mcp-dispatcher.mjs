@@ -36,7 +36,7 @@ const executionTools = ["agents","events","detail"].map(kind => ({
   name: "execution_" + kind, description: "Read local execution " + kind,
   inputSchema: {type:"object",properties:kind==="agents"?{}:{
     agentId:{type:"string"},generation:{type:"string"},
-    ...(kind==="events"?{before:{type:"integer",minimum:0},limit:{type:"integer",minimum:1,maximum:200},view:{type:"string",enum:["grouped","timeline"]},parentId:{type:"string"}}:
+    ...(kind==="events"?{before:{type:"integer",minimum:0},limit:{type:"integer",minimum:1,maximum:200},view:{type:"string",enum:["grouped","timeline"]},parentId:{type:"string"},targetId:{type:"string"}}:
       {eventId:{type:"string"},offset:{type:"integer",minimum:0}})
   },required:kind==="detail"?["eventId","generation"]:[],additionalProperties:false},
   annotations:{readOnlyHint:true},_meta:{ui:{visibility:["app"]}}
