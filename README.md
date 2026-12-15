@@ -72,3 +72,7 @@ node scripts/smoke-package.mjs
 
 See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md). Releases are published from matching stable `vX.Y.Z` tags after checks and desktop acceptance.
 
+
+## Execution view (in development)
+
+The Execution tab displays a flat timeline of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. No inferred nesting or script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).

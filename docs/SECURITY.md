@@ -31,3 +31,9 @@ Debug responses contain scan and lifecycle metrics, not raw conversation content
 ## Development rules
 
 Document new read paths, writes, subprocesses or network behavior here and in the README. Validate external data and keep conversation bodies and secrets out of logs and persisted state. Development tooling and CI may access package registries and GitHub; these are not plugin runtime network operations.
+
+## Execution view
+
+Execution is opt-in via the panel tab. It reads saved user/assistant messages, tool arguments and outputs, command results, file changes and agent activity from the selected rollout. Header metadata is read for agent discovery. Hidden reasoning and system/developer messages are not displayed. Encrypted agent message bodies are unavailable. Tool output can contain secrets: this is a local inspection feature, not a general-purpose secret redactor.
+
+Execution endpoints accept thread/event identifiers and bounded pagination parameters, not paths. The selected agent must be the host thread or an explicitly linked descendant. Detail text is rendered as text, never executed. No raw bodies are persisted or included in diagnostic summaries. The selected snapshot is process-local and idle-evicted. Append detection uses bounded fingerprints, not complete integrity verification.

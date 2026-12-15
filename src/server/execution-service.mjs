@@ -103,6 +103,11 @@ export function createExecutionService({home, discover = discoverSessions, state
           const append= snapshot?.id===id && snapshot.identity===identity &&
             !file.path.endsWith(".zst") && info.size>snapshot.size &&
             snapshot.fingerprint && snapshot.fingerprint===await fingerprint(file,snapshot.offset);
+          // Avoid retaining arbitrarily large selected histories in the panel process.
+          if(info.size>128*1024*1024 || file.path.endsWith(".zst") && info.size>16*1024*1024){
+            resource.snapshot=null;
+            return {available:false,reason:"Session exceeds execution read limit"};
+          }
           const result = await read(file,id,append?snapshot:undefined);
           const after=await stat(file.path);
           if(after.dev!==info.dev||after.ino!==info.ino||after.size!==info.size||after.mtimeMs!==info.mtimeMs||after.ctimeMs!==info.ctimeMs)
