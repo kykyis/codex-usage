@@ -78,3 +78,11 @@ test("structured MCP output excludes explicit ciphertext fields",()=>{
  const event=parse("event_msg",{type:"item_completed",item:{type:"McpToolCall",result:{structuredContent:{nested:{ciphertext:"secret",encrypted_content:"hidden"},count:2}}}});
  assert.deepEqual(JSON.parse(event.output),{nested:{ciphertext:"[encrypted]",encrypted_content:"[encrypted]"},count:2});
 });
+
+test("file change keeps exact stdout and stderr boundaries",()=>{
+  const event=parseExecutionRecord({type:"event_msg",payload:{type:"item_completed",item:{type:"FileChange",stdout:"😀",stderr:"error"}}},1,"root");
+  assert.equal(event.stdoutLength,2);
+  assert.equal(event.stderrLength,5);
+  assert.equal(event.output,"😀error");
+  assert.equal(event.outputChars,6);
+});

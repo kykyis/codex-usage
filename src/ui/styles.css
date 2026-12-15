@@ -139,3 +139,7 @@ details[open] .execution-heading::before { content:"⌄"; }
 .syntax-number { color:#0369a1; }
 .syntax-comment { color:var(--muted); }
 @media (prefers-color-scheme:dark) { .syntax-string {color:#86efac;} .syntax-keyword {color:#c084fc;} .syntax-number {color:#7dd3fc;} }
+
+.execution-code pre { counter-reset:source-line; }
+.syntax-line { display:block; min-height:1.5em; padding-left:3.2em; position:relative; }
+.syntax-line::before { counter-increment:source-line; content:counter(source-line); position:absolute; left:0; width:2.5em; text-align:right; color:var(--muted); user-select:none; }

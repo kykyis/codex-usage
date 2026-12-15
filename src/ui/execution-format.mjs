@@ -36,7 +36,14 @@ function codeBlock(labelText,text,loaded,language,preferences={}){
     if(language==="json"||language==="js"){
       const toggle=document.createElement("button");toggle.textContent="Formatted";let formatted=preferences.formatted!==false;toggle.textContent=formatted?"Formatted":"Raw";
       const paint=()=>{pre.replaceChildren();if(!formatted){pre.textContent=text;return;}let source=text;if(language==="json"){try{source=JSON.stringify(JSON.parse(text),null,2);}catch{}}
-        for(const token of tokenize(source)){const span=document.createElement("span");span.className=token.kind?"syntax-"+token.kind:"";span.textContent=token.text;pre.append(span);}
+        let line=document.createElement("span");line.className="syntax-line";pre.append(line);
+        for(const token of tokenize(source)){
+          const parts=token.text.split("\n");
+          for(let i=0;i<parts.length;i++){
+            if(i){line=document.createElement("span");line.className="syntax-line";pre.append(line);}
+            const span=document.createElement("span");span.className=token.kind?"syntax-"+token.kind:"";span.textContent=parts[i];line.append(span);
+          }
+        }
       };
       toggle.onclick=()=>{formatted=!formatted;preferences.formatted=formatted;toggle.textContent=formatted?"Formatted":"Raw";paint();};bar.append(toggle);paint();
     }
@@ -69,7 +76,14 @@ export function detailBlock(event,text,loaded,detail,preferences=new Map()){
     if(typeof shell?.command==="string"){container.append(block("Command · Shell",shell.command,true));if(shell.cwd)container.append(block("Working directory",shell.cwd,true));}
     else container.append(block(script?"Script · JavaScript":"Arguments",args,true,script?"js":detail.argumentFormat==="json"?"json":null));
   }
-  if(detail.hasOutput&&text.length>=detail.outputStart)container.append(block(event.kind==="message"?"Message":"Output",text.slice(detail.outputStart),true,event.outputFormat==="json"?"json":null));
+  if(detail.hasOutput&&text.length>=detail.outputStart){
+    const output=text.slice(detail.outputStart);
+    if(event.kind==="file_change"&&(detail.stdoutLength!=null||detail.stderrLength!=null)){
+      const boundary=detail.stdoutLength??0;
+      if(detail.stdoutLength!=null)container.append(block("Stdout",output.slice(0,boundary),true));
+      if(detail.stderrLength!=null&&output.length>=boundary)container.append(block("Stderr",output.slice(boundary),true));
+    }else container.append(block(event.kind==="message"?"Message":"Output",output,true,event.outputFormat==="json"?"json":null));
+  }
   if(!detail.argumentLength&&!detail.hasOutput)container.append(block("Details","No saved content",false));
   return container;
 }
