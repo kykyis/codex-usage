@@ -7,6 +7,7 @@ export function createExecutionView(refresh) {
   const pendingDetails=new Set();
   const expanded=new Set();
   const details=new Map();
+  const failed=new Map();
   function reset() {
     generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
@@ -23,18 +24,18 @@ export function createExecutionView(refresh) {
       row.append(summary);
       const body=document.createElement("pre");
       const detail=details.get(event.id);
-      body.textContent=detail ? detail.text : "Loading…";
+      body.textContent=detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…";
       row.append(body);
-      if (detail?.nextOffset!=null) {
+      if (failed.has(event.id) || detail?.nextOffset!=null) {
         const more=document.createElement("button");
-        more.textContent="Load more output";
-        more.onclick=()=>{request={kind:"detail",eventId:event.id,offset:detail.nextOffset};refresh();};
+        more.textContent=failed.has(event.id)?"Retry":"Load more output";
+        more.onclick=()=>{if(pendingDetails.has(event.id))return;const offset=failed.get(event.id)??detail?.nextOffset??0;failed.delete(event.id);pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset});refresh();};
         row.append(more);
       }
       row.open=expanded.has(event.id);
       row.ontoggle=()=>{
         if(row.open)expanded.add(event.id);else expanded.delete(event.id);
-        if(row.open&&!details.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset:0});refresh();}
+        if(row.open&&!details.has(event.id)&&!failed.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset:0});refresh();}
       };
       list.append(row);
     }
@@ -48,6 +49,7 @@ export function createExecutionView(refresh) {
   $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
   return {
     activate(){reset();request={kind:"agents"};},
+    deactivate(){reset();agentId=undefined;$("executionAgent").replaceChildren();},
     snapshot(){
       const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,...args}=next;
@@ -61,6 +63,7 @@ export function createExecutionView(refresh) {
       if(!data?.available){
         $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
         if(data?.stale){reset();request={kind:"events"};refresh();}
+        else if(req.kind==="detail"){failed.set(req.args.eventId,req.args.offset??0);render();if(queue.length)refresh();}
         return;
       }
       $("executionStatus").textContent=data.gaps?"Partial history":"Local history";
@@ -72,7 +75,7 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
+        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;
@@ -89,6 +92,7 @@ export function createExecutionView(refresh) {
         render();return;
       }
       const event=data.event;
+      failed.delete(event.id);
       const previous=details.get(event.id);
       const prefix=req.args.offset?previous?.text??"":"";
       details.set(event.id,{text:prefix+(event.text??""),nextOffset:data.nextOffset});

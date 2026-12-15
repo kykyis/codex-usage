@@ -72,11 +72,12 @@ const polling = createPolling({
 });
 
 function switchView(active){
+  if(executionActive===active)return;
   executionActive=active;
   $("usageView").hidden=active;$("executionView").hidden=!active;
   $("usageTab").setAttribute("aria-pressed",String(!active));$("executionTab").setAttribute("aria-pressed",String(active));
   filterRevision++;
-  if(active)executionView.activate();
+  if(active)executionView.activate();else executionView.deactivate();
   refresh();
 }
 $("usageTab").onclick=()=>switchView(false);
