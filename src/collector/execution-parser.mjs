@@ -108,7 +108,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
     } else if (item.type === "Extension" && item.kind === "web.search") {
       const action=item.action;
       const name=str(action?.type)??str(action?.kind);
-      const titles={search:"Web search",openPage:"Open web page",findInPage:"Find in web page"};
+      const titles={search:"Web search",openPage:"Open web page",open_page:"Open web page",findInPage:"Find in web page",find_in_page:"Find in web page"};
       const args={};
       for(const key of ["query","url","pattern"])if(typeof action?.[key]==="string")args[key]=action[key];
       if(Array.isArray(action?.queries))args.queries=action.queries.filter(x=>typeof x==="string");

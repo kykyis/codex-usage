@@ -148,3 +148,13 @@ test("unknown web action remains neutral and missing results stay absent",()=>{
  const e=parse("event_msg",{type:"item_completed",item:{type:"Extension",kind:"web.search",action:{type:"future",url:"https://example.com"}}});
  assert.equal(e.title,"Web operation");assert.equal(e.output,null);assert.equal(e.status,null);
 });
+
+test("web action accepts recorded camel case and protocol snake case",()=>{
+ for(const [type,title] of [["openPage","Open web page"],["open_page","Open web page"],["findInPage","Find in web page"],["find_in_page","Find in web page"]]){
+  const e=parse("event_msg",{type:"item_completed",item:{type:"Extension",kind:"web.search",action:{type,url:"https://example.com"}}});assert.equal(e.title,title);
+ }
+});
+test("agent activity and collaboration wait are not deduplicated by receiver or time",()=>{
+ const events=[parse("event_msg",{type:"item_completed",item:{type:"SubAgentActivity",id:"a",agent_thread_id:"child"}},1),parse("event_msg",{type:"item_completed",item:{type:"CollabAgentToolCall",id:"b",tool:"wait",receiver_thread_ids:["child"]}},2)];
+ assert.equal(linkExecutionCalls(events).length,2);
+});
