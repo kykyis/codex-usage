@@ -363,3 +363,24 @@ test("Execution detail failure retries and tab exit discards late responses",()=
   assert.equal(list.children.length,0);
   assert.equal(ui.messages.at(-1).params.name,"usage_stats");
 });
+
+test("Grouped cell loads children before independently expanded script detail",()=>{
+  const ui=fixture();
+  const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+  ui.receive({id:1,result:{}});reply(data);
+  ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+  reply({available:true,generation:"g",lineage:"l",events:[{id:"1",kind:"call",title:"Grouped tool call",group:{childCount:1,state:"completed"}}],nextBefore:null});
+  const list=ui.nodes.get("executionRows");
+  let cell=list.children.find(el=>el.dataset.eventId==="1");
+  cell.open=true;cell.ontoggle();
+  assert.equal(ui.messages.at(-1).params.name,"execution_events");
+  assert.equal(ui.messages.at(-1).params.arguments.parentId,"1");
+  reply({available:true,generation:"g",events:[{id:"2",kind:"call_output",title:"Group output",outputChars:0}],nextBefore:null});
+  cell=list.children.find(el=>el.dataset.eventId==="1");
+  const script=cell.children.at(-1).children[0];
+  assert.equal(script.open,false);
+  assert.equal(script.dataset.scriptId,"1");
+  script.open=true;script.ontoggle();
+  assert.equal(ui.messages.at(-1).params.name,"execution_detail");
+  assert.equal(ui.messages.at(-1).params.arguments.eventId,"1");
+});

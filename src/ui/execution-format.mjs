@@ -19,7 +19,7 @@ export function eventIcon(event){
 export function eventTitle(event){
   if(event.kind==="agent")return "Subagent "+(event.title==="completed"?"completed":event.title==="spawned"?"spawned":event.title??"activity");
   if(event.kind==="message")return event.title==="user"?"User":event.title==="assistant"?"Assistant":event.title;
-  return event.title??"Event";
+  return event.title==="Group output"?"Script response":event.title??"Event";
 }
 export function eventTime(timestamp){
   const d=new Date(timestamp??NaN);
@@ -29,7 +29,7 @@ export function eventTime(timestamp){
 export function duration(ms){return ms==null?null:ms<1000?ms+" ms":(ms/1000).toFixed(2)+" s";}
 function codeBlock(labelText,text,loaded,language,preferences={}){
   const box=document.createElement("div");box.className="execution-code";
-  const bar=document.createElement("div");bar.className="row";
+  const bar=document.createElement("div");bar.className="row execution-code-bar";
   const label=document.createElement("small");label.textContent=labelText;bar.append(label);
   const pre=document.createElement("pre");pre.textContent=text;
   if(loaded){
@@ -48,7 +48,7 @@ function codeBlock(labelText,text,loaded,language,preferences={}){
       toggle.onclick=()=>{formatted=!formatted;preferences.formatted=formatted;toggle.textContent=formatted?"Formatted":"Raw";paint();};bar.append(toggle);paint();
     }
     const wrap=document.createElement("button");wrap.textContent="Wrap";pre.dataset.wrap=String(preferences.wrap!==false);wrap.setAttribute("aria-pressed",pre.dataset.wrap);wrap.onclick=()=>{const on=pre.dataset.wrap!=="false";preferences.wrap=!on;pre.dataset.wrap=String(!on);wrap.setAttribute("aria-pressed",String(!on));};bar.append(wrap);
-    const copy=document.createElement("button");copy.textContent="Copy loaded";copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);copy.textContent="Copied";}catch{copy.textContent="Copy unavailable";}};bar.append(copy);
+    const copy=document.createElement("button");copy.textContent="Copy";copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);copy.textContent="Copied";}catch{copy.textContent="Copy unavailable";}};bar.append(copy);
   }
   box.append(bar,pre);return box;
 }

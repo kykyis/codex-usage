@@ -152,3 +152,8 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--border, #64748b); }
 
 .execution-unlinked { color: #d97706; }
+
+#executionView > .row { margin-top: 8px; gap: 8px; }
+#executionView .execution-controls select { flex: 1; min-width: 0; }
+.execution-code-bar { justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+.execution-code-bar > small { margin-right: auto; }

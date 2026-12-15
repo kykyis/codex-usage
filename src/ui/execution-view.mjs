@@ -42,32 +42,40 @@ export function createExecutionView(refresh) {
       const icon=eventIcon(event);if(icon)heading.append(icon);
       const title=document.createElement("span");title.textContent=event.group?"Code cell"+(event.group.cellId?" · "+event.group.cellId:""):eventTitle(event);heading.append(title);
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+" events":null,["unlinked","ambiguous"].includes(event.relation)?event.relation:null,event.lateCompletion==="after_terminal"?"Completed after cell":event.lateCompletion==="after_observation"?"Completed after last observation":null].filter(Boolean).join(" · ");
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+" events":null,["unlinked","ambiguous"].includes(event.relation)?event.relation:null,event.lateCompletion==="after_terminal"?"Completed after cell":event.lateCompletion==="after_observation"?"Completed after last observation":null].filter(Boolean).join(" · ");
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
+      const detailRow=event.group?document.createElement("details"):row;
+      if(event.group){
+        detailRow.dataset.scriptId=event.id;
+        const scriptSummary=document.createElement("summary");scriptSummary.textContent="Script · JavaScript";detailRow.append(scriptSummary);
+        detailRow.open=expanded.has("script:"+event.id);
+        detailRow.ontoggle=()=>{if(detailRow.open){expanded.add("script:"+event.id);loadDetail(event.id);}else expanded.delete("script:"+event.id);};
+      }
       const detail=details.get(event.id);
       const cached=renderedDetails.get(event.id);
-      if(detail&&cached?.detail===detail)row.append(cached.node);
+      if(detail&&cached?.detail===detail)detailRow.append(cached.node);
       else {
         const node=detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail,detail,blockPreferences);
         if(detail)renderedDetails.set(event.id,{detail,node});
-        row.append(node);
+        detailRow.append(node);
       }
       if(detail?.agentThreadId && agents.some(agent=>agent.id===detail.agentThreadId)){
-        const jump=document.createElement("button");jump.textContent="Open "+(detail.agentPath??"subagent");jump.onclick=()=>selectAgent(detail.agentThreadId);row.append(jump);
+        const jump=document.createElement("button");jump.textContent="Open "+(detail.agentPath??"subagent");jump.onclick=()=>selectAgent(detail.agentThreadId);detailRow.append(jump);
       }
       if (failed.has(event.id) || detail?.nextOffset!=null) {
         const more=document.createElement("button");
         more.textContent=failed.has(event.id)?"Retry":"Load more output";
         more.onclick=()=>{if(pendingDetails.has(event.id))return;const offset=failed.get(event.id)??detail?.nextOffset??0;failed.delete(event.id);pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset});refresh();};
-        row.append(more);
+        detailRow.append(more);
       }
       if(event.relation && !["direct","unlinked","ambiguous"].includes(event.relation)){
         const relation=document.createElement("small");relation.textContent="Relation: "+event.relation;row.append(relation);
       }
       if(event.group){
         const children=document.createElement("div");children.className="execution-children";
+        children.append(detailRow);
         const page=childPages.get(event.id);
         for(const child of page?.events??[])renderEvent(child,children,true);
         if(event.group.childCount && (!page||page.before!=null)){
@@ -80,31 +88,35 @@ export function createExecutionView(refresh) {
       row.ontoggle=()=>{
         if(row.open)expanded.add(event.id);else expanded.delete(event.id);
         if(row.open&&event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
-        if(row.open&&!details.has(event.id)&&!failed.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset:0});refresh();}
+        if(row.open&&!event.group)loadDetail(event.id);
       };
       container.append(row);
     }
     for(const event of newestFirst?[...rows].reverse():rows)renderEvent(event,list);
-    $("executionMode").textContent=grouped?"Grouped":"Timeline";
+    $("executionMode").value=grouped?"grouped":"timeline";
     list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null||newestFirst;
     $("executionOlderBottom").hidden=before==null||!newestFirst;
-    $("executionOrder").textContent=newestFirst?"Newest first":"Oldest first";
+    $("executionOrder").value=newestFirst?"newest":"oldest";
     if(keepAnchor){const next=Array.from(list.children).find(el=>el.dataset.eventId===anchor.dataset.eventId);if(next)window.scrollBy?.(0,next.getBoundingClientRect().top-anchorTop);}
+  }
+  function loadDetail(id){
+    if(details.has(id)||failed.has(id)||pendingDetails.has(id))return;
+    pendingDetails.add(id);queue.push({kind:"detail",eventId:id,offset:0});refresh();
   }
   function loadChildren(id,before){
     if(pendingChildren.has(id))return;
     pendingChildren.add(id);queue.push({kind:"events",parentId:id,before});refresh();
   }
-  $("executionMode").onclick=()=>{
-    grouped=!grouped;try{localStorage.setItem("codexUsage.executionMode",grouped?"grouped":"timeline");}catch{}
+  $("executionMode").onchange=()=>{
+    grouped=$("executionMode").value==="grouped";try{localStorage.setItem("codexUsage.executionMode",grouped?"grouped":"timeline");}catch{}
     reset();request={kind:"events"};refresh();
   };
   $("executionFilter").onchange=render;
   $("executionAgent").onchange=()=>{
     selectAgent($("executionAgent").value);
   };
-  $("executionOrder").onclick=()=>{newestFirst=!newestFirst;try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}render();};
+  $("executionOrder").onchange=()=>{newestFirst=$("executionOrder").value==="newest";try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}render();};
   $("executionOlderBottom").onclick=$("executionOlder").onclick=()=>{request={kind:"events",before};refresh();};
   $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
   return {
