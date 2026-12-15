@@ -442,3 +442,24 @@ test("Grouped restore restarts on stale page and never merges previous generatio
  reply(page("g3","3",2));
  assert.deepEqual(Array.from(ui.nodes.get("executionRows").children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["4","3"]);
 });
+
+test("collapsed process links navigate without fetching script details",()=>{
+  const ui=fixture();
+  const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+  ui.receive({id:1,result:{}});reply(data);
+  ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+  const cell={id:"cell",kind:"call",group:{childCount:1,state:"completed"},processReferences:[{processId:"45688",eventId:"shell"}]};
+  const shell={id:"shell",kind:"shell",processId:"45688",exitCode:0,relation:"inferred_cell",processBackReferences:[{eventId:"cell"}]};
+  reply({available:true,generation:"g",lineage:"l",events:[cell,shell],nextBefore:null});
+  const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
+  assert.equal(row("cell").open,false);
+  assert.match(row("shell").children[0].children[1].textContent,/Process ID: 45688 · Exit code: 0 · Relation: inferred_cell/);
+  const forward=row("cell").children[0].children[2].children[0];
+  const reverse=row("shell").children[0].children[2].children[0];
+  assert.equal(forward.textContent,"References process #45688");
+  assert.match(reverse.textContent,/Referenced by/);
+  assert.equal(ui.messages.filter(m=>m.params?.name==="execution_detail").length,0);
+  forward.onclick();
+  assert.equal(ui.messages.at(-1).params.name,"execution_events");
+  assert.equal(ui.messages.at(-1).params.arguments.targetId,"shell");
+});
