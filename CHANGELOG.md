@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.3.0 (unreleased)
+
+- Add a local Execution timeline for saved tool calls, results, messages and agent activity.
+- Add agent selection, newest-first ordering, event filters and paged history.
+- Add expandable script, argument and output details with bounded highlighting, wrapping and explicit copy.
+- Publish release candidates to preview using tag-derived versions.
+
 ## 1.2.1
 
 - Restore chart legend and align selector spacing.

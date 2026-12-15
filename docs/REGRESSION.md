@@ -62,3 +62,7 @@ Source-only UI changes, no collector or accounting changes. Fake DOM tests cover
 ## Execution regression
 
 Run `node --expose-gc scripts/benchmark-execution.mjs 10000` for synthetic cold/append reader measurements. Reports logical read bytes, elapsed time, CPU microseconds and heap/RSS deltas; these are not peak memory or Desktop latency. Verify Usage with Execution closed, compressed sources, duplicate copies, agent isolation, Sleep, hidden panel and long detail pagination. Desktop acceptance remains manual.
+
+## Execution RC2
+
+CI 220 (49536602716) passed for 01a55043e79bb943c08231a8a8dd051ab07f3b50. Includes parser, reader, service, UI, syntax/diff tests and existing package checks. Desktop acceptance pending: newest-first and oldest-first pagination, live refresh while scrolled, agent navigation, raw copy, long/partial details, light/dark and narrow panel, Usage regression. Explicit diff rendering requires a saved diff field; no reconstructed patches.
