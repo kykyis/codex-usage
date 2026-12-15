@@ -50,14 +50,16 @@ test("append matches cold read including late timestamps and ambiguous call IDs"
   const line=(type,fields,timestamp)=>JSON.stringify({type:"response_item",timestamp,payload:{type,...fields}})+"\n";
   try{
     await writeFile(path,JSON.stringify({type:"session_meta",payload:{id:"root"}})+"\n"+
-      line("custom_tool_call",{name:"exec",call_id:"c",input:"first"},"2026-12-15T00:00:02Z")+
+      line("custom_tool_call",{name:"exec",call_id:"c",input:"first",internal_chat_message_metadata_passthrough:{turn_id:"turn-a"}},"2026-12-15T00:00:02Z")+
       line("custom_tool_call_output",{call_id:"c",output:"ok"},"2026-12-15T00:00:03Z"));
     const first=await readExecutionSession({root,path},"root");
-    await appendFile(path,line("custom_tool_call",{name:"exec",call_id:"c",input:"duplicate"},"2026-12-15T00:00:01Z"));
+    await appendFile(path,line("custom_tool_call",{name:"exec",call_id:"c",input:"duplicate",internal_chat_message_metadata_passthrough:{turn_id:"turn-b"}},"2026-12-15T00:00:01Z"));
     const incremental=await readExecutionSession({root,path},"root",first);
     const cold=await readExecutionSession({root,path},"root");
     assert.deepEqual(JSON.parse(JSON.stringify(incremental.events)),JSON.parse(JSON.stringify(cold.events)));
     assert.equal(first.events[1].title,"Group output");
+    assert.equal(incremental.events[0].turnId,"turn-b");
+    assert.equal(incremental.events[1].turnId,"turn-a");
     assert.equal(incremental.events[2].title,"Tool call output");
     assert.equal(incremental.events[2].relatedEventId,undefined);
   }finally{await rm(root,{recursive:true,force:true});}

@@ -99,3 +99,23 @@ test("grouping metadata preserves exact identifiers and first header only", () =
   assert.equal(shell.itemId,"exec-123");
   assert.equal(shell.callId,null);
 });
+
+ test("turn ownership uses only the canonical envelope and never propagates through call links", () => {
+  const call = parse("response_item", {type:"custom_tool_call", name:"exec", call_id:"c",
+    turn_id:"wrong", internal_chat_message_metadata_passthrough:{turn_id:"turn-a"}});
+  const out = parse("response_item", {type:"custom_tool_call_output", call_id:"c",
+    internal_chat_message_metadata_passthrough:{turn_id:"turn-b"}}, 2);
+  const shell = parse("event_msg", {type:"item_completed", turn_id:"turn-c",
+    item:{type:"CommandExecution", turn_id:"wrong"}}, 3);
+  assert.equal(call.turnId,"turn-a");
+  assert.equal(shell.turnId,"turn-c");
+  const linked = linkExecutionCalls([call,out,shell]);
+  assert.equal(linked[1].turnId,"turn-b");
+  assert.equal(linked[1].relatedEventId,"1");
+  for (const value of [undefined,null,42,{},[],""," "," padded "]) {
+    assert.equal(parse("response_item",{type:"custom_tool_call",turn_id:"wrong",
+      internal_chat_message_metadata_passthrough:{turn_id:value}}).turnId,undefined);
+    assert.equal(parse("event_msg",{type:"item_completed",turn_id:value,
+      item:{type:"CommandExecution",turn_id:"wrong"}}).turnId,undefined);
+  }
+});

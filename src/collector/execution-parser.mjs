@@ -1,5 +1,6 @@
 // Normalize observable rollout events; grouping is a separate projection.
 const str = value => typeof value === "string" ? value : null;
+const turnId = value => typeof value === "string" && value.trim() === value && value.length > 0 ? value : null;
 const number = value => Number.isFinite(value) ? value : null;
 const object = value => value !== null && typeof value === "object";
 
@@ -111,7 +112,11 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       status: "unavailable" };
   }
   if (!event) return null;
-  const normalized = { ...base, ...event };
+  const explicitTurn = record.type === "response_item"
+    ? turnId(p.internal_chat_message_metadata_passthrough?.turn_id)
+    : record.type === "event_msg" && p.type === "item_completed"
+      ? turnId(p.turn_id) : null;
+  const normalized = { ...base, ...event, ...(explicitTurn !== null ? { turnId: explicitTurn } : {}) };
   return { ...normalized, outputChars: characterCount(normalized.output) };
 }
 
