@@ -2,9 +2,27 @@ import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readExecutionSession } from "../collector/execution-reader.mjs";
 import { readStateMetadata } from "../collector/state-metadata.mjs";
 import { createIdleResource } from "./idle-resource.mjs";
+import { constants } from "node:fs";
 import { basename } from "node:path";
-import { stat } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
+import { stat, open, realpath } from "node:fs/promises";
+import { randomUUID, createHash } from "node:crypto";
+
+// Check a bounded prefix and the previous complete-record boundary before append reuse.
+async function fingerprint(file, offset) {
+  if(await realpath(file.path)!==file.path)throw new Error("Unsafe session file");
+  const handle=await open(file.path,constants.O_RDONLY|constants.O_NOFOLLOW|constants.O_NONBLOCK);
+  try {
+    if(!(await handle.stat()).isFile())throw new Error("Unsafe session file");
+    const hash=createHash("sha256");
+    for(const start of new Set([0,Math.max(0,offset-4096)])){
+      const buffer=Buffer.alloc(Math.min(4096,Math.max(0,offset-start)));
+      const {bytesRead}=await handle.read(buffer,0,buffer.length,start);
+      if(bytesRead!==buffer.length)return null;
+      hash.update(buffer);
+    }
+    return hash.digest("hex");
+  } finally {await handle.close();}
+}
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -51,8 +69,16 @@ export function createExecutionService({home, discover = discoverSessions, state
         const signature = JSON.stringify([file.path,info.dev,info.ino,info.size,info.mtimeMs,info.ctimeMs]);
         let snapshot = resource.snapshot;
         if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
-          const result = await read(file,id);
-          snapshot = {id,signature,generation:randomUUID(),...result};
+          const identity=JSON.stringify([file.path,info.dev,info.ino]);
+          const append= snapshot?.id===id && snapshot.identity===identity &&
+            !file.path.endsWith(".zst") && info.size>snapshot.size &&
+            snapshot.fingerprint && snapshot.fingerprint===await fingerprint(file,snapshot.offset);
+          const result = await read(file,id,append?snapshot:undefined);
+          const after=await stat(file.path);
+          if(after.dev!==info.dev||after.ino!==info.ino||after.size!==info.size||after.mtimeMs!==info.mtimeMs||after.ctimeMs!==info.ctimeMs)
+            return {available:false,reason:"Session changed during read"};
+          snapshot = {id,signature,identity,size:info.size,generation:randomUUID(),...result,
+            fingerprint:file.path.endsWith(".zst")?null:await fingerprint(file,result.offset)};
           resource.snapshot = snapshot;
         }
         if (args.generation && args.generation !== snapshot.generation) return {available:false, stale:true};

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createExecutionService } from "../src/server/execution-service.mjs";
@@ -22,5 +22,10 @@ test("execution service pages selected history and denies unrelated agents", asy
     assert.equal(detail.event.text,"ok");
     assert.equal((await service.read("events",{agentId:"other"},id)).available,false);
     assert.equal((await service.read("events",{generation:"wrong"},id)).stale,true);
+    await appendFile(path,JSON.stringify({type:"response_item",payload:{type:"message",role:"assistant",content:[{type:"output_text",text:"done"}]}})+"\n");
+    const updated=await service.read("events",{},id);
+    assert.equal(updated.total,3);
+    assert.equal(updated.events[1].title,"Group output");
+    assert.notEqual(updated.generation,page.generation);
   } finally {service.dispose();await rm(root,{recursive:true,force:true});}
 });

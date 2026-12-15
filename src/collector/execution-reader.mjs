@@ -3,11 +3,11 @@ import { parseExecutionRecord, linkExecutionCalls } from "./execution-parser.mjs
 import { extractSessionMetadata } from "./session-metadata.mjs";
 
 // Internal file descriptor from allowlisted discovery only.
-export async function readExecutionSession(file, expectedThreadId) {
-  let metadata = null;
-  let ordinal = 0;
-  let gaps = 0;
-  const events = [];
+export async function readExecutionSession(file, expectedThreadId, previous) {
+  let metadata = previous?.metadata ?? null;
+  let ordinal = previous?.ordinal ?? 0;
+  let gaps = previous?.gaps ?? 0;
+  const events = previous ? previous.events.map(({relatedEventId,...event})=>event.kind==="call_output"?{...event,title:"Tool call output"}:event) : [];
   const offset = await readSessionLines(file, line => {
     ordinal++;
     let record;
@@ -21,7 +21,7 @@ export async function readExecutionSession(file, expectedThreadId) {
     }
     const event = parseExecutionRecord(record, ordinal, expectedThreadId);
     if (event) events.push(event);
-  });
+  }, previous ? {offset:previous.offset} : undefined);
   if (!metadata || metadata.id !== expectedThreadId) throw new Error("Missing session identity");
   // Unknown timestamps retain their recorded position relative to each other.
   // Sort known timestamps without inventing timestamps for unknown records.
@@ -29,5 +29,5 @@ export async function readExecutionSession(file, expectedThreadId) {
   known.sort((a,b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
   let index = 0;
   const ordered = events.map(e => Number.isFinite(Date.parse(e.timestamp)) ? known[index++] : e);
-  return { metadata, events: linkExecutionCalls(ordered), offset, gaps };
+  return { metadata, events: linkExecutionCalls(ordered), offset, gaps, ordinal };
 }
