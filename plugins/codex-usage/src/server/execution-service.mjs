@@ -1,5 +1,5 @@
 import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
-import { processReferences } from "../collector/execution-process-references.mjs";
+import { processReferences, processNavigation } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
 import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readSessionLines } from "../collector/session-reader.mjs";
@@ -201,6 +201,7 @@ export function createExecutionService({home, discover = discoverSessions, state
         }
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
         const terminalMetadata=args.parentId?{}:{observedSessions:snapshot.observedSessions,terminalOmitted:snapshot.terminalSessions?.omitted??null,terminalPollingUnavailable:snapshot.terminalSessions?.pollingUnavailable??null};
+        snapshot.processNavigation ??= processNavigation(snapshot.events);
         const hasArguments=value=>value!=null && (typeof value!=="string" || value.length>0);
         if(args.view==="grouped") {
           if(!snapshot.grouped) {
@@ -227,7 +228,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           const start=Math.max(0,end-(args.limit??100));
           const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
             const group=groupMap.get(event.id);
-            return {...event,hasArguments:hasArguments(details),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).flatMap(child=>child.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))?["call","agent_operation"]:[child.kind]))]}}:{})};
+            return {...event,hasArguments:hasArguments(details),...snapshot.processNavigation.get(event.id),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).flatMap(child=>child.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))?["call","agent_operation"]:[child.kind]))]}}:{})};
           });
           return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,...terminalMetadata,gaps:snapshot.gaps,...(args.targetId?{targetParent}: {})};
         }
@@ -235,7 +236,7 @@ export function createExecutionService({home, discover = discoverSessions, state
         if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
         const end = Math.min(args.targetId?targetIndex+1:args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));
-        const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>({...event,hasArguments:hasArguments(details)}));
+        const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>({...event,hasArguments:hasArguments(details),...snapshot.processNavigation.get(event.id)}));
         return {available:true,generation:snapshot.generation,lineage:snapshot.lineage,events,nextBefore:start||null,total:snapshot.events.length,...terminalMetadata,gaps:snapshot.gaps};
       });
     },

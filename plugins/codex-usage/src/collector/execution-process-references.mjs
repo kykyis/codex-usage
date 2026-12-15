@@ -2,9 +2,21 @@
 import { processId } from "./execution-parser.mjs";
 
 export function staticProcessIds(source) {
-  if(typeof source!=="string" || source.length>32000 || /[\x60\\/]/.test(source))return [];
+  if(typeof source!=="string" || source.length>32000)return [];
   // Replace quoted strings with opaque tokens before matching executable syntax.
-  const tokens=source.match(/"[^"\r\n]*"|'[^'\r\n]*'|[A-Za-z_$][\w$]*|[0-9]+|[^\s]/g)??[];
+  const tokens=[];
+  const lexer=/"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_$][\w$]*|[0-9]+|\s+|[^\s]/gy;
+  while(lexer.lastIndex<source.length){
+    const match=lexer.exec(source);
+    if(!match)return [];
+    const token=match[0];
+    if(/^\s|^\/\/|^\/\*/.test(token))continue;
+    // Keep only the lexically verified prefix before unsupported syntax.
+    // Never scan template contents or interpolation as executable calls.
+    if(token==="\x60")break;
+    if(token==="'"||token==='"'||token==="/"||token==="\\")return [];
+    tokens.push(token);
+  }
   const ids=new Set();
   for(let i=0;i<tokens.length;i++){
     if(tokens[i]!=="write_stdin" || tokens[i+1]!=="(" || tokens[i+2]!=="{")continue;
@@ -44,4 +56,32 @@ export function processReferences(events) {
     if(links.length)refs.set(event.id,links);
   }
   return refs;
+}
+
+export function processNavigation(events) {
+  const links=processReferences(events);
+  const summaries=new Map();
+  const counts=new Map();
+  const key=(thread,id)=>JSON.stringify([thread,id]);
+  for(const event of events){
+    if(event.kind!=="shell"||event.processId==null)continue;
+    const k=key(event.threadId,event.processId);
+    counts.set(k,(counts.get(k)??0)+1);
+  }
+  for(const event of events){
+    if(event.kind!=="call"||event.toolName?.split(".").at(-1)!=="exec")continue;
+    const references=links.get(event.id)??[];
+    const ids=staticProcessIds(event.arguments);
+    const notes=ids.filter(id=>!references.some(ref=>ref.processId===id)).map(id=>
+      "Process #"+id+": "+((counts.get(key(event.threadId,id))??0)>1?"Ambiguous reference":"Process not found in available history"));
+    if(!ids.length&&typeof event.arguments==="string"&&event.arguments.includes("write_stdin"))
+      notes.push("Process reference not established (dynamic ID or unsupported syntax)");
+    if(references.length||notes.length)summaries.set(event.id,{processReferences:references,processNotes:notes});
+    for(const ref of references){
+      const summary=summaries.get(ref.eventId)??{processBackReferences:[]};
+      summary.processBackReferences.push({eventId:event.id,timestamp:event.timestamp});
+      summaries.set(ref.eventId,summary);
+    }
+  }
+  return summaries;
 }

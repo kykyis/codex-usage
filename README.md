@@ -1,6 +1,6 @@
-# Codex Usage 1.3.0-rc.6
+# Codex Usage 1.3.0-rc.7
 
-Source: https://github.com/kykyis/codex-usage/commit/708de3089112feb11beaacaf3c8737389fc9ab00
+Source: https://github.com/kykyis/codex-usage/commit/ef05745bb6e804cc5792eeb03a31499e9444771c
 
 # Codex Usage
 
