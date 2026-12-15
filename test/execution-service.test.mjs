@@ -19,7 +19,7 @@ test("execution service pages selected history and denies unrelated agents", asy
     assert.equal(page.events[0].output,undefined);
     assert.equal(page.nextBefore,1);
     const detail=await service.read("detail",{eventId:page.events[0].id,generation:page.generation},id);
-    assert.equal(detail.event.output,"ok");
+    assert.equal(detail.event.text,"ok");
     assert.equal((await service.read("events",{agentId:"other"},id)).available,false);
     assert.equal((await service.read("events",{generation:"wrong"},id)).stale,true);
   } finally {service.dispose();await rm(root,{recursive:true,force:true});}

@@ -3,10 +3,11 @@ import { $ } from "./dom.mjs";
 export function createExecutionView(refresh) {
   let agentId, generation, before, request, revision=0;
   let rows=[];
+  const pendingDetails=new Set();
   const expanded=new Set();
   const details=new Map();
   function reset() {
-    generation=undefined; before=undefined; rows=[]; details.clear(); expanded.clear();
+    generation=undefined; before=undefined; rows=[]; details.clear(); expanded.clear(); pendingDetails.clear();
     revision++; render();
   }
   function render() {
@@ -31,7 +32,7 @@ export function createExecutionView(refresh) {
       row.open=expanded.has(event.id);
       row.ontoggle=()=>{
         if(row.open)expanded.add(event.id);else expanded.delete(event.id);
-        if(row.open&&!details.has(event.id)) {request={kind:"detail",eventId:event.id,offset:0};refresh();}
+        if(row.open&&!details.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);request={kind:"detail",eventId:event.id,offset:0};refresh();}
       };
       list.append(row);
     }
@@ -52,6 +53,7 @@ export function createExecutionView(refresh) {
     },
     receive(req,message){
       if(req.revision!==revision)return;
+      if(req.kind==="detail")pendingDetails.delete(req.args.eventId);
       const data=message.result?.structuredContent;
       if(!data?.available){
         $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
@@ -67,15 +69,16 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation){details.clear();expanded.clear();}
+        if(generation!==data.generation){details.clear();expanded.clear();pendingDetails.clear();}
+        else if(req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         generation=data.generation;
         rows=req.args.before!=null?[...data.events,...rows]:data.events;
         before=data.nextBefore;render();return;
       }
       const event=data.event;
       const previous=details.get(event.id);
-      const prefix=req.args.offset?previous?.text??"":event.arguments==null?"":(typeof event.arguments==="string"?event.arguments:JSON.stringify(event.arguments,null,2))+"\n\n";
-      details.set(event.id,{text:prefix+(event.output??""),nextOffset:data.nextOffset});
+      const prefix=req.args.offset?previous?.text??"":"";
+      details.set(event.id,{text:prefix+(event.text??""),nextOffset:data.nextOffset});
       render();
     }
   };

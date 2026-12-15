@@ -48,7 +48,7 @@ function validateExecution(tool,args) {
   for (const key of schema.required) if (!Object.hasOwn(args,key)) throw invalid("Invalid arguments");
   for (const [key,value] of Object.entries(args)) {
     const field=schema.properties[key];
-    if (!field || (field.type==="string" ? typeof value!=="string" || !value.length || value.length>256 :
+    if (!Object.hasOwn(schema.properties,key) || !field || (field.type==="string" ? typeof value!=="string" || !value.length || value.length>256 :
       !Number.isSafeInteger(value) || value<field.minimum || value>(field.maximum??Number.MAX_SAFE_INTEGER))) throw invalid("Invalid arguments");
   }
 }

@@ -309,3 +309,26 @@ test("chart modes use ranked colors and switch without requesting usage", () => 
   assert.equal(chart.children[0].children[0].fill,"#60A5FA");
   assert.equal(ui.messages.length,count);
 });
+
+test("Execution tab uses shared transport and renders a flat event list", () => {
+  const ui=fixture();
+  ui.receive({id:1,result:{}});
+  ui.receive({id:ui.messages.at(-1).id,result:{structuredContent:data}});
+  ui.nodes.get("executionTab").onclick();
+  let req=ui.messages.at(-1);
+  assert.equal(req.params.name,"execution_agents");
+  ui.receive({id:req.id,result:{structuredContent:{available:true,agents:[{id:"root",role:"Root"}]}}});
+  req=ui.messages.at(-1);
+  assert.equal(req.params.name,"execution_events");
+  ui.receive({id:req.id,result:{structuredContent:{available:true,generation:"g",events:[{id:"1",title:"Grouped tool call"},{id:"2",title:"Group output",outputChars:3}],nextBefore:null}}});
+  const rows=ui.nodes.get("executionRows").children;
+  assert.equal(rows.length,2);
+  assert.match(rows[1].children[0].textContent,/3 chars/);
+  rows[1].open=true;rows[1].ontoggle();
+  req=ui.messages.at(-1);
+  assert.equal(req.params.name,"execution_detail");
+  ui.receive({id:req.id,result:{structuredContent:{available:true,event:{id:"2",text:"<script>unsafe</script>"},nextOffset:null}}});
+  assert.equal(ui.nodes.get("executionRows").children[1].children[1].textContent,"<script>unsafe</script>");
+  ui.nodes.get("usageTab").onclick();
+  assert.equal(ui.messages.at(-1).params.name,"usage_stats");
+});
