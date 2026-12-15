@@ -54,7 +54,7 @@ const html = template
   .replace('<link rel="stylesheet" href="./styles.css">', () => "<style>\n" + css + "</style>")
   .replace('<script type="module" src="./app.mjs"></script>', () => "<script>\n" + script + "</script>")
   .replaceAll("__VERSION__", version)
-  .replaceAll("__DISPLAY_VERSION__", version==="0.0.0-local"?"local":version);
+  .replaceAll("__DISPLAY_VERSION__", version==="0.0.0-local"?"local":"v"+version);
 
 await mkdir(new URL("dist/ui/", root), { recursive: true });
 await writeFile(new URL("dist/ui/index.html", root), html);

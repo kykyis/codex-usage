@@ -21,6 +21,7 @@ try {
  const metadata=read(join(root,"release-metadata.json"));
  assert.equal(manifest.version,pkg.version);
  assert.equal(metadata.version,pkg.version);
+ if(process.env.RELEASE_VERSION!==undefined)assert.equal(pkg.version,process.env.RELEASE_VERSION);
  assert.match(metadata.sourceSha,/^[a-f0-9]{40}$/);
  const config=read(join(plugin,manifest.mcpServers)).mcpServers["codex-usage"];
  assert.equal(config.command,"node");
@@ -42,7 +43,7 @@ try {
  new Script(script);
  assert.equal(html,readFileSync(join(plugin,"dist/ui/index.html"),"utf8"));
  assert.doesNotMatch(html,/<(?:script|link)\b[^>]*(?:src|href)=/i);
- assert.doesNotMatch(html,/__VERSION__|<!-- (?:SCOPE|PERIOD|REFRESH)_OPTIONS -->/);
+ assert.doesNotMatch(html,/__DISPLAY_VERSION__|__VERSION__|<!-- (?:SCOPE|PERIOD|REFRESH)_OPTIONS -->/);
  assert.ok(script.includes("function createPolling"));
  const stats=replies.find(x=>x.id===4).result.structuredContent;
  assert.equal(stats.debug.lifecycle.collectorGeneration,1);
