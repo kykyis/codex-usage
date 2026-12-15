@@ -157,6 +157,16 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--border, #64748b); }
 
 .execution-unlinked { color: #d97706; }
+
+#executionView > .row { margin-top: 8px; gap: 8px; }
+#executionView .execution-controls select { flex: 1; min-width: 0; }
+.execution-code-bar { justify-content: flex-end; flex-wrap: wrap; gap: 4px; }
+.execution-code-bar > small { margin-right: auto; }
+
+#executionRows .execution-empty { border:1px solid var(--line); border-radius:6px; margin:5px 0; padding:7px 8px; min-width:0; }
+.execution-empty .execution-heading::before { content:""; }
+#executionRows details > summary .execution-heading::before, #executionRows details > summary.execution-heading::before { content:"›"; }
+#executionRows details[open] > summary .execution-heading::before, #executionRows details[open] > summary.execution-heading::before { content:"⌄"; }
 </style>
 <div class="row header">
 <nav class="execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
@@ -208,12 +218,12 @@ details[open] .execution-heading::before { content:"⌄"; }
 <div id="warning" class="warning"></div></section>
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </div>
-<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh" aria-label="Refresh execution" title="Refresh execution">↻</button></div><div class="row"><button id="executionMode" aria-label="Switch execution presentation">Grouped</button></div><div class="row execution-controls"><select id="executionFilter" aria-label="Event type"><option value="all">All events</option><option value="call">Tool calls</option><option value="shell">Shell</option><option value="mcp">MCP</option><option value="call_output">Tool outputs</option><option value="agent">Subagents</option><option value="message">Messages</option><option value="file_change">File changes</option></select><button id="executionOrder" aria-label="Change event order">Newest first</button></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div><button id="executionOlderBottom" hidden>Load older events</button></div>
+<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh" aria-label="Refresh execution" title="Refresh execution">↻</button></div><div class="row execution-controls"><select id="executionMode" aria-label="Execution presentation"><option value="grouped">Grouped</option><option value="timeline">Timeline</option></select><select id="executionOrder" aria-label="Event order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div><div class="row execution-controls"><select id="executionFilter" aria-label="Event type"><option value="all">All events</option><option value="call">Tool calls</option><option value="shell">Shell</option><option value="mcp">MCP</option><option value="call_output">Tool outputs</option><option value="agent">Subagents</option><option value="message">Messages</option><option value="file_change">File changes</option></select></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div><button id="executionOlderBottom" hidden>Load older events</button></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.3.0-rc.3">v1.3.0-rc.3</small></span>
+<small id="version" data-version="1.3.0-rc.4">v1.3.0-rc.4</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -758,7 +768,7 @@ function eventTitle(event) {
         return "Subagent " + (event.title === "completed" ? "completed" : event.title === "spawned" ? "spawned" : event.title ?? "activity");
     if (event.kind === "message")
         return event.title === "user" ? "User" : event.title === "assistant" ? "Assistant" : event.title;
-    return event.title ?? "Event";
+    return event.title === "Group output" ? "Script response" : event.title ?? "Event";
 }
 function eventTime(timestamp) {
     const d = new Date(timestamp ?? NaN);
@@ -771,7 +781,7 @@ function codeBlock(labelText, text, loaded, language, preferences = {}) {
     const box = document.createElement("div");
     box.className = "execution-code";
     const bar = document.createElement("div");
-    bar.className = "row";
+    bar.className = "row execution-code-bar";
     const label = document.createElement("small");
     label.textContent = labelText;
     bar.append(label);
@@ -825,7 +835,7 @@ function codeBlock(labelText, text, loaded, language, preferences = {}) {
         wrap.onclick = () => { const on = pre.dataset.wrap !== "false"; preferences.wrap = !on; pre.dataset.wrap = String(!on); wrap.setAttribute("aria-pressed", String(!on)); };
         bar.append(wrap);
         const copy = document.createElement("button");
-        copy.textContent = "Copy loaded";
+        copy.textContent = "Copy";
         copy.onclick = async () => { try {
             await navigator.clipboard.writeText(text);
             copy.textContent = "Copied";
@@ -964,6 +974,8 @@ function createExecutionView(refresh) {
     catch { }
     const childPages = new Map();
     const pendingChildren = new Set();
+    let restoreRootCount = 0;
+    const restoreChildCounts = new Map();
     let newestFirst = true;
     try {
         newestFirst = localStorage.getItem("codexUsage.executionOrder") !== "oldest";
@@ -994,6 +1006,8 @@ function createExecutionView(refresh) {
         renderedDetails.clear();
         expanded.clear();
         pendingDetails.clear();
+        restoreRootCount = 0;
+        restoreChildCounts.clear();
         queue.length = 0;
         request = undefined;
         revision++;
@@ -1019,9 +1033,12 @@ function createExecutionView(refresh) {
                 list.append(divider);
                 lastMinute = time.minute;
             }
-            const row = document.createElement("details");
+            const empty = !event.group && event.outputChars === 0 && event.hasArguments === false;
+            const row = document.createElement(empty ? "div" : "details");
             row.dataset.eventId = event.id;
-            const summary = document.createElement("summary");
+            if (empty)
+                row.className = "execution-empty";
+            const summary = document.createElement(empty ? "div" : "summary");
             const heading = document.createElement("span");
             heading.className = "execution-heading";
             const icon = (0, execution_format_mjs_1.eventIcon)(event);
@@ -1032,35 +1049,54 @@ function createExecutionView(refresh) {
             heading.append(title);
             const meta = document.createElement("span");
             meta.className = "execution-meta";
-            meta.textContent = [time.second, (0, execution_format_mjs_1.duration)(event.durationMs), event.outputChars == null ? null : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.group ? event.group.state : event.status, event.group ? event.group.childCount + " events" : null, ["unlinked", "ambiguous"].includes(event.relation) ? event.relation : null, event.lateCompletion === "after_terminal" ? "Completed after cell" : event.lateCompletion === "after_observation" ? "Completed after last observation" : null].filter(Boolean).join(" · ");
+            meta.textContent = [time.second, (0, execution_format_mjs_1.duration)(event.durationMs), event.outputChars == null ? null : event.outputChars === 0 ? "Empty" : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.group ? event.group.state : event.status, event.group ? event.group.childCount + " events" : null, ["unlinked", "ambiguous"].includes(event.relation) ? event.relation : null, event.lateCompletion === "after_terminal" ? "Completed after cell" : event.lateCompletion === "after_observation" ? "Completed after last observation" : null].filter(Boolean).join(" · ");
             if (["unlinked", "ambiguous"].includes(event.relation))
                 heading.className += " execution-unlinked";
             if (event.status === "failed")
                 heading.className += " execution-failed";
             summary.append(heading, meta);
             row.append(summary);
+            if (empty) {
+                container.append(row);
+                return;
+            }
+            const detailRow = event.group ? document.createElement("details") : row;
+            if (event.group) {
+                detailRow.dataset.scriptId = event.id;
+                const scriptSummary = document.createElement("summary");
+                scriptSummary.className = "execution-heading";
+                scriptSummary.textContent = "Script · JavaScript";
+                detailRow.append(scriptSummary);
+                detailRow.open = expanded.has("script:" + event.id);
+                detailRow.ontoggle = () => { if (detailRow.open) {
+                    expanded.add("script:" + event.id);
+                    loadDetail(event.id);
+                }
+                else
+                    expanded.delete("script:" + event.id); };
+            }
             const detail = details.get(event.id);
             const cached = renderedDetails.get(event.id);
             if (detail && cached?.detail === detail)
-                row.append(cached.node);
+                detailRow.append(cached.node);
             else {
                 const node = (0, execution_format_mjs_1.detailBlock)(event, detail ? detail.text : failed.has(event.id) ? "Detail unavailable" : "Loading…", !!detail, detail, blockPreferences);
                 if (detail)
                     renderedDetails.set(event.id, { detail, node });
-                row.append(node);
+                detailRow.append(node);
             }
             if (detail?.agentThreadId && agents.some(agent => agent.id === detail.agentThreadId)) {
                 const jump = document.createElement("button");
                 jump.textContent = "Open " + (detail.agentPath ?? "subagent");
                 jump.onclick = () => selectAgent(detail.agentThreadId);
-                row.append(jump);
+                detailRow.append(jump);
             }
             if (failed.has(event.id) || detail?.nextOffset != null) {
                 const more = document.createElement("button");
                 more.textContent = failed.has(event.id) ? "Retry" : "Load more output";
                 more.onclick = () => { if (pendingDetails.has(event.id))
                     return; const offset = failed.get(event.id) ?? detail?.nextOffset ?? 0; failed.delete(event.id); pendingDetails.add(event.id); queue.push({ kind: "detail", eventId: event.id, offset }); refresh(); };
-                row.append(more);
+                detailRow.append(more);
             }
             if (event.relation && !["direct", "unlinked", "ambiguous"].includes(event.relation)) {
                 const relation = document.createElement("small");
@@ -1070,6 +1106,7 @@ function createExecutionView(refresh) {
             if (event.group) {
                 const children = document.createElement("div");
                 children.className = "execution-children";
+                children.append(detailRow);
                 const page = childPages.get(event.id);
                 for (const child of page?.events ?? [])
                     renderEvent(child, children, true);
@@ -1089,26 +1126,30 @@ function createExecutionView(refresh) {
                     expanded.delete(event.id);
                 if (row.open && event.group?.childCount && !childPages.has(event.id))
                     loadChildren(event.id);
-                if (row.open && !details.has(event.id) && !failed.has(event.id) && !pendingDetails.has(event.id)) {
-                    pendingDetails.add(event.id);
-                    queue.push({ kind: "detail", eventId: event.id, offset: 0 });
-                    refresh();
-                }
+                if (row.open && !event.group)
+                    loadDetail(event.id);
             };
             container.append(row);
         }
         for (const event of newestFirst ? [...rows].reverse() : rows)
             renderEvent(event, list);
-        (0, dom_mjs_1.$)("executionMode").textContent = grouped ? "Grouped" : "Timeline";
+        (0, dom_mjs_1.$)("executionMode").value = grouped ? "grouped" : "timeline";
         list.scrollTop = scrollTop;
         (0, dom_mjs_1.$)("executionOlder").hidden = before == null || newestFirst;
         (0, dom_mjs_1.$)("executionOlderBottom").hidden = before == null || !newestFirst;
-        (0, dom_mjs_1.$)("executionOrder").textContent = newestFirst ? "Newest first" : "Oldest first";
+        (0, dom_mjs_1.$)("executionOrder").value = newestFirst ? "newest" : "oldest";
         if (keepAnchor) {
             const next = Array.from(list.children).find(el => el.dataset.eventId === anchor.dataset.eventId);
             if (next)
                 window.scrollBy?.(0, next.getBoundingClientRect().top - anchorTop);
         }
+    }
+    function loadDetail(id) {
+        if (details.has(id) || failed.has(id) || pendingDetails.has(id))
+            return;
+        pendingDetails.add(id);
+        queue.push({ kind: "detail", eventId: id, offset: 0 });
+        refresh();
     }
     function loadChildren(id, before) {
         if (pendingChildren.has(id))
@@ -1117,8 +1158,8 @@ function createExecutionView(refresh) {
         queue.push({ kind: "events", parentId: id, before });
         refresh();
     }
-    (0, dom_mjs_1.$)("executionMode").onclick = () => {
-        grouped = !grouped;
+    (0, dom_mjs_1.$)("executionMode").onchange = () => {
+        grouped = (0, dom_mjs_1.$)("executionMode").value === "grouped";
         try {
             localStorage.setItem("codexUsage.executionMode", grouped ? "grouped" : "timeline");
         }
@@ -1131,7 +1172,7 @@ function createExecutionView(refresh) {
     (0, dom_mjs_1.$)("executionAgent").onchange = () => {
         selectAgent((0, dom_mjs_1.$)("executionAgent").value);
     };
-    (0, dom_mjs_1.$)("executionOrder").onclick = () => { newestFirst = !newestFirst; try {
+    (0, dom_mjs_1.$)("executionOrder").onchange = () => { newestFirst = (0, dom_mjs_1.$)("executionOrder").value === "newest"; try {
         localStorage.setItem("codexUsage.executionOrder", newestFirst ? "newest" : "oldest");
     }
     catch { } render(); };
@@ -1150,6 +1191,8 @@ function createExecutionView(refresh) {
         receive(req, message) {
             if (req.revision !== revision)
                 return;
+            if (req.args.generation && req.args.generation !== generation)
+                return;
             if (req.kind === "detail")
                 pendingDetails.delete(req.args.eventId);
             if (req.args.parentId)
@@ -1160,6 +1203,11 @@ function createExecutionView(refresh) {
                 if (data?.stale) {
                     if (!grouped)
                         reset();
+                    else {
+                        queue.length = 0;
+                        pendingChildren.clear();
+                        pendingDetails.clear();
+                    }
                     request = { kind: "events" };
                     refresh();
                 }
@@ -1193,16 +1241,34 @@ function createExecutionView(refresh) {
                         return;
                     const old = childPages.get(req.args.parentId);
                     childPages.set(req.args.parentId, { events: [...data.events, ...(req.args.before != null ? old?.events ?? [] : [])], before: data.nextBefore });
+                    const page = childPages.get(req.args.parentId);
+                    const target = restoreChildCounts.get(req.args.parentId) ?? 0;
+                    if (page.before != null && page.events.length < target)
+                        loadChildren(req.args.parentId, page.before);
+                    else
+                        restoreChildCounts.delete(req.args.parentId);
                     render();
+                    for (const event of page.events)
+                        if (expanded.has(event.id))
+                            loadDetail(event.id);
                     if (queue.length)
                         refresh();
                     return;
                 }
                 if (grouped && generation !== data.generation) {
+                    if (sourceLineage && sourceLineage === data.sourceLineage) {
+                        restoreRootCount = Math.max(restoreRootCount, rows.length);
+                        for (const [id, page] of childPages)
+                            restoreChildCounts.set(id, Math.max(restoreChildCounts.get(id) ?? 0, page.events.length));
+                    }
+                    else {
+                        restoreRootCount = 0;
+                        restoreChildCounts.clear();
+                        if (sourceLineage)
+                            expanded.clear();
+                    }
                     childPages.clear();
                     pendingChildren.clear();
-                    if (sourceLineage && sourceLineage !== data.sourceLineage)
-                        expanded.clear();
                     sourceLineage = data.sourceLineage;
                 }
                 if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
@@ -1215,8 +1281,11 @@ function createExecutionView(refresh) {
                     pendingDetails.clear();
                     queue.length = 0;
                 }
-                else if (generation === data.generation && req.args.before == null && rows.length && rows.at(-1)?.id === data.events.at(-1)?.id)
+                else if (generation === data.generation && req.args.before == null && rows.length && rows.at(-1)?.id === data.events.at(-1)?.id) {
+                    if (queue.length)
+                        refresh();
                     return;
+                }
                 const sameLineage = lineage && lineage === data.lineage;
                 generation = data.generation;
                 lineage = data.lineage;
@@ -1235,12 +1304,24 @@ function createExecutionView(refresh) {
                 before = req.args.before != null ? data.nextBefore : (sameLineage ? Math.max(0, data.total - rows.length) || null : data.nextBefore);
                 if (data.total == null)
                     before = data.nextBefore;
+                if (grouped && before != null && rows.length < restoreRootCount) {
+                    request = { kind: "events", before };
+                }
+                else
+                    restoreRootCount = 0;
                 render();
                 if (grouped) {
-                    for (const event of rows)
-                        if (expanded.has(event.id) && event.group?.childCount && !childPages.has(event.id))
+                    for (const event of rows) {
+                        if (!expanded.has(event.id))
+                            continue;
+                        if (event.group?.childCount && !childPages.has(event.id))
                             loadChildren(event.id);
+                        if (!event.group || expanded.has("script:" + event.id))
+                            loadDetail(event.id);
+                    }
                 }
+                if (request || queue.length)
+                    refresh();
                 return;
             }
             const event = data.event;

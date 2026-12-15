@@ -1,6 +1,6 @@
-# Codex Usage 1.3.0-rc.3
+# Codex Usage 1.3.0-rc.4
 
-Source: https://github.com/kykyis/codex-usage/commit/17cd80f9819d8e316a4c5a19acde16889c65e4b7
+Source: https://github.com/kykyis/codex-usage/commit/f3d541638771176770e419ac395cc3ffffb7161c
 
 # Codex Usage
 
@@ -79,7 +79,7 @@ See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [cha
 
 ## Execution view (in development)
 
-The Execution tab displays a flat timeline of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. Newest events appear first by default; change the order or filter by event type. Select a related agent to inspect its own history. Details support original-text copying, wrapping, JSON formatting and bounded syntax highlighting. Simple single-line scripts may receive display-only line breaks; complex syntax is left unchanged. No inferred nesting or script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
+The Execution tab displays a flat timeline of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. Newest events appear first by default; change the order or filter by event type. Select a related agent to inspect its own history. Details support original-text copying, wrapping, JSON formatting and bounded syntax highlighting. Simple single-line scripts may receive display-only line breaks; complex syntax is left unchanged. Grouped mode uses exact call links and inferred CodeCell membership where supported by recorded lifecycle evidence; ambiguous and unlinked events remain visible. Inferred membership is not a verified runtime call tree. Script details load independently from group children. Refresh restores previously loaded page depth on a compatible source where possible, not an identical event set or scroll position. No script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
 
 ## Preview channel
 
