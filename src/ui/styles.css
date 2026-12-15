@@ -107,3 +107,11 @@ footer { padding: 12px 0 18px; }
 .chart-legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; }
 .chart-legend span { display: inline-flex; align-items: center; overflow-wrap: anywhere; min-width: 0; }
 .chart-legend .dot { flex-shrink: 0; }
+
+.execution-tabs { margin: 8px 0; gap: 8px; }
+.execution-tabs button { flex: 1; }
+.execution-tabs button[aria-pressed="true"] { font-weight: 600; }
+#executionRows details { border-bottom: 1px solid currentColor; padding: 8px 0; }
+#executionRows summary { cursor: pointer; overflow-wrap: anywhere; }
+#executionRows pre { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; font-size: 11px; }
+[hidden] { display: none !important; }

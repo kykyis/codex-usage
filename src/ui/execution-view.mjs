@@ -1,0 +1,80 @@
+import { $ } from "./dom.mjs";
+
+export function createExecutionView(refresh) {
+  let agentId, generation, before, request, revision=0;
+  let rows=[];
+  const details=new Map();
+  function reset() {
+    generation=undefined; before=undefined; rows=[]; details.clear();
+    revision++; render();
+  }
+  function render() {
+    const list=$("executionRows");
+    list.replaceChildren();
+    for (const event of rows) {
+      const row=document.createElement("details");
+      const summary=document.createElement("summary");
+      summary.textContent=[event.title,event.timestamp,event.durationMs==null?null:event.durationMs+" ms",
+        event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+" chars",event.status].filter(Boolean).join(" · ");
+      row.append(summary);
+      const body=document.createElement("pre");
+      const detail=details.get(event.id);
+      body.textContent=detail ? detail.text : "Loading…";
+      row.append(body);
+      if (detail?.nextOffset!=null) {
+        const more=document.createElement("button");
+        more.textContent="Load more output";
+        more.onclick=()=>{request={kind:"detail",eventId:event.id,offset:detail.nextOffset};refresh();};
+        row.append(more);
+      }
+      row.open=!!detail;
+      row.ontoggle=()=>{
+        if(row.open&&!details.has(event.id)) {request={kind:"detail",eventId:event.id,offset:0};refresh();}
+      };
+      list.append(row);
+    }
+    $("executionOlder").hidden=before==null;
+  }
+  $("executionAgent").onchange=()=>{
+    agentId=$("executionAgent").value; reset(); request={kind:"events"}; refresh();
+  };
+  $("executionOlder").onclick=()=>{request={kind:"events",before};refresh();};
+  $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
+  return {
+    activate(){reset();request={kind:"agents"};},
+    snapshot(){
+      const next=request??{kind:"events"};request=undefined;
+      const {kind,...args}=next;
+      return {execution:true,revision,kind,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
+        ...(generation&&(kind==="detail"||args.before!=null)?{generation}:{})}};
+    },
+    receive(req,message){
+      if(req.revision!==revision)return;
+      const data=message.result?.structuredContent;
+      if(!data?.available){
+        $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
+        if(data?.stale){reset();request={kind:"events"};refresh();}
+        return;
+      }
+      $("executionStatus").textContent=data.gaps?"Partial history":"Local history";
+      if(req.kind==="agents"){
+        const select=$("executionAgent");select.replaceChildren();
+        for(const agent of data.agents){
+          const option=document.createElement("option");option.value=agent.id;option.textContent=agent.role+" · "+agent.id.slice(0,8);select.append(option);
+        }
+        agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
+      }
+      if(req.kind==="events"){
+        if(generation!==data.generation)details.clear();
+        generation=data.generation;
+        rows=req.args.before!=null?[...data.events,...rows]:data.events;
+        before=data.nextBefore;render();return;
+      }
+      const event=data.event;
+      const previous=details.get(event.id);
+      const prefix=req.args.offset?previous?.text??"":event.arguments==null?"":(typeof event.arguments==="string"?event.arguments:JSON.stringify(event.arguments,null,2))+"\n\n";
+      details.set(event.id,{text:prefix+(event.output??""),nextOffset:data.nextOffset});
+      render();
+    }
+  };
+}

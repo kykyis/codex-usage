@@ -1,9 +1,12 @@
+import { createExecutionView } from "./execution-view.mjs";
 import { $ } from "./dom.mjs";
 import { render, clear } from "./renderer.mjs";
 import { restorePreference, savePreference } from "./preferences.mjs";
 import { createPolling } from "./polling.mjs";
 import { createUsageState } from "./usage-state.mjs";
 
+let executionActive=false;
+const executionView=createExecutionView(()=>refresh());
 let debug = false;
 let forceReload = false;
 let lastDebug = null;
@@ -37,6 +40,7 @@ function applyState(state) {
 
 const polling = createPolling({
   snapshot() {
+    if(executionActive)return executionView.snapshot();
     const args = {
       scope: $("scope").value,
       period: $("period").value,
@@ -48,13 +52,17 @@ const polling = createPolling({
     return args;
   },
   send({ id, filterRevision, ...args }) {
+    if(args.execution){window.parent.postMessage({jsonrpc:"2.0",id,method:"tools/call",params:{name:"execution_"+args.kind,arguments:args.args}},"*");return;}
     applyState(usageState.start());
     window.parent.postMessage({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "usage_stats", arguments: args } }, "*");
   },
   onTimeout() {
+    if(executionActive){$("executionStatus").textContent="Request timed out";return;}
     applyState(usageState.fail("Request timed out · reopen panel if needed"));
   },
   onResult(request, message) {
+    if(request.execution){if(executionActive)executionView.receive(request,message);return;}
+    if(executionActive)return;
     if (debug && message.result?.structuredContent?.debug) {
       lastDebug = message.result.structuredContent.debug;
       console.log("[Codex Usage]", lastDebug);
@@ -62,6 +70,17 @@ const polling = createPolling({
     if (request.filterRevision === filterRevision) applyState(usageState.receive(message));
   }
 });
+
+function switchView(active){
+  executionActive=active;
+  $("usageView").hidden=active;$("executionView").hidden=!active;
+  $("usageTab").setAttribute("aria-pressed",String(!active));$("executionTab").setAttribute("aria-pressed",String(active));
+  filterRevision++;
+  if(active)executionView.activate();
+  refresh();
+}
+$("usageTab").onclick=()=>switchView(false);
+$("executionTab").onclick=()=>switchView(true);
 
 function refresh() {
   polling.refresh();

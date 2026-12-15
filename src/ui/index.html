@@ -6,7 +6,8 @@
 <div class="row header">
 <h1>Usage</h1>
 <select id="refreshRate" aria-label="Refresh interval" style="width:auto"><!-- REFRESH_OPTIONS --></select></div>
-<div class="filters">
+<nav class="row execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
+<div id="usageView"><div class="filters">
 <label>Scope<select id="scope"><!-- SCOPE_OPTIONS --></select></label>
 <label>Period<select id="period"><!-- PERIOD_OPTIONS --></select></label></div>
 <section>
@@ -51,6 +52,8 @@
 <div id="models"></div>
 <div id="warning" class="warning"></div></section>
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</div>
+<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh">Refresh</button></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
