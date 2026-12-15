@@ -1,3 +1,4 @@
+import { processReferences } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
 import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readSessionLines } from "../collector/session-reader.mjs";
@@ -173,6 +174,8 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (kind === "detail") {
           const event = snapshot.events.find(e=>e.id===args.eventId);
           if (!event) return {available:false};
+          snapshot.processReferences ??= processReferences(snapshot.events);
+          const references=snapshot.processReferences.get(event.id);
           const output = event.output;
           const argumentText = typeof event.arguments === "string" ? event.arguments : event.arguments == null ? "" : JSON.stringify(event.arguments,null,2);
           const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
@@ -181,7 +184,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           let end = Math.min(start+limit,text.length);
           if (end < text.length && /[\uD800-\uDBFF]/.test(text[end-1])) end--;
           if (start > text.length) return {available:false};
-          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
+          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
             nextOffset:end<text.length?end:null};
         }
         const hasArguments=value=>value!=null && (typeof value!=="string" || value.length>0);
