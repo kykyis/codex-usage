@@ -34,3 +34,8 @@ test("navigation exposes reverse links and missing or ambiguous evidence",()=>{
  assert.match(processNavigation([call]).get("1").processNotes[0],/not found/);
  assert.match(processNavigation([call,shell,{...shell,id:"3"}]).get("1").processNotes[0],/Ambiguous/);
 });
+
+test("verified prefix survives a subsequent template literal",()=>{
+ assert.deepEqual(staticProcessIds("text((await tools.write_stdin({session_id:45688,chars:\"\"})).output);await eval(load(\"\"))(`cd ${load(\"dir\")}/core; git status`)"),["45688"]);
+ assert.deepEqual(staticProcessIds("text(`tools.write_stdin({session_id:99}) ${tools.write_stdin({session_id:98})}`)"),[]);
+});
