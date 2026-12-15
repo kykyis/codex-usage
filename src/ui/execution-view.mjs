@@ -2,6 +2,10 @@ import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
 export function createExecutionView(refresh) {
+  let grouped=true;
+  try { grouped=localStorage.getItem("codexUsage.executionMode")!=="timeline"; } catch {}
+  const childPages=new Map();
+  const pendingChildren=new Set();
   let newestFirst=true;
   try { newestFirst=localStorage.getItem("codexUsage.executionOrder")!=="oldest"; } catch {}
   let agentId, generation, lineage, before, request, revision=0;
@@ -16,7 +20,7 @@ export function createExecutionView(refresh) {
   const details=new Map();
   const failed=new Map();
   function reset() {
-    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
+    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -27,18 +31,18 @@ export function createExecutionView(refresh) {
     const keepAnchor=anchorTop!=null && (window.scrollY??0)>0;
     list.replaceChildren();
     let lastMinute;
-    for (const event of newestFirst?[...rows].reverse():rows) {
+    function renderEvent(event,container,nested=false) {
       const filter=$("executionFilter").value;
-      if(filter && filter!=="all" && event.kind!==filter)continue;
+      if(filter && filter!=="all" && event.kind!==filter && !event.group)return;
       const time=eventTime(event.timestamp);
-      if(time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
+      if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
       const row=document.createElement("details");row.dataset.eventId=event.id;
       const summary=document.createElement("summary");
       const heading=document.createElement("span");heading.className="execution-heading";
       const icon=eventIcon(event);if(icon)heading.append(icon);
-      const title=document.createElement("span");title.textContent=eventTitle(event);heading.append(title);
+      const title=document.createElement("span");title.textContent=event.group?"Code cell"+(event.group.cellId?" · "+event.group.cellId:""):eventTitle(event);heading.append(title);
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.status].filter(Boolean).join(" · ");
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+" events":null,["unlinked","ambiguous"].includes(event.relation)?event.relation:null].filter(Boolean).join(" · ");
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
       const detail=details.get(event.id);
@@ -58,19 +62,43 @@ export function createExecutionView(refresh) {
         more.onclick=()=>{if(pendingDetails.has(event.id))return;const offset=failed.get(event.id)??detail?.nextOffset??0;failed.delete(event.id);pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset});refresh();};
         row.append(more);
       }
+      if(event.relation && !["direct","unlinked","ambiguous"].includes(event.relation)){
+        const relation=document.createElement("small");relation.textContent="Relation: "+event.relation;row.append(relation);
+      }
+      if(event.group){
+        const children=document.createElement("div");children.className="execution-children";
+        const page=childPages.get(event.id);
+        for(const child of page?.events??[])renderEvent(child,children,true);
+        if(event.group.childCount && (!page||page.before!=null)){
+          const more=document.createElement("button");more.textContent=page?"Load earlier child events":"Load child events";
+          more.onclick=()=>loadChildren(event.id,page?.before);children.append(more);
+        }
+        row.append(children);
+      }
       row.open=expanded.has(event.id);
       row.ontoggle=()=>{
         if(row.open)expanded.add(event.id);else expanded.delete(event.id);
+        if(row.open&&event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
         if(row.open&&!details.has(event.id)&&!failed.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset:0});refresh();}
       };
-      list.append(row);
+      container.append(row);
     }
+    for(const event of newestFirst?[...rows].reverse():rows)renderEvent(event,list);
+    $("executionMode").textContent=grouped?"Grouped":"Timeline";
     list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null||newestFirst;
     $("executionOlderBottom").hidden=before==null||!newestFirst;
     $("executionOrder").textContent=newestFirst?"Newest first":"Oldest first";
     if(keepAnchor){const next=Array.from(list.children).find(el=>el.dataset.eventId===anchor.dataset.eventId);if(next)window.scrollBy?.(0,next.getBoundingClientRect().top-anchorTop);}
   }
+  function loadChildren(id,before){
+    if(pendingChildren.has(id))return;
+    pendingChildren.add(id);queue.push({kind:"events",parentId:id,before});refresh();
+  }
+  $("executionMode").onclick=()=>{
+    grouped=!grouped;try{localStorage.setItem("codexUsage.executionMode",grouped?"grouped":"timeline");}catch{}
+    reset();request={kind:"events"};refresh();
+  };
   $("executionFilter").onchange=render;
   $("executionAgent").onchange=()=>{
     selectAgent($("executionAgent").value);
@@ -85,11 +113,12 @@ export function createExecutionView(refresh) {
       const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,...args}=next;
       return {execution:true,revision,kind,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
-        ...(generation&&(kind==="detail"||args.before!=null)?{generation}:{})}};
+        ...(kind==="events"&&grouped?{view:"grouped"}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId)?{generation}:{})}};
     },
     receive(req,message){
       if(req.revision!==revision)return;
       if(req.kind==="detail")pendingDetails.delete(req.args.eventId);
+      if(req.args.parentId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
       if(!data?.available){
         $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
@@ -107,7 +136,14 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
+        if(req.args.parentId){
+          if(data.generation!==generation)return;
+          const old=childPages.get(req.args.parentId);
+          childPages.set(req.args.parentId,{events:[...data.events,...(req.args.before!=null?old?.events??[]:[])],before:data.nextBefore});
+          render();if(queue.length)refresh();return;
+        }
+        if(grouped&&generation!==data.generation){childPages.clear();pendingChildren.clear();}
+        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;

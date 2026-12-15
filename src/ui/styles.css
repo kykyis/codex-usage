@@ -148,3 +148,5 @@ details[open] .execution-heading::before { content:"⌄"; }
 .syntax-diff-remove { color:#b91c1c; }
 .syntax-diff-header { color:var(--muted); }
 @media (prefers-color-scheme:dark) { .syntax-diff-add {color:#86efac;} .syntax-diff-remove {color:#fca5a5;} }
+
+.execution-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--border, #64748b); }
