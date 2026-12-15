@@ -133,3 +133,9 @@ details[open] .execution-heading::before { content:"⌄"; }
 
 #executionOlderBottom { width:100%; margin-top:8px; }
 #executionOrder { flex-shrink:0; font-size:11px; }
+
+.syntax-string { color:#15803d; }
+.syntax-keyword { color:#7e22ce; }
+.syntax-number { color:#0369a1; }
+.syntax-comment { color:var(--muted); }
+@media (prefers-color-scheme:dark) { .syntax-string {color:#86efac;} .syntax-keyword {color:#c084fc;} .syntax-number {color:#7dd3fc;} }

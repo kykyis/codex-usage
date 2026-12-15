@@ -12,7 +12,7 @@ export function createExecutionView(refresh) {
   const details=new Map();
   const failed=new Map();
   function reset() {
-    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); expanded.clear(); pendingDetails.clear();
+    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -38,7 +38,7 @@ export function createExecutionView(refresh) {
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
       const detail=details.get(event.id);
-      row.append(detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail));
+      row.append(detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail,detail));
       if (failed.has(event.id) || detail?.nextOffset!=null) {
         const more=document.createElement("button");
         more.textContent=failed.has(event.id)?"Retry":"Load more output";
@@ -113,7 +113,7 @@ export function createExecutionView(refresh) {
       failed.delete(event.id);
       const previous=details.get(event.id);
       const prefix=req.args.offset?previous?.text??"":"";
-      details.set(event.id,{text:prefix+(event.text??""),nextOffset:data.nextOffset});
+      details.set(event.id,{...event,text:prefix+(event.text??""),nextOffset:data.nextOffset});
       render();
       if(queue.length)refresh();
     }
