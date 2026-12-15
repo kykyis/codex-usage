@@ -11,7 +11,7 @@ const version = buildVersion(JSON.parse(await read("package.json")).version);
 const paths = [
   "src/ui/dom.mjs", "src/ui/chart.mjs", "src/ui/renderer.mjs",
   "src/ui/preferences.mjs", "src/ui/format.mjs",
-  "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/execution-view.mjs", "src/ui/app.mjs"
+  "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/execution-format.mjs", "src/ui/execution-view.mjs", "src/ui/app.mjs"
 ];
 
 const modules = [JSON.stringify("src/ui/palette.mjs") + ": function(module) { module.exports.palette = " + JSON.stringify(generatePalette()) + "; }"];

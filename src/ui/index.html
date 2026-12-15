@@ -4,9 +4,9 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./styles.css">
 <div class="row header">
-<h1>Usage</h1>
+<nav class="execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
 <select id="refreshRate" aria-label="Refresh interval" style="width:auto"><!-- REFRESH_OPTIONS --></select></div>
-<nav class="row execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
+
 <div id="usageView"><div class="filters">
 <label>Scope<select id="scope"><!-- SCOPE_OPTIONS --></select></label>
 <label>Period<select id="period"><!-- PERIOD_OPTIONS --></select></label></div>
@@ -53,7 +53,7 @@
 <div id="warning" class="warning"></div></section>
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
 </div>
-<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh">Refresh</button></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div></div>
+<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh" aria-label="Refresh execution" title="Refresh execution">↻</button></div><div class="row execution-controls"><select id="executionFilter" aria-label="Event type"><option value="all">All events</option><option value="call">Tool calls</option><option value="shell">Shell</option><option value="mcp">MCP</option><option value="call_output">Tool outputs</option><option value="agent">Subagents</option><option value="message">Messages</option><option value="file_change">File changes</option></select></div><p id="executionStatus" role="status">Loading…</p><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>

@@ -1,4 +1,5 @@
 import { $ } from "./dom.mjs";
+import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
 export function createExecutionView(refresh) {
   let agentId, generation, lineage, before, request, revision=0;
@@ -16,16 +17,23 @@ export function createExecutionView(refresh) {
     const list=$("executionRows");
     const scrollTop=list.scrollTop;
     list.replaceChildren();
+    let lastMinute;
     for (const event of rows) {
+      const filter=$("executionFilter").value;
+      if(filter && filter!=="all" && event.kind!==filter)continue;
+      const time=eventTime(event.timestamp);
+      if(time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
       const row=document.createElement("details");
       const summary=document.createElement("summary");
-      summary.textContent=[event.title,event.timestamp,event.durationMs==null?null:event.durationMs+" ms",
-        event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.status].filter(Boolean).join(" · ");
-      row.append(summary);
-      const body=document.createElement("pre");
+      const heading=document.createElement("span");heading.className="execution-heading";
+      const icon=eventIcon(event);if(icon)heading.append(icon);
+      const title=document.createElement("span");title.textContent=eventTitle(event);heading.append(title);
+      const meta=document.createElement("span");meta.className="execution-meta";
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.status].filter(Boolean).join(" · ");
+      if(event.status==="failed")heading.className+=" execution-failed";
+      summary.append(heading,meta);row.append(summary);
       const detail=details.get(event.id);
-      body.textContent=detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…";
-      row.append(body);
+      row.append(detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail));
       if (failed.has(event.id) || detail?.nextOffset!=null) {
         const more=document.createElement("button");
         more.textContent=failed.has(event.id)?"Retry":"Load more output";
@@ -42,6 +50,7 @@ export function createExecutionView(refresh) {
     list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null;
   }
+  $("executionFilter").onchange=render;
   $("executionAgent").onchange=()=>{
     agentId=$("executionAgent").value; reset(); request={kind:"events"}; refresh();
   };
