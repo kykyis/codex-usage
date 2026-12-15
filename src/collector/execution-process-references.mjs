@@ -11,7 +11,10 @@ export function staticProcessIds(source) {
     if(!match)return [];
     const token=match[0];
     if(/^\s|^\/\/|^\/\*/.test(token))continue;
-    if(token==="'"||token==='"'||token==="\x60"||token==="/"||token==="\\")return [];
+    // Keep only the lexically verified prefix before unsupported syntax.
+    // Never scan template contents or interpolation as executable calls.
+    if(token==="\x60")break;
+    if(token==="'"||token==='"'||token==="/"||token==="\\")return [];
     tokens.push(token);
   }
   const ids=new Set();
