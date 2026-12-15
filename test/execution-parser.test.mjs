@@ -45,3 +45,22 @@ test("private records and encrypted message bodies are not exposed", () => {
   assert.equal(agent.arguments.message,"[unavailable]");
   assert.equal(parse("agent_message",{author:"root",recipient:"child",content:[{type:"encrypted_content",text:"secret"}]}).output,null);
 });
+
+test("custom JS and nested argument strings remain unchanged", () => {
+  const call = parse("response_item",{type:"custom_tool_call",name:"exec",input:"123"});
+  assert.equal(call.arguments,"123");
+  const fn = parse("response_item",{type:"function_call",name:"test",arguments:'{"value":"123"}'});
+  assert.equal(fn.arguments.value,"123");
+});
+
+test("unknown and malformed records do not become events", () => {
+  for (const record of [null, {}, {type:"event_msg",payload:{type:"item_completed"}}, {type:"unknown",payload:{}}]) {
+    assert.equal(parseExecutionRecord(record,1,"root"),null);
+  }
+});
+
+test("duplicate outputs are not linked", () => {
+  const call = parse("response_item",{type:"custom_tool_call",name:"exec",call_id:"c"});
+  const out = parse("response_item",{type:"custom_tool_call_output",call_id:"c",output:"ok"},2);
+  assert.equal(linkExecutionCalls([call,out,{...out,id:"3"}])[1].relatedEventId,undefined);
+});

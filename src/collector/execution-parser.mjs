@@ -23,7 +23,7 @@ export function characterCount(text) {
 
 function safeArguments(value) {
   if (typeof value === "string") {
-    try { return safeArguments(JSON.parse(value)); } catch { return value; }
+    return value;
   }
   if (Array.isArray(value)) return value.map(safeArguments);
   if (!object(value)) return value ?? null;
@@ -45,7 +45,11 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       event = { kind: "message", title: p.role, output: outputText(p.content) };
     } else if (["custom_tool_call", "function_call"].includes(p.type)) {
       const agentMessage = ["spawn_agent", "send_message"].includes(p.name);
-      const args = safeArguments(p.input ?? p.arguments);
+      let raw = p.input ?? p.arguments;
+      if (p.type === "function_call" && typeof raw === "string") {
+        try { raw = JSON.parse(raw); } catch { /* retain original text */ }
+      }
+      const args = safeArguments(raw);
       if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) args.message = "[unavailable]";
       event = { kind: "call", title: p.name === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
         callId: str(p.call_id), arguments: agentMessage && typeof args === "string" ? null : args,
@@ -78,7 +82,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
         arguments: { agentPath: str(item.agent_path), agentThreadId: str(item.agent_thread_id),
           model: str(item.model), reasoningEffort: str(item.reasoning_effort) } };
     }
-  } else if (record.type === "agent_message") {
+  } else if (record.type === "agent_message" || (record.type === "response_item" && p.type === "agent_message")) {
     event = { kind: "agent_message", title: "Agent message",
       arguments: { author: str(p.author), recipient: str(p.recipient) },
       status: "unavailable" };
