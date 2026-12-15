@@ -1,14 +1,14 @@
 import { $ } from "./dom.mjs";
 
 export function createExecutionView(refresh) {
-  let agentId, generation, before, request, revision=0;
+  let agentId, generation, lineage, before, request, revision=0;
   const queue=[];
   let rows=[];
   const pendingDetails=new Set();
   const expanded=new Set();
   const details=new Map();
   function reset() {
-    generation=undefined; before=undefined; rows=[]; details.clear(); expanded.clear(); pendingDetails.clear();
+    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -70,11 +70,19 @@ export function createExecutionView(refresh) {
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation){details.clear();expanded.clear();pendingDetails.clear();}
+        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();expanded.clear();pendingDetails.clear();}
         else if(req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
-        generation=data.generation;
-        rows=req.args.before!=null?[...data.events,...rows]:data.events;
-        before=data.nextBefore;render();return;
+        const sameLineage=lineage && lineage===data.lineage;
+        generation=data.generation;lineage=data.lineage;
+        if(req.args.before!=null)rows=[...data.events,...rows];
+        else if(sameLineage && rows.length){
+          const incoming=new Map(data.events.map(event=>[event.id,event]));
+          const overlap=rows.some(event=>incoming.has(event.id));
+          rows=overlap?[...rows.map(event=>incoming.get(event.id)??event),...data.events.filter(event=>!rows.some(old=>old.id===event.id))]:data.events;
+        } else rows=data.events;
+        before=Math.max(0,data.total-rows.length)||null;
+        if(data.total==null)before=data.nextBefore;
+        render();return;
       }
       const event=data.event;
       const previous=details.get(event.id);

@@ -107,7 +107,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           const after=await stat(file.path);
           if(after.dev!==info.dev||after.ino!==info.ino||after.size!==info.size||after.mtimeMs!==info.mtimeMs||after.ctimeMs!==info.ctimeMs)
             return {available:false,reason:"Session changed during read"};
-          snapshot = {id,signature,identity,size:info.size,generation:randomUUID(),...result,
+          snapshot = {id,signature,identity,size:info.size,generation:randomUUID(), lineage:append?snapshot.lineage:randomUUID(),...result,
             fingerprint:file.path.endsWith(".zst")?null:await fingerprint(file,result.offset)};
           resource.snapshot = snapshot;
         }
@@ -129,7 +129,7 @@ export function createExecutionService({home, discover = discoverSessions, state
         const end = Math.min(args.before ?? snapshot.events.length,snapshot.events.length);
         const start = Math.max(0,end-(args.limit ?? 100));
         const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>event);
-        return {available:true,generation:snapshot.generation,events,nextBefore:start||null,total:snapshot.events.length,gaps:snapshot.gaps};
+        return {available:true,generation:snapshot.generation,lineage:snapshot.lineage,events,nextBefore:start||null,total:snapshot.events.length,gaps:snapshot.gaps};
       });
     },
     dispose() { cache.dispose(); }
