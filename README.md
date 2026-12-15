@@ -76,3 +76,7 @@ See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [cha
 ## Execution view (in development)
 
 The Execution tab displays a flat timeline of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. No inferred nesting or script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
+
+## Preview channel
+
+Release candidates use tags such as `v1.3.0-rc.1` and publish to the packaged `preview` branch after CI. Stable tags publish to `release` from main history only. To test a candidate, change the marketplace `ref` from `release` to `preview` and refresh the plugin. Switch back to `release` for stable builds.

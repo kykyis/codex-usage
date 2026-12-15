@@ -1,3 +1,4 @@
+import { parseVersion } from "./release-version.mjs";
 import { cp, mkdir, readFile, writeFile, rm, readdir } from "node:fs/promises";
 import { execFileSync } from "node:child_process";
 import { resolve, join } from "node:path";
@@ -7,7 +8,7 @@ const plugin = join(out, "plugins/codex-usage");
 const read = async p => JSON.parse(await readFile(p, "utf8"));
 const write = (p, value) => writeFile(p, JSON.stringify(value, null, 2)+"\n");
 const pkg = await read(join(root,"package.json"));
-if (!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(pkg.version)) throw Error("Expected stable SemVer");
+parseVersion(pkg.version);
 const sha = execFileSync("git", ["rev-parse","HEAD"], {cwd:root,encoding:"utf8"}).trim();
 await rm(out,{recursive:true,force:true});
 await mkdir(join(plugin,"src/server"),{recursive:true});
