@@ -55,7 +55,8 @@ export function createExecutionView(refresh) {
       const detailRow=event.group?document.createElement("details"):row;
       if(event.group){
         detailRow.dataset.scriptId=event.id;
-        const scriptSummary=document.createElement("summary");scriptSummary.className="execution-heading";scriptSummary.textContent="Script · JavaScript";detailRow.append(scriptSummary);
+        const scriptSummary=document.createElement("summary");scriptSummary.className="execution-heading";const scriptIcon=eventIcon({kind:"script"});if(scriptIcon)scriptSummary.append(scriptIcon);
+        const scriptTitle=document.createElement("span");scriptTitle.textContent="Script";scriptSummary.append(scriptTitle);detailRow.append(scriptSummary);
         detailRow.open=expanded.has("script:"+event.id);
         detailRow.ontoggle=()=>{if(detailRow.open){expanded.add("script:"+event.id);loadDetail(event.id);}else expanded.delete("script:"+event.id);};
       }
@@ -155,7 +156,7 @@ export function createExecutionView(refresh) {
         const select=$("executionAgent");select.replaceChildren();
         agents=data.agents;
         for(const agent of agents){
-          const option=document.createElement("option");option.value=agent.id;option.textContent=agent.role+" · "+agent.id.slice(0,8);select.append(option);
+          const option=document.createElement("option");option.value=agent.id;option.textContent=agent.role+" · "+agent.id.slice(-8);select.append(option);
         }
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }

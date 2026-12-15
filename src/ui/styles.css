@@ -132,7 +132,7 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-code .row { flex-wrap:wrap; }
 
 #executionOlderBottom { width:100%; margin-top:8px; }
-#executionOrder { flex-shrink:0; font-size:11px; }
+#executionOrder { flex-shrink:0; font:inherit; }
 
 .syntax-string { color:#15803d; }
 .syntax-keyword { color:#7e22ce; }

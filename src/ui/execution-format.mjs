@@ -1,5 +1,7 @@
 const paths={
   call:"M8 6l-6 6 6 6 M16 6l6 6-6 6",
+  script:"M5 18V6h13 M18 6l-6-5 M18 6l-6 6",
+  script_response:"M18 5v13H5 M5 18l6-6 M5 18l6 5",
   shell:"M4 6l6 6-6 6 M12 18h8",
   mcp:"M8 3v6 M16 3v6 M6 9h12v3a6 6 0 0 1-12 0z M12 18v4",
   call_output:"M18 5v13H5 M5 18l6-6 M5 18l6 5",
@@ -7,8 +9,9 @@ const paths={
   message:"M4 4h16v13H9l-5 4z",
   file_change:"M5 3h10l4 4v14H5z M8 12h8 M8 16h8"
 };
-const colors={call:"#a78bfa",shell:"#60a5fa",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
+const colors={script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#60a5fa",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
 export function eventIcon(event){
+  if(event.title==="Group output")event={...event,kind:"script_response"};
   if(!Object.hasOwn(paths,event.kind)||!document.createElementNS)return null;
   const span=document.createElement("span");span.className="execution-icon";span.style.color=colors[event.kind];
   const ns="http://www.w3.org/2000/svg";
@@ -70,7 +73,7 @@ export function tokenize(source){
 export function detailBlock(event,text,loaded,detail,preferences=new Map()){
   const block=(label,content,ready,language)=>{const key=event.id+":"+label;if(!preferences.has(key))preferences.set(key,{});return codeBlock(label,content,ready,language,preferences.get(key));};
   const script=event.title==="Grouped tool call";
-  if(!loaded||!Number.isInteger(detail?.argumentLength))return block(script?"Script · JavaScript":event.kind==="call_output"?"Output":event.kind==="message"?"Message":"Details",text,loaded);
+  if(!loaded||!Number.isInteger(detail?.argumentLength))return block(script?"Script":event.kind==="call_output"?"Output":event.kind==="message"?"Message":"Details",text,loaded);
   const container=document.createElement("div");
   if(detail.argumentLength>0){
     const args=text.slice(0,detail.argumentLength);
@@ -78,7 +81,7 @@ export function detailBlock(event,text,loaded,detail,preferences=new Map()){
     if(event.kind==="shell" && args.length===detail.argumentLength){try{shell=JSON.parse(args);}catch{}}
     if(typeof shell?.command==="string"){container.append(block("Command · Shell",shell.command,true));if(shell.cwd)container.append(block("Working directory",shell.cwd,true));}
     else {
-      container.append(block(script?"Script · JavaScript":event.kind==="file_change"?"Changes":"Arguments",args,true,script?"js":detail.argumentFormat==="json"?"json":null));
+      container.append(block(script?"Script":event.kind==="file_change"?"Changes":"Arguments",args,true,script?"js":detail.argumentFormat==="json"?"json":null));
       if(event.kind==="file_change"&&args.length===detail.argumentLength){
         let changes;try{changes=JSON.parse(args);}catch{}
         if(Array.isArray(changes))for(const [i,change] of changes.entries()){
