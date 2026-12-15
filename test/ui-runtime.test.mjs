@@ -332,3 +332,33 @@ test("Execution tab uses shared transport and renders a flat event list", () => 
   ui.nodes.get("usageTab").onclick();
   assert.equal(ui.messages.at(-1).params.name,"usage_stats");
 });
+
+test("Execution detail failure retries and tab exit discards late responses",()=>{
+  const ui=fixture();
+  const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+  ui.receive({id:1,result:{}});
+  reply(data);
+  ui.nodes.get("executionTab").onclick();
+  reply({available:true,agents:[{id:"root",role:"Root"}]});
+  reply({available:true,generation:"g",lineage:"l",events:[{id:"1",title:"Output"}],nextBefore:null});
+  const list=ui.nodes.get("executionRows");
+  list.children[0].open=true;
+  list.children[0].ontoggle();
+  reply({available:false});
+  assert.equal(list.children[0].children[1].textContent,"Detail unavailable");
+  assert.equal(list.children[0].children[2].textContent,"Retry");
+  list.children[0].children[2].onclick();
+  assert.equal(ui.messages.at(-1).params.name,"execution_detail");
+  assert.equal(ui.messages.at(-1).params.arguments.offset,0);
+  reply({available:true,event:{id:"1",text:"first"},nextOffset:5});
+  list.children[0].children[2].onclick();
+  reply({available:false});
+  list.children[0].children[2].onclick();
+  const pending=ui.messages.at(-1);
+  assert.equal(pending.params.arguments.offset,5);
+  ui.nodes.get("usageTab").onclick();
+  assert.equal(list.children.length,0);
+  ui.receive({id:pending.id,result:{structuredContent:{available:true,event:{id:"1",text:"late"},nextOffset:null}}});
+  assert.equal(list.children.length,0);
+  assert.equal(ui.messages.at(-1).params.name,"usage_stats");
+});
