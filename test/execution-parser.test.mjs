@@ -136,3 +136,10 @@ test("followup messages are redacted before details or copy",()=>{
   }
  }
 });
+
+test("web extension and collaboration events expose allowlisted fields",()=>{
+ const web=parse("event_msg",{type:"item_completed",item:{type:"Extension",kind:"web.search",action:{type:"findInPage",url:"https://example.com",pattern:"test"},results:[{title:"result"}]}});
+ assert.equal(web.kind,"web");assert.equal(web.title,"Find in web page");assert.equal(web.arguments.pattern,"test");assert.equal(web.outputFormat,"json");
+ const agent=parse("event_msg",{type:"item_completed",item:{type:"CollabAgentToolCall",tool:"wait",receiver_thread_ids:["child"],prompt:"private",agents_states:{child:"completed"}}});
+ assert.equal(agent.kind,"agent_operation");assert.equal(agent.title,"Wait for agents");assert.deepEqual(agent.arguments.receiverThreadIds,["child"]);assert.equal(JSON.stringify(agent).includes("private"),false);
+});

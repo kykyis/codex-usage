@@ -6,11 +6,14 @@ const paths={
   mcp:"M8 3v6 M16 3v6 M6 9h12v3a6 6 0 0 1-12 0z M12 18v4",
   call_output:"M18 5v13H5 M5 18l6-6 M5 18l6 5",
   agent:"M12 3v3 M5 7h14v12H5z M8 12h1 M15 12h1 M9 16h6",
+  web:"M3 12a9 9 0 1 0 18 0a9 9 0 1 0 -18 0 M3 12h18 M12 3c-6 6-6 12 0 18 M12 3c6 6 6 12 0 18",
+  agent_operation:"M12 3v3 M5 7h14v12H5z M8 12h1 M15 12h1 M9 16h6",
   message:"M4 4h16v13H9l-5 4z",
   file_change:"M5 3h10l4 4v14H5z M8 12h8 M8 16h8"
 };
-const colors={script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#60a5fa",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
+const colors={web:"#60a5fa",agent_operation:"#a78bfa",script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#60a5fa",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
 export function eventIcon(event){
+  if(event.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(event.toolName?.split(".").at(-1)))event={...event,kind:"agent_operation"};
   if(event.title==="Group output")event={...event,kind:"script_response"};
   if(!Object.hasOwn(paths,event.kind)||!document.createElementNS)return null;
   const span=document.createElement("span");span.className="execution-icon";span.style.color=colors[event.kind];

@@ -105,6 +105,21 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       event = { ...timing, kind: "file_change", title: "File change",
         arguments: safeArguments(item.changes), stdoutLength:typeof item.stdout==="string"?item.stdout.length:null, stderrLength:typeof item.stderr==="string"?item.stderr.length:null, output: outputText([item.stdout, item.stderr]
           .filter(x => typeof x === "string").map(text => ({type:"text",text}))) };
+    } else if (item.type === "Extension" && item.kind === "web.search") {
+      const action=item.action;
+      const name=str(action?.type);
+      const titles={search:"Web search",openPage:"Open web page",findInPage:"Find in web page"};
+      const args={};
+      for(const key of ["query","url","pattern"])if(typeof action?.[key]==="string")args[key]=action[key];
+      if(Array.isArray(action?.queries))args.queries=action.queries.filter(x=>typeof x==="string");
+      if(!Object.keys(args).length&&typeof item.query==="string")args.query=item.query;
+      event={...timing,kind:"web",title:Object.hasOwn(titles,name)?titles[name]:"Web operation",arguments:args,
+        output:Array.isArray(item.results)?JSON.stringify(safeArguments(item.results)):null,outputFormat:"json"};
+    } else if (item.type === "CollabAgentToolCall") {
+      event={...timing,kind:"agent_operation",title:item.tool==="wait"?"Wait for agents":"Agent operation",
+        arguments:{tool:str(item.tool),senderThreadId:str(item.sender_thread_id),
+          receiverThreadIds:Array.isArray(item.receiver_thread_ids)?item.receiver_thread_ids.filter(x=>typeof x==="string"):[],
+          agentStates:object(item.agents_states)?Object.fromEntries(Object.entries(item.agents_states).map(([id,state])=>[id,typeof state==="string"?state:"[unavailable]"])):null}};
     } else if (item.type === "SubAgentActivity") {
       event = { ...timing, kind: "agent", title: str(item.kind) ?? "Agent activity",
         arguments: { agentPath: str(item.agent_path), agentThreadId: str(item.agent_thread_id),
