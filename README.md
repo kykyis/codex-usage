@@ -75,7 +75,7 @@ See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [cha
 
 ## Execution view (in development)
 
-The Execution tab displays a flat timeline of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. No inferred nesting or script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
+The Execution tab displays a flat timeline of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. Newest events appear first by default; change the order or filter by event type. Select a related agent to inspect its own history. Details support original-text copying, wrapping, JSON formatting and bounded syntax highlighting. Simple single-line scripts may receive display-only line breaks; complex syntax is left unchanged. No inferred nesting or script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
 
 ## Preview channel
 

@@ -35,7 +35,7 @@ function codeBlock(labelText,text,loaded,language,preferences={}){
   if(loaded){
     if((language==="json"||language==="js"||language==="diff") && text.length<=32000){
       const toggle=document.createElement("button");toggle.textContent="Formatted";let formatted=preferences.formatted!==false;toggle.textContent=formatted?"Formatted":"Raw";
-      const paint=()=>{pre.replaceChildren();if(!formatted){pre.textContent=text;return;}let source=text;if(language==="json"){try{source=JSON.stringify(JSON.parse(text),null,2);}catch{}}
+      const paint=()=>{pre.replaceChildren();if(!formatted){pre.textContent=text;return;}let source=language==="js"?formatScript(text):text;if(language==="json"){try{source=JSON.stringify(JSON.parse(text),null,2);}catch{}}
         let line=document.createElement("span");line.className="syntax-line";pre.append(line);
         for(const token of language==="diff"?diffTokens(source):tokenize(source)){
           const parts=token.text.split("\n");
@@ -97,4 +97,21 @@ export function detailBlock(event,text,loaded,detail,preferences=new Map()){
   }
   if(!detail.argumentLength&&!detail.hasOutput)container.append(block("Details","No saved content",false));
   return container;
+}
+
+// Display-only layout for a deliberately narrow subset of single-line scripts.
+// Leave ambiguous syntax untouched; Copy always uses the saved source.
+export function formatScript(source){
+  if(source.includes("\n")||source.length>32000||["`","/","\\"].some(ch=>source.includes(ch)))return source;
+  let depth=0,quote="",out="";
+  for(const ch of source){
+    if(quote){out+=ch;if(ch===quote)quote="";continue;}
+    if(ch==='"'||ch==="'"){quote=ch;out+=ch;continue;}
+    if(ch==="("||ch==="["||ch==="{"){depth++;out+=ch;continue;}
+    if(ch===")"||ch==="]"||ch==="}"){depth--;if(depth<0)return source;out+=ch;continue;}
+    out+=ch;
+    if(ch===";"&&depth===0)out+="\n";
+    if(ch===","&&depth>0)out+="\n"+"  ".repeat(Math.min(depth,12));
+  }
+  return quote||depth!==0?source:out.trimEnd();
 }
