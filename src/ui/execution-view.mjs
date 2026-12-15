@@ -7,12 +7,15 @@ export function createExecutionView(refresh) {
   let agentId, generation, lineage, before, request, revision=0;
   const queue=[];
   let rows=[];
+  let agents=[];
+  const blockPreferences=new Map();
+  function selectAgent(id){agentId=id;$("executionAgent").value=id;reset();request={kind:"events"};refresh();}
   const pendingDetails=new Set();
   const expanded=new Set();
   const details=new Map();
   const failed=new Map();
   function reset() {
-    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); expanded.clear(); pendingDetails.clear();
+    generation=undefined; lineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); expanded.clear(); pendingDetails.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -38,7 +41,10 @@ export function createExecutionView(refresh) {
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);row.append(summary);
       const detail=details.get(event.id);
-      row.append(detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail,detail));
+      row.append(detailBlock(event,detail ? detail.text : failed.has(event.id)?"Detail unavailable":"Loading…",!!detail,detail,blockPreferences));
+      if(detail?.agentThreadId && agents.some(agent=>agent.id===detail.agentThreadId)){
+        const jump=document.createElement("button");jump.textContent="Open "+(detail.agentPath??"subagent");jump.onclick=()=>selectAgent(detail.agentThreadId);row.append(jump);
+      }
       if (failed.has(event.id) || detail?.nextOffset!=null) {
         const more=document.createElement("button");
         more.textContent=failed.has(event.id)?"Retry":"Load more output";
@@ -60,14 +66,14 @@ export function createExecutionView(refresh) {
   }
   $("executionFilter").onchange=render;
   $("executionAgent").onchange=()=>{
-    agentId=$("executionAgent").value; reset(); request={kind:"events"}; refresh();
+    selectAgent($("executionAgent").value);
   };
   $("executionOrder").onclick=()=>{newestFirst=!newestFirst;try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}render();};
   $("executionOlderBottom").onclick=$("executionOlder").onclick=()=>{request={kind:"events",before};refresh();};
   $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
   return {
     activate(){reset();request={kind:"agents"};},
-    deactivate(){reset();agentId=undefined;$("executionAgent").replaceChildren();},
+    deactivate(){reset();agentId=undefined;agents=[];$("executionAgent").replaceChildren();},
     snapshot(){
       const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,...args}=next;
@@ -87,13 +93,14 @@ export function createExecutionView(refresh) {
       $("executionStatus").textContent=data.gaps?"Partial history":"Local history";
       if(req.kind==="agents"){
         const select=$("executionAgent");select.replaceChildren();
-        for(const agent of data.agents){
+        agents=data.agents;
+        for(const agent of agents){
           const option=document.createElement("option");option.value=agent.id;option.textContent=agent.role+" · "+agent.id.slice(0,8);select.append(option);
         }
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
+        if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;

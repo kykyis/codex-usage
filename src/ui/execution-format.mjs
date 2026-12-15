@@ -27,20 +27,20 @@ export function eventTime(timestamp){
   return {minute:d.toLocaleDateString("en-GB")+" · "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",hour12:false}),second:String(d.getSeconds()).padStart(2,"0")+"."+String(d.getMilliseconds()).padStart(3,"0")};
 }
 export function duration(ms){return ms==null?null:ms<1000?ms+" ms":(ms/1000).toFixed(2)+" s";}
-function codeBlock(labelText,text,loaded,language){
+function codeBlock(labelText,text,loaded,language,preferences={}){
   const box=document.createElement("div");box.className="execution-code";
   const bar=document.createElement("div");bar.className="row";
   const label=document.createElement("small");label.textContent=labelText;bar.append(label);
   const pre=document.createElement("pre");pre.textContent=text;
   if(loaded){
     if(language==="json"||language==="js"){
-      const toggle=document.createElement("button");toggle.textContent="Formatted";let formatted=true;
+      const toggle=document.createElement("button");toggle.textContent="Formatted";let formatted=preferences.formatted!==false;toggle.textContent=formatted?"Formatted":"Raw";
       const paint=()=>{pre.replaceChildren();if(!formatted){pre.textContent=text;return;}let source=text;if(language==="json"){try{source=JSON.stringify(JSON.parse(text),null,2);}catch{}}
         for(const token of tokenize(source)){const span=document.createElement("span");span.className=token.kind?"syntax-"+token.kind:"";span.textContent=token.text;pre.append(span);}
       };
-      toggle.onclick=()=>{formatted=!formatted;toggle.textContent=formatted?"Formatted":"Raw";paint();};bar.append(toggle);paint();
+      toggle.onclick=()=>{formatted=!formatted;preferences.formatted=formatted;toggle.textContent=formatted?"Formatted":"Raw";paint();};bar.append(toggle);paint();
     }
-    const wrap=document.createElement("button");wrap.textContent="Wrap";wrap.setAttribute("aria-pressed","true");wrap.onclick=()=>{const on=pre.dataset.wrap!=="false";pre.dataset.wrap=String(!on);wrap.setAttribute("aria-pressed",String(!on));};bar.append(wrap);
+    const wrap=document.createElement("button");wrap.textContent="Wrap";pre.dataset.wrap=String(preferences.wrap!==false);wrap.setAttribute("aria-pressed",pre.dataset.wrap);wrap.onclick=()=>{const on=pre.dataset.wrap!=="false";preferences.wrap=!on;pre.dataset.wrap=String(!on);wrap.setAttribute("aria-pressed",String(!on));};bar.append(wrap);
     const copy=document.createElement("button");copy.textContent="Copy loaded";copy.onclick=async()=>{try{await navigator.clipboard.writeText(text);copy.textContent="Copied";}catch{copy.textContent="Copy unavailable";}};bar.append(copy);
   }
   box.append(bar,pre);return box;
@@ -57,12 +57,19 @@ export function tokenize(source){
   if(offset<source.length)tokens.push({text:source.slice(offset)});
   return tokens;
 }
-export function detailBlock(event,text,loaded,detail){
+export function detailBlock(event,text,loaded,detail,preferences=new Map()){
+  const block=(label,content,ready,language)=>{const key=event.id+":"+label;if(!preferences.has(key))preferences.set(key,{});return codeBlock(label,content,ready,language,preferences.get(key));};
   const script=event.title==="Grouped tool call";
-  if(!loaded||!Number.isInteger(detail?.argumentLength))return codeBlock(script?"Script · JavaScript":event.kind==="call_output"?"Output":event.kind==="message"?"Message":"Details",text,loaded);
+  if(!loaded||!Number.isInteger(detail?.argumentLength))return block(script?"Script · JavaScript":event.kind==="call_output"?"Output":event.kind==="message"?"Message":"Details",text,loaded);
   const container=document.createElement("div");
-  if(detail.argumentLength>0)container.append(codeBlock(script?"Script · JavaScript":"Arguments",text.slice(0,detail.argumentLength),true,script?"js":detail.argumentFormat==="json"?"json":null));
-  if(detail.hasOutput&&text.length>=detail.outputStart)container.append(codeBlock(event.kind==="message"?"Message":"Output",text.slice(detail.outputStart),true,event.outputFormat==="json"?"json":null));
-  if(!detail.argumentLength&&!detail.hasOutput)container.append(codeBlock("Details","No saved content",false));
+  if(detail.argumentLength>0){
+    const args=text.slice(0,detail.argumentLength);
+    let shell;
+    if(event.kind==="shell" && args.length===detail.argumentLength){try{shell=JSON.parse(args);}catch{}}
+    if(typeof shell?.command==="string"){container.append(block("Command · Shell",shell.command,true));if(shell.cwd)container.append(block("Working directory",shell.cwd,true));}
+    else container.append(block(script?"Script · JavaScript":"Arguments",args,true,script?"js":detail.argumentFormat==="json"?"json":null));
+  }
+  if(detail.hasOutput&&text.length>=detail.outputStart)container.append(block(event.kind==="message"?"Message":"Output",text.slice(detail.outputStart),true,event.outputFormat==="json"?"json":null));
+  if(!detail.argumentLength&&!detail.hasOutput)container.append(block("Details","No saved content",false));
   return container;
 }
