@@ -394,3 +394,16 @@ test("known empty output is not expandable; arguments and unknown content remain
  assert.equal(typeof rows.find(e=>e.dataset.eventId==="2").ontoggle,"function");
  assert.equal(typeof rows.find(e=>e.dataset.eventId==="3").ontoggle,"function");
 });
+
+test("Grouped refresh restores loaded root depth using fresh generation pages",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const event=id=>({id,kind:"shell"});
+ reply({available:true,generation:"g1",lineage:"g1",sourceLineage:"s",events:[event("2")],nextBefore:1,total:2});
+ ui.nodes.get("executionOlderBottom").onclick();reply({available:true,generation:"g1",lineage:"g1",sourceLineage:"s",events:[event("1")],nextBefore:null,total:2});
+ ui.nodes.get("executionRefresh").onclick();reply({available:true,generation:"g2",lineage:"g2",sourceLineage:"s",events:[event("3")],nextBefore:2,total:3});
+ assert.equal(ui.messages.at(-1).params.arguments.generation,"g2");
+ assert.equal(ui.messages.at(-1).params.arguments.before,2);
+ reply({available:true,generation:"g2",lineage:"g2",sourceLineage:"s",events:[event("2")],nextBefore:1,total:3});
+ assert.deepEqual(Array.from(ui.nodes.get("executionRows").children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["3","2"]);
+});

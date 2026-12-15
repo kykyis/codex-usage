@@ -6,6 +6,8 @@ export function createExecutionView(refresh) {
   try { grouped=localStorage.getItem("codexUsage.executionMode")!=="timeline"; } catch {}
   const childPages=new Map();
   const pendingChildren=new Set();
+  let restoreRootCount=0;
+  const restoreChildCounts=new Map();
   let newestFirst=true;
   try { newestFirst=localStorage.getItem("codexUsage.executionOrder")!=="oldest"; } catch {}
   let agentId, generation, lineage, sourceLineage, before, request, revision=0;
@@ -21,6 +23,7 @@ export function createExecutionView(refresh) {
   const failed=new Map();
   function reset() {
     childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[]; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
+    restoreRootCount=0;restoreChildCounts.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -156,11 +159,21 @@ export function createExecutionView(refresh) {
           if(data.generation!==generation)return;
           const old=childPages.get(req.args.parentId);
           childPages.set(req.args.parentId,{events:[...data.events,...(req.args.before!=null?old?.events??[]:[])],before:data.nextBefore});
+          const page=childPages.get(req.args.parentId);
+          const target=restoreChildCounts.get(req.args.parentId)??0;
+          if(page.before!=null&&page.events.length<target)loadChildren(req.args.parentId,page.before);
+          else restoreChildCounts.delete(req.args.parentId);
           render();
-          for(const event of childPages.get(req.args.parentId).events)if(expanded.has(event.id))loadDetail(event.id);
+          for(const event of page.events)if(expanded.has(event.id))loadDetail(event.id);
           if(queue.length)refresh();return;
         }
-        if(grouped&&generation!==data.generation){childPages.clear();pendingChildren.clear();if(sourceLineage&&sourceLineage!==data.sourceLineage)expanded.clear();sourceLineage=data.sourceLineage;}
+        if(grouped&&generation!==data.generation){
+          if(sourceLineage&&sourceLineage===data.sourceLineage){
+            restoreRootCount=Math.max(restoreRootCount,rows.length);
+            for(const [id,page] of childPages)restoreChildCounts.set(id,Math.max(restoreChildCounts.get(id)??0,page.events.length));
+          }else{restoreRootCount=0;restoreChildCounts.clear();if(sourceLineage)expanded.clear();}
+          childPages.clear();pendingChildren.clear();sourceLineage=data.sourceLineage;
+        }
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
@@ -175,6 +188,8 @@ export function createExecutionView(refresh) {
         } else rows=data.events;
         before=req.args.before!=null?data.nextBefore:(sameLineage?Math.max(0,data.total-rows.length)||null:data.nextBefore);
         if(data.total==null)before=data.nextBefore;
+        if(grouped&&before!=null&&rows.length<restoreRootCount){request={kind:"events",before};refresh();}
+        else restoreRootCount=0;
         render();
         if(grouped){
           for(const event of rows){
@@ -183,6 +198,7 @@ export function createExecutionView(refresh) {
             if(event.group&&expanded.has("script:"+event.id))loadDetail(event.id);
           }
         }
+        if(queue.length)refresh();
         return;
       }
       const event=data.event;
