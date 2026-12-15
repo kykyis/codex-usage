@@ -426,3 +426,19 @@ test("Grouped refresh restores child depth and discards stale child projection",
  reply(page("g2","3",1));
  assert.deepEqual(Array.from(cell().children.at(-1).children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["3","4"]);
 });
+
+test("Grouped restore restarts on stale page and never merges previous generations",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const page=(g,id,before)=>({available:true,generation:g,lineage:g,sourceLineage:"s",events:[{id,kind:"shell"}],nextBefore:before,total:3});
+ reply(page("g1","2",1));ui.nodes.get("executionOlderBottom").onclick();reply(page("g1","1",null));
+ ui.nodes.get("executionRefresh").onclick();reply(page("g2","3",2));
+ assert.equal(ui.messages.at(-1).params.arguments.generation,"g2");
+ reply({available:false,stale:true});
+ assert.equal(ui.messages.at(-1).params.arguments.generation,undefined);
+ assert.equal(ui.messages.at(-1).params.arguments.before,undefined);
+ reply(page("g3","4",3));
+ assert.equal(ui.messages.at(-1).params.arguments.generation,"g3");
+ reply(page("g3","3",2));
+ assert.deepEqual(Array.from(ui.nodes.get("executionRows").children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["4","3"]);
+});

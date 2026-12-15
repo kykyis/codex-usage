@@ -142,7 +142,11 @@ export function createExecutionView(refresh) {
       const data=message.result?.structuredContent;
       if(!data?.available){
         $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
-        if(data?.stale){if(!grouped)reset();request={kind:"events"};refresh();}
+        if(data?.stale){
+          if(!grouped)reset();
+          else {queue.length=0;pendingChildren.clear();pendingDetails.clear();}
+          request={kind:"events"};refresh();
+        }
         else if(req.kind==="detail"){failed.set(req.args.eventId,req.args.offset??0);render();if(queue.length)refresh();}
         return;
       }
@@ -189,7 +193,7 @@ export function createExecutionView(refresh) {
         } else rows=data.events;
         before=req.args.before!=null?data.nextBefore:(sameLineage?Math.max(0,data.total-rows.length)||null:data.nextBefore);
         if(data.total==null)before=data.nextBefore;
-        if(grouped&&before!=null&&rows.length<restoreRootCount){request={kind:"events",before};refresh();}
+        if(grouped&&before!=null&&rows.length<restoreRootCount){request={kind:"events",before};}
         else restoreRootCount=0;
         render();
         if(grouped){
@@ -199,7 +203,7 @@ export function createExecutionView(refresh) {
             if(!event.group||expanded.has("script:"+event.id))loadDetail(event.id);
           }
         }
-        if(queue.length)refresh();
+        if(request||queue.length)refresh();
         return;
       }
       const event=data.event;
