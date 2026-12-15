@@ -3,7 +3,7 @@ import { parseExecutionRecord, linkExecutionCalls } from "./execution-parser.mjs
 import { extractSessionMetadata } from "./session-metadata.mjs";
 
 // Internal file descriptor from allowlisted discovery only.
-export async function readExecutionSession(file, expectedThreadId, previous, {maxBytes=128*1024*1024}={}) {
+export async function readExecutionSession(file, expectedThreadId, previous, {maxBytes=128*1024*1024,onBytes=()=>{}}={}) {
   let metadata = previous?.metadata ?? null;
   let ordinal = previous?.ordinal ?? 0;
   let gaps = previous?.gaps ?? 0;
@@ -24,7 +24,7 @@ export async function readExecutionSession(file, expectedThreadId, previous, {ma
     }
     const event = parseExecutionRecord(record, ordinal, expectedThreadId);
     if (event) events.push(event);
-  }, previous ? {offset:previous.offset} : undefined,()=>{},{maxDecodedBytes:maxBytes});
+  }, previous ? {offset:previous.offset} : undefined,onBytes,{maxDecodedBytes:maxBytes});
   if (!metadata || metadata.id !== expectedThreadId) throw new Error("Missing session identity");
   // Unknown timestamps retain their recorded position relative to each other.
   // Sort known timestamps without inventing timestamps for unknown records.

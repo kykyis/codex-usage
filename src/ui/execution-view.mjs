@@ -13,6 +13,7 @@ export function createExecutionView(refresh) {
   }
   function render() {
     const list=$("executionRows");
+    const scrollTop=list.scrollTop;
     list.replaceChildren();
     for (const event of rows) {
       const row=document.createElement("details");
@@ -37,6 +38,7 @@ export function createExecutionView(refresh) {
       };
       list.append(row);
     }
+    list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null;
   }
   $("executionAgent").onchange=()=>{
@@ -78,7 +80,9 @@ export function createExecutionView(refresh) {
         else if(sameLineage && rows.length){
           const incoming=new Map(data.events.map(event=>[event.id,event]));
           const overlap=rows.some(event=>incoming.has(event.id));
-          rows=overlap?[...rows.map(event=>incoming.get(event.id)??event),...data.events.filter(event=>!rows.some(old=>old.id===event.id))]:data.events;
+          const existing=new Set(rows.map(event=>event.id));
+          rows=overlap?[...rows.map(event=>incoming.get(event.id)??event),...data.events.filter(event=>!existing.has(event.id))]:data.events;
+          if(overlap && rows.every(event=>Number.isFinite(Date.parse(event.timestamp))))rows.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)||Number(a.id)-Number(b.id));
         } else rows=data.events;
         before=Math.max(0,data.total-rows.length)||null;
         if(data.total==null)before=data.nextBefore;
