@@ -28,7 +28,7 @@ function safeArguments(value) {
   if (Array.isArray(value)) return value.map(safeArguments);
   if (!object(value)) return value ?? null;
   return Object.fromEntries(Object.entries(value).map(([key, item]) =>
-    [key, key === "encrypted_content" ? "[encrypted]" : safeArguments(item)]));
+    [key, ["encrypted_content","ciphertext"].includes(key) ? "[encrypted]" : safeArguments(item)]));
 }
 
 export function parseExecutionRecord(record, ordinal, threadId) {

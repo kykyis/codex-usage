@@ -73,3 +73,8 @@ test("structured-only MCP results are labeled as serialized JSON",()=>{
   const image=parse("event_msg",{type:"item_completed",item:{type:"McpToolCall",result:{content:[{type:"image",data:"base64"}]}}});
   assert.equal(image.output,null);
 });
+
+test("structured MCP output excludes explicit ciphertext fields",()=>{
+ const event=parse("event_msg",{type:"item_completed",item:{type:"McpToolCall",result:{structuredContent:{nested:{ciphertext:"secret",encrypted_content:"hidden"},count:2}}}});
+ assert.deepEqual(JSON.parse(event.output),{nested:{ciphertext:"[encrypted]",encrypted_content:"[encrypted]"},count:2});
+});
