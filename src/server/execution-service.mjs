@@ -92,9 +92,29 @@ export function createExecutionService({home, discover = discoverSessions, state
         const id = args.agentId ?? activeId;
         if (!allowed.has(id)) return {available:false};
         const candidates = files.get(id);
-        // Conflicting copies are not silently merged.
-        if (candidates?.length !== 1) return {available:false, reason:"Missing or ambiguous source"};
-        const file = candidates[0];
+        if (!candidates?.length) return {available:false,reason:"Missing source"};
+        let file=candidates[0];
+        // Reconcile only exact normalized prefixes, never combine divergent streams.
+        if(candidates.length>1){
+          let chosen=null;
+          for(const candidate of candidates){
+            const info=await stat(candidate.path);
+            if(info.size>128*1024*1024 || candidate.path.endsWith(".zst")&&info.size>16*1024*1024)
+              return {available:false,reason:"Duplicate source exceeds read limit"};
+            const current=await read(candidate,id);
+            if(chosen){
+              const a=chosen.result,b=current;
+              const shorter=a.events.length<=b.events.length?a:b;
+              const longer=shorter===a?b:a;
+              const canonical=event=>JSON.stringify({...event,relatedEventId:undefined,title:event.kind==="call_output"?"Tool call output":event.title});
+              if(a.gaps||b.gaps||["parentId","role","cwd"].some(k=>a.metadata[k]&&b.metadata[k]&&a.metadata[k]!==b.metadata[k])||
+                !shorter.events.every((event,i)=>canonical(event)===canonical(longer.events[i])))
+                return {available:false,reason:"Conflicting duplicate sources"};
+              if(b.events.length>a.events.length)chosen={file:candidate,result:b};
+            }else chosen={file:candidate,result:current};
+          }
+          file=chosen.file;
+        }
         const info = await stat(file.path);
         const signature = JSON.stringify([file.path,info.dev,info.ino,info.size,info.mtimeMs,info.ctimeMs]);
         let snapshot = resource.snapshot;

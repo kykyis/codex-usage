@@ -44,3 +44,18 @@ test("JSONL parent metadata discovers a child without SQLite",async()=>{
     assert.equal((await service.read("events",{agentId:child},id)).available,true);
   } finally {service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("identical duplicate rollouts are not counted twice",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-duplicates-"));
+  const id="00000000-0000-0000-0000-000000000001";
+  const paths=["a","b"].map(x=>join(root,"rollout-"+x+"-"+id+".jsonl"));
+  const service=createExecutionService({discover:async function*(){for(const path of paths)yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+  try{
+    const header=JSON.stringify({type:"session_meta",payload:{id}})+"\n";
+    const call=input=>JSON.stringify({type:"response_item",payload:{type:"custom_tool_call",name:"exec",input}})+"\n";
+    for(const path of paths)await writeFile(path,header+call("one"));
+    assert.equal((await service.read("events",{},id)).total,1);
+    await writeFile(paths[1],header+call("two"));
+    assert.equal((await service.read("events",{},id)).available,false);
+  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
