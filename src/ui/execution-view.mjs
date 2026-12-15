@@ -73,7 +73,7 @@ export function createExecutionView(refresh) {
         const jump=document.createElement("button");
         jump.textContent=label;
         jump.onclick=e=>{
-          e.preventDefault();e.stopPropagation();
+          e?.preventDefault?.();e?.stopPropagation?.();
           jumpTarget=id;
           $("executionFilter").value="all";
           request={kind:"events",targetId:id};refresh();
@@ -86,7 +86,7 @@ export function createExecutionView(refresh) {
       if(event.kind==="shell"&&event.lateCompletion==="after_terminal")notes.push("Completion cell not established");
       if(event.kind==="shell"&&event.lateCompletion&&event.processId==null)notes.push("Process ID unavailable");
       if(notes.length){const note=document.createElement("span");note.textContent=notes.join(" · ");navigation.append(note);}
-      if(navigation.childNodes.length)summary.append(navigation);
+      if(navigation.children.length)summary.append(navigation);
       row.append(summary);
       if(empty){container.append(row);return;}
       const detailRow=event.group?document.createElement("details"):row;
