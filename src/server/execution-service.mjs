@@ -31,6 +31,17 @@ const fileSignature=(file,info)=>JSON.stringify([file.path,info.dev,info.ino,inf
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const nonemptyLabel=value=>typeof value==="string"&&value.trim()?value.trim():undefined;
+function agentLabel(header,meta){
+  const sub=header?.source?.subagent;
+  const spawn=sub?.thread_spawn;
+  if(sub?.other==="guardian")return "Guardian";
+  const path=nonemptyLabel(header?.agent_path)??nonemptyLabel(spawn?.agent_path);
+  const leaf=path?.split("/").filter(Boolean).at(-1);
+  if(leaf&&leaf!=="root")return leaf[0].toUpperCase()+leaf.slice(1);
+  return nonemptyLabel(header?.agent_nickname)??nonemptyLabel(spawn?.agent_nickname)??nonemptyLabel(meta?.role);
+}
+
 export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
   const cache = createIdleResource(() => ({ snapshot: null, headers:new Map(), duplicate:null }));
   async function catalog(activeId, resource) {
@@ -58,7 +69,7 @@ export function createExecutionService({home, discover = discoverSessions, state
             let header;
             await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true,maxDecodedBytes:2*1024*1024});
             const meta=extractSessionMetadata(header);
-            entry={key,meta,agentPath:header?.agent_path,nickname:header?.agent_nickname};
+            entry={key,meta,label:agentLabel(header,meta)};
             if(fileSignature(file,await stat(file.path))!==key)continue;
             if(meta)resource.headers.set(file.path,entry);
           }
@@ -69,7 +80,8 @@ export function createExecutionService({home, discover = discoverSessions, state
       if(parents.has(id))explicit.add(parents.get(id));
       if(explicit.size>1)parents.delete(id);
       else if(explicit.size===1)parents.set(id,[...explicit][0]);
-      if(evidence.length)labels.set(id,evidence[0]);
+      const names=new Set(evidence.map(e=>e.label).filter(Boolean));
+      if(names.size===1)labels.set(id,[...names][0]);
     }
     for(const path of resource.headers.keys())if(!seen.has(path))resource.headers.delete(path);
     const allowed = new Set([activeId]);
@@ -91,7 +103,7 @@ export function createExecutionService({home, discover = discoverSessions, state
         const {files,allowed,metadata,labels} = await catalog(activeId,resource);
         if (kind === "agents") {
           return {available:files.has(activeId), agents:[...allowed].filter(id=>files.has(id))
-            .map(id=>({id,role:id===activeId?"Root":labels.get(id)?.nickname ?? labels.get(id)?.agentPath ?? metadata.threads.get(id)?.agent_role ?? "Subagent"}))};
+            .map(id=>({id,role:id===activeId?"Root":labels.get(id) ?? nonemptyLabel(metadata.threads.get(id)?.agent_role) ?? "Subagent"}))};
         }
         const id = args.agentId ?? activeId;
         if (!allowed.has(id)) return {available:false};

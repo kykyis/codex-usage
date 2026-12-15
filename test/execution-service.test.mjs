@@ -109,3 +109,20 @@ test("grouped pagination uses full history and bounded child pages",async()=>{
   assert.equal((await service.read("events",{},id)).total,3);
  } finally {service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("Execution agent labels prefer named paths and identify explicit guardians",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-agent-labels-"));
+ const ids=Array.from({length:6},(_,i)=>"00000000-0000-0000-0000-00000000000"+i);
+ const [id,ledger,coverage,guardian,nickname,unknown]=ids;
+ const headers=[{id},{id:ledger,parent_thread_id:id,agent_path:"/root/ledger",agent_nickname:"Pascal"},
+ {id:coverage,source:{subagent:{thread_spawn:{parent_thread_id:id,agent_path:"/root/coverage",agent_nickname:"Aristotle"}}}},
+ {id:guardian,parent_thread_id:id,source:{subagent:{other:"guardian"}}},
+ {id:nickname,parent_thread_id:id,agent_nickname:"Darwin"},
+ {id:unknown,parent_thread_id:id}];
+ const paths=ids.map(x=>join(root,"rollout-"+x+".jsonl"));
+ const service=createExecutionService({discover:async function*(){for(const path of paths)yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ try{
+  for(const [i,path] of paths.entries())await writeFile(path,JSON.stringify({type:"session_meta",payload:headers[i]})+"\n");
+  assert.deepEqual((await service.read("agents",{},id)).agents.map(a=>a.role),["Root","Ledger","Coverage","Guardian","Darwin","Subagent"]);
+ }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
