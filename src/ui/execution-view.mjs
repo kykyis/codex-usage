@@ -73,7 +73,7 @@ export function createExecutionView(refresh) {
       }
       if(req.kind==="events"){
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();expanded.clear();pendingDetails.clear();}
-        else if(req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
+        else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id)return;
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;
         if(req.args.before!=null)rows=[...data.events,...rows];

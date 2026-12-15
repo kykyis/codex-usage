@@ -51,13 +51,14 @@ export function createExecutionService({home, discover = discoverSessions, state
         seen.add(file.path);
         try {
           const info=await stat(file.path);
-          const key=JSON.stringify([info.dev,info.ino,info.birthtimeMs]);
+          const key=fileSignature(file,info);
           let entry=resource.headers.get(file.path);
           if(!entry||entry.key!==key){
             let header;
             await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true,maxDecodedBytes:2*1024*1024});
             const meta=extractSessionMetadata(header);
             entry={key,meta,agentPath:header?.agent_path,nickname:header?.agent_nickname};
+            if(fileSignature(file,await stat(file.path))!==key)continue;
             if(meta)resource.headers.set(file.path,entry);
           }
           if(entry.meta?.id===id)evidence.push(entry);

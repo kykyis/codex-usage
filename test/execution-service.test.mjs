@@ -43,6 +43,8 @@ test("JSONL parent metadata discovers a child without SQLite",async()=>{
     const result=await service.read("agents",{},id);
     assert.deepEqual(result.agents.map(x=>x.id),[id,child]);
     assert.equal((await service.read("events",{agentId:child},id)).available,true);
+    await writeFile(paths[1],JSON.stringify({type:"session_meta",payload:{id:child,parent_thread_id:"00000000-0000-0000-0000-000000000003"}})+"\n");
+    assert.equal((await service.read("events",{agentId:child},id)).available,false);
   } finally {service.dispose();await rm(root,{recursive:true,force:true});}
 });
 
