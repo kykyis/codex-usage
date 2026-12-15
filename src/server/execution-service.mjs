@@ -1,4 +1,6 @@
 import { discoverSessions } from "../collector/session-discovery.mjs";
+import { readSessionLines } from "../collector/session-reader.mjs";
+import { extractSessionMetadata } from "../collector/session-metadata.mjs";
 import { readExecutionSession } from "../collector/execution-reader.mjs";
 import { readStateMetadata } from "../collector/state-metadata.mjs";
 import { createIdleResource } from "./idle-resource.mjs";
@@ -27,8 +29,8 @@ async function fingerprint(file, offset) {
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
-  const cache = createIdleResource(() => ({ snapshot: null }));
-  async function catalog(activeId) {
+  const cache = createIdleResource(() => ({ snapshot: null, headers:new Map() }));
+  async function catalog(activeId, resource) {
     const metadata = await state(home);
     const files = new Map();
     for await (const file of discover(home)) {
@@ -38,26 +40,54 @@ export function createExecutionService({home, discover = discoverSessions, state
       group.push(file);
       files.set(id, group);
     }
+    const parents=new Map(metadata.parents);
+    const labels=new Map();
+    const seen=new Set();
+    for(const [id,candidates] of files){
+      const evidence=[];
+      for(const file of candidates){
+        seen.add(file.path);
+        try {
+          const info=await stat(file.path);
+          const key=JSON.stringify([info.dev,info.ino,info.birthtimeMs]);
+          let entry=resource.headers.get(file.path);
+          if(!entry||entry.key!==key){
+            let header;
+            await readSessionLines(file,line=>{const record=JSON.parse(line);if(record.type==="session_meta")header=record.payload;},undefined,()=>{},{firstLineOnly:true});
+            const meta=extractSessionMetadata(header);
+            entry={key,meta,agentPath:header?.agent_path,nickname:header?.agent_nickname};
+            if(meta)resource.headers.set(file.path,entry);
+          }
+          if(entry.meta?.id===id)evidence.push(entry);
+        } catch { /* unreadable header is not ancestry evidence */ }
+      }
+      const explicit=new Set(evidence.map(e=>e.meta.parentId).filter(Boolean));
+      if(parents.has(id))explicit.add(parents.get(id));
+      if(explicit.size>1)parents.delete(id);
+      else if(explicit.size===1)parents.set(id,[...explicit][0]);
+      if(evidence.length)labels.set(id,evidence[0]);
+    }
+    for(const path of resource.headers.keys())if(!seen.has(path))resource.headers.delete(path);
     const allowed = new Set([activeId]);
     // Follow only explicit descendant edges; no unrelated session access.
     let changed = true;
     while (changed) {
       changed = false;
-      for (const [child,parent] of metadata.parents) {
+      for (const [child,parent] of parents) {
         if (allowed.has(parent) && !allowed.has(child)) { allowed.add(child); changed = true; }
       }
     }
-    return {files, allowed, metadata};
+    return {files, allowed, metadata, labels};
   }
 
   return {
     async read(kind, args, activeId) {
       if (!activeId || !uuid.test(activeId)) return {available:false};
       return cache.use(async resource => {
-        const {files,allowed,metadata} = await catalog(activeId);
+        const {files,allowed,metadata,labels} = await catalog(activeId,resource);
         if (kind === "agents") {
           return {available:files.has(activeId), agents:[...allowed].filter(id=>files.has(id))
-            .map(id=>({id,role:id===activeId?"Root":metadata.threads.get(id)?.agent_role ?? "Subagent"}))};
+            .map(id=>({id,role:id===activeId?"Root":labels.get(id)?.nickname ?? labels.get(id)?.agentPath ?? metadata.threads.get(id)?.agent_role ?? "Subagent"}))};
         }
         const id = args.agentId ?? activeId;
         if (!allowed.has(id)) return {available:false};

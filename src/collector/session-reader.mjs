@@ -22,7 +22,7 @@ export async function readSession(file, createParser, onUsage, parseResponseUsag
 }
 
 // Shared safe reader; consumers own parsing and publish only after success.
-export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{}) {
+export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{}, { firstLineOnly = false } = {}) {
   const {root,path} = file;
   if (!inside(root,path) || await realpath(path) !== path) throw new Error("Unsafe session file");
   const handle = await open(path,constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
@@ -49,9 +49,12 @@ export async function readSessionLines(file, onLine, checkpoint, onBytes = ()=>{
       completion = pipeline(stream,decoded).then(()=>null,error=>error);
     }
     if (stream) reader = createInterface({input:decoded ?? stream,crlfDelay:Infinity});
-    for await (const line of reader ?? []) await onLine(line);
+    for await (const line of reader ?? []) {
+      await onLine(line);
+      if (firstLineOnly) break;
+    }
 
-    if (completion) {
+    if (completion && !firstLineOnly) {
       const error = await completion;
       if (error) throw error;
     }

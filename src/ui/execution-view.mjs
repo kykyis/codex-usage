@@ -2,13 +2,14 @@ import { $ } from "./dom.mjs";
 
 export function createExecutionView(refresh) {
   let agentId, generation, before, request, revision=0;
+  const queue=[];
   let rows=[];
   const pendingDetails=new Set();
   const expanded=new Set();
   const details=new Map();
   function reset() {
     generation=undefined; before=undefined; rows=[]; details.clear(); expanded.clear(); pendingDetails.clear();
-    revision++; render();
+    queue.length=0; request=undefined; revision++; render();
   }
   function render() {
     const list=$("executionRows");
@@ -32,7 +33,7 @@ export function createExecutionView(refresh) {
       row.open=expanded.has(event.id);
       row.ontoggle=()=>{
         if(row.open)expanded.add(event.id);else expanded.delete(event.id);
-        if(row.open&&!details.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);request={kind:"detail",eventId:event.id,offset:0};refresh();}
+        if(row.open&&!details.has(event.id)&&!pendingDetails.has(event.id)) {pendingDetails.add(event.id);queue.push({kind:"detail",eventId:event.id,offset:0});refresh();}
       };
       list.append(row);
     }
@@ -46,7 +47,7 @@ export function createExecutionView(refresh) {
   return {
     activate(){reset();request={kind:"agents"};},
     snapshot(){
-      const next=request??{kind:"events"};request=undefined;
+      const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,...args}=next;
       return {execution:true,revision,kind,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
         ...(generation&&(kind==="detail"||args.before!=null)?{generation}:{})}};
@@ -80,6 +81,7 @@ export function createExecutionView(refresh) {
       const prefix=req.args.offset?previous?.text??"":"";
       details.set(event.id,{text:prefix+(event.text??""),nextOffset:data.nextOffset});
       render();
+      if(queue.length)refresh();
     }
   };
 }

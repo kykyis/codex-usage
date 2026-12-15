@@ -29,3 +29,18 @@ test("execution service pages selected history and denies unrelated agents", asy
     assert.notEqual(updated.generation,page.generation);
   } finally {service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("JSONL parent metadata discovers a child without SQLite",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-family-"));
+  const id="00000000-0000-0000-0000-000000000001";
+  const child="00000000-0000-0000-0000-000000000002";
+  const paths=[id,child].map(x=>join(root,"rollout-"+x+".jsonl"));
+  const service=createExecutionService({discover:async function*(){for(const path of paths)yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+  try {
+    await writeFile(paths[0],JSON.stringify({type:"session_meta",payload:{id}})+"\n");
+    await writeFile(paths[1],JSON.stringify({type:"session_meta",payload:{id:child,parent_thread_id:id,agent_path:"/root/child"}})+"\n");
+    const result=await service.read("agents",{},id);
+    assert.deepEqual(result.agents.map(x=>x.id),[id,child]);
+    assert.equal((await service.read("events",{agentId:child},id)).available,true);
+  } finally {service.dispose();await rm(root,{recursive:true,force:true});}
+});
