@@ -131,7 +131,11 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const summary=document.createElement(empty?"div":"summary");
       const heading=document.createElement("span");heading.className="execution-heading";
       const icon=eventIcon(event.title==="Grouped tool call"&&!event.group||scriptLeaf?{kind:"script"}:event);if(icon)heading.append(icon);
-      const title=document.createElement("span");title.textContent=event.kind==="turn"?"Turn · "+event.turnId:event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);heading.append(title);
+      const title=document.createElement("span");title.textContent=event.kind==="turn"?"Turn · "+event.turnId.slice(-8):event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);if(event.kind==="turn")title.title=event.turnId;heading.append(title);
+      if(event.cellReference){
+        const jump=document.createElement("button");jump.type="button";jump.textContent="↗ Code cell";
+        jump.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();jumpTarget=event.cellReference;$("executionFilter").value="all";request={kind:"events",targetId:jumpTarget};refresh();};heading.append(jump);
+      }
       const meta=document.createElement("span");meta.className="execution-meta";
       meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.kind==="turn"?event.status:event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
