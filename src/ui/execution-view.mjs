@@ -172,10 +172,11 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         sorting.append(sort);
       }
       row.append(summary);
+      const expansionKey=scriptLeaf?"script:"+event.id:event.id;
       if(empty){container.append(row);return;}
       if(!event.group){
         const update=()=>{while(row.children.length>1){const last=row.children[row.children.length-1];if(last.remove)last.remove();else row.children.pop();}renderEventDetail(event,row);};
-        detailRenderers.set(event.id,update);update();
+        detailRenderers.set(event.id,update);if(expanded.has(expansionKey))update();
       }
       if(event.group){
         const children=document.createElement("div");children.className="execution-children";
@@ -194,13 +195,12 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         childRenderers.set(event.id,update);update();
         row.append(children);
       }
-      const expansionKey=scriptLeaf?"script:"+event.id:event.id;
       row.open=expanded.has(expansionKey);
       row.ontoggle=()=>{
         if(row.open===expanded.has(expansionKey))return;
         if(row.open)expanded.add(expansionKey);else expanded.delete(expansionKey);
         if(row.open&&event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
-        if(row.open&&!event.group)loadDetail(event.id);
+        if(row.open&&!event.group){detailRenderers.get(event.id)?.();loadDetail(event.id);}
       };
       container.append(row);
     }
@@ -382,7 +382,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const previous=details.get(event.id);
       const prefix=req.args.offset?previous?.text??"":"";
       details.set(event.id,{...event,text:prefix+(event.text??""),nextOffset:data.nextOffset});
-      const update=detailRenderers.get(event.id);if(update)update();else render();
+      const update=detailRenderers.get(event.id);if(update){if(expanded.has(event.id)||expanded.has("script:"+event.id))update();}else render();
       if(queue.length)refresh();
     }
   };
