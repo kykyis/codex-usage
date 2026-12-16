@@ -216,7 +216,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           const newest=childNewest(event);
           const events=childPages.get(event.id)?.events??[];
           if(script)children.insertBefore(script,null);
-          if(more&&!newest){if(children.children.includes?.(more))children.children.splice(children.children.indexOf(more),1);pagination.replaceChildren();pagination.append(more);}
+          if(more&&!newest){if(more.parentNode===children)more.remove();else if(Array.isArray(children.children)&&children.children.includes(more))children.children.splice(children.children.indexOf(more),1);pagination.replaceChildren();pagination.append(more);}
           for(const child of newest?[...events].reverse():events){const node=byId.get(child.id);if(node)children.insertBefore(node,null);}
           if(more&&newest){pagination.replaceChildren();children.insertBefore(more,null);}
         });
