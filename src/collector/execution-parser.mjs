@@ -1,3 +1,4 @@
+import { codeModeOperation } from "./tool-catalog.mjs";
 // Normalize observable rollout events; grouping is a separate projection.
 const str = value => typeof value === "string" ? value : null;
 const turnId = value => typeof value === "string" && value.trim() === value && value.length > 0 ? value : null;
@@ -70,10 +71,10 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       }
       const args = safeArguments(raw);
       if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) args.message = "[unavailable]";
-      event = { kind: "call", title: p.name === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
+      event = { kind: "call", title: codeModeOperation({kind:"call",toolName:p.name,toolNamespace:p.namespace}) === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
         toolName: str(p.name), toolNamespace: str(p.namespace), toolSource: p.type, callId: str(p.call_id), arguments: agentMessage && (!object(args) || Array.isArray(args)) ? null : args,
         status: str(p.status) };
-      if (str(p.name)?.split(".").at(-1) === "wait") {
+      if (codeModeOperation(event) === "wait") {
         let waitArgs = raw;
         if (typeof waitArgs === "string") { try { waitArgs = JSON.parse(waitArgs); } catch { waitArgs = null; } }
         event.waitCellId = str(waitArgs?.cell_id);
