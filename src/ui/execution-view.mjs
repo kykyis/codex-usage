@@ -96,7 +96,7 @@ export function createExecutionView(refresh) {
       if(filter && filter!=="all" && event.kind!==filter && !(filter==="agent_operation"&&event.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(event.toolName?.split(".").at(-1))) && !event.group?.childKinds?.includes(filter))return;
       const time=eventTime(event.timestamp);
       if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
-      const empty=!event.group && event.outputChars===0 && event.hasArguments===false;
+      const empty=!event.group && event.outputChars===0 && event.hasArguments===false && !event.processNotes?.length && !event.lateCompletion && !event.relation && !(event.kind==="shell"&&event.processId!=null);
       const row=document.createElement(empty?"div":"details");row.dataset.eventId=event.id;
       if(empty)row.className="execution-empty";
       const summary=document.createElement(empty?"div":"summary");
@@ -110,7 +110,7 @@ export function createExecutionView(refresh) {
       summary.append(heading,meta);
       if(event.group?.referenceCount!=null){
         if(event.group.referenceCount){const count=document.createElement("span");count.className="execution-reference-count";count.textContent=event.group.referenceCount+" "+(event.group.referenceCount===1?"reference":"references");heading.append(count);}
-      }else renderNavigation(event,summary);
+      }else renderNavigation(event,heading);
       row.append(summary);
       if(empty){container.append(row);return;}
       const detailRow=event.group?document.createElement("details"):row;
