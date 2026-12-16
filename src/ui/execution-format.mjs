@@ -26,6 +26,7 @@ const operationIcons=new Map(Object.entries({
   sleep:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2"
 }));
 const paths={
+  turn:"M4 5h16v14H4z M8 9h8 M8 13h8 M8 17h4",
   unknown:"M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4 M12 18h.01",
   call:"M8 6l-6 6 6 6 M16 6l6 6-6 6",
   script:"M5 18V6h13 M18 6l-6-5 M18 6l-6 6",
@@ -39,7 +40,7 @@ const paths={
   message:"M4 4h16v13H9l-5 4z",
   file_change:"M5 3h10l4 4v14H5z M8 12h8 M8 16h8"
 };
-const colors={unknown:"var(--muted)",web:"#60a5fa",agent_operation:"#a78bfa",script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#34d399",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
+const colors={turn:"#60a5fa",unknown:"var(--muted)",web:"#60a5fa",agent_operation:"#a78bfa",script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#34d399",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
 export function eventIcon(event){
   const tool=classifyTool(event);
   if(event.kind==="call"||event.kind==="mcp")event={...event,kind:tool.category};
