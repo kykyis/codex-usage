@@ -10,7 +10,10 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   const childOrders=new Map();
   function childNewest(event){
     if(childOrders.has(event.id))return childOrders.get(event.id);
-    try{return localStorage.getItem("codexUsage.executionOrder."+ (event.kind==="turn"?"turn":"cell"))==="newest";}catch{return false;}
+    let newest=false;
+    try{newest=localStorage.getItem("codexUsage.executionOrder."+ (event.kind==="turn"?"turn":"cell"))==="newest";}catch{}
+    childOrders.set(event.id,newest);
+    return newest;
   }
   const pendingChildren=new Set();
   let restoreRootCount=0;
@@ -273,7 +276,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
             request={kind:"events",parentId:data.targetParent,targetId:jumpTarget};render();refresh();return;
           }
           expanded.add(jumpTarget);
-          const targetEvent=data.events.find(event=>event.id===jumpTarget);
+          const targetEvent=page?.events.find(event=>event.id===jumpTarget);
           if(targetEvent?.group&&!jumpToCell)expanded.add("script:"+jumpTarget);
           const target=jumpTarget, serial=jumpSerial, cell=jumpToCell;jumpTarget=undefined;
           render();
