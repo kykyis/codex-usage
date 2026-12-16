@@ -152,6 +152,7 @@ test("target lookup finds older nested shell and rejects stale or missing target
   assert.notEqual(latest.events[0].id,call.id);
   const target=await service.read("events",{view:"grouped",targetId:shell.id,generation:latest.generation,limit:1},id);
   assert.equal(target.targetParent,call.id);assert.equal(target.events[0].id,call.id);
+  assert.equal(target.events[0].group.referenceCount,1,"internal edge counted once before child loading");
   assert.equal(target.events[0].processReferences[0].eventId,shell.id);
   const child=await service.read("events",{view:"grouped",parentId:call.id,targetId:shell.id,generation:latest.generation,limit:1},id);
   assert.equal(child.events[0].id,shell.id);
