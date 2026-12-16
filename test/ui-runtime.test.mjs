@@ -564,3 +564,34 @@ test("By turn refresh restores expanded cell and filters through descendants",()
  assert.ok(root());assert.ok(nested());
  assert.deepEqual(Array.from(nested().children.at(-1).children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["new"]);
 });
+
+
+test("root pagination ignores duplicate clicks and overlapping event IDs",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const page=(ids,nextBefore)=>({available:true,generation:"g",lineage:"l",events:ids.map(id=>({id,kind:"shell"})),nextBefore});
+ reply(page(["3","4"],2));
+ const older=ui.nodes.get("executionOlderBottom");
+ older.onclick();const count=ui.messages.length;older.onclick();assert.equal(ui.messages.length,count);
+ reply(page(["2","3"],1));
+ const ids=()=>Array.from(ui.nodes.get("executionRows").children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId);
+ assert.deepEqual(ids(),["4","3","2"]);
+ const order=ui.nodes.get("executionOrder");order.value="oldest";order.onchange();
+ assert.deepEqual(ids(),["2","3","4"]);
+ assert.equal(older.hidden,true);assert.equal(ui.nodes.get("executionOlder").hidden,false);
+ ui.nodes.get("executionOlder").onclick();reply(page(["1"],null));
+ assert.deepEqual(ids(),["1","2","3","4"]);
+ assert.equal(ui.nodes.get("executionOlder").hidden,true);
+});
+
+test("container ordering is independent and does not request history",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const cell=id=>({id,kind:"call",group:{childCount:2}});
+ reply({available:true,generation:"g",events:[cell("a"),cell("b")],nextBefore:null});
+ const sort=id=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId===id).children[0].children[4].children[0];
+ assert.match(sort("a").textContent,/Oldest/);assert.match(sort("b").textContent,/Oldest/);
+ const count=ui.messages.length;sort("a").onclick();
+ assert.match(sort("a").textContent,/Newest/);assert.match(sort("b").textContent,/Oldest/);
+ assert.equal(ui.messages.length,count);
+});
