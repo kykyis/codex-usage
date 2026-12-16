@@ -60,6 +60,16 @@ function childKinds(events){
     ?["call","agent_operation"]:[child.kind]))];
 }
 
+function referenceCount(events,navigation){
+  const edges=new Set();
+  for(const event of events){
+    const links=navigation.get(event.id);
+    for(const ref of links?.processReferences??[])edges.add(JSON.stringify([event.id,ref.eventId]));
+    for(const ref of links?.processBackReferences??[])edges.add(JSON.stringify([ref.eventId,event.id]));
+  }
+  return edges.size;
+}
+
 function executionProjection(snapshot,grouped){
   if(!grouped)return snapshot.timeline??={roots:snapshot.events,children:new Map(),relations:new Map(),groups:new Map(),grouped:false};
   if(snapshot.grouped)return snapshot.grouped;
@@ -71,9 +81,10 @@ function executionProjection(snapshot,grouped){
     if(!children.has(parent))children.set(parent,[]);
     children.get(parent).push(event);
   }
+  const byId=new Map(snapshot.events.map(event=>[event.id,event]));
   const containers=new Map(groups.map(group=>{
     const members=children.get(group.id)??[];
-    return [group.id,{cellId:group.cellId,state:group.state,childCount:members.length,childKinds:childKinds(members)}];
+    return [group.id,{cellId:group.cellId,state:group.state,childCount:members.length,childKinds:childKinds(members),referenceCount:referenceCount([byId.get(group.id),...members].filter(Boolean),snapshot.processNavigation)}];
   }));
   return snapshot.grouped={roots,children,relations,groups:containers,grouped:true};
 }
