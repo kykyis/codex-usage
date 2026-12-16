@@ -7,6 +7,11 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   try { const saved=localStorage.getItem("codexUsage.executionMode");if(["grouped","timeline","turn"].includes(saved))mode=saved; } catch {}
   let grouped=mode!=="timeline";
   const childPages=new Map();
+  const childOrders=new Map();
+  function childNewest(event){
+    if(childOrders.has(event.id))return childOrders.get(event.id);
+    try{return localStorage.getItem("codexUsage.executionOrder."+ (event.kind==="turn"?"turn":"cell"))==="newest";}catch{return false;}
+  }
   const pendingChildren=new Set();
   let restoreRootCount=0;
   const restoreChildCounts=new Map();
@@ -28,7 +33,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   const details=new Map();
   const failed=new Map();
   function reset() {
-    childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[];observedSessions=[];terminalOmitted=null;terminalPollingUnavailable=null; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
+    childOrders.clear();childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[];observedSessions=[];terminalOmitted=null;terminalPollingUnavailable=null; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
     jumpTarget=undefined;restoreRootCount=0;restoreChildCounts.clear();
     queue.length=0; request=undefined; revision++; render();
   }
@@ -53,7 +58,6 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       }
       list.append(block);
     }
-    let lastMinute;
     function renderNavigation(event,summary) {
       const navigation=document.createElement("span");
       navigation.className="execution-navigation";
@@ -124,26 +128,31 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const filter=$("executionFilter").value;
       if(!scriptLeaf && filter && filter!=="all" && event.kind!==filter && !(filter==="agent_operation"&&isAgentOperation(event)) && !event.group?.childKinds?.includes(filter))return;
       const time=eventTime(event.timestamp);
-      if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
       const empty=!scriptLeaf && !event.group && event.outputChars===0 && event.hasArguments===false && !event.processNotes?.length && !event.lateCompletion && !event.relation && !(event.kind==="shell"&&event.processId!=null);
       const row=document.createElement(empty?"div":"details");if(scriptLeaf)row.dataset.scriptId=event.id;else row.dataset.eventId=event.id;
       if(empty)row.className="execution-empty";
       const summary=document.createElement(empty?"div":"summary");
       const heading=document.createElement("span");heading.className="execution-heading";
       const icon=eventIcon(event.title==="Grouped tool call"&&!event.group||scriptLeaf?{kind:"script"}:event);if(icon)heading.append(icon);
-      const title=document.createElement("span");title.textContent=event.kind==="turn"?"Turn · "+event.turnId.slice(-8):event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);if(event.kind==="turn")title.title=event.turnId;heading.append(title);
+      const title=document.createElement("span");title.textContent=event.kind==="turn"?"Turn · "+event.turnId.slice(-8):event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);if(event.kind==="turn")title.title=event.turnId;heading.append(title);const timestamp=document.createElement("span");timestamp.className="execution-timestamp";const date=new Date(event.timestamp);timestamp.textContent=event.timestamp&&Number.isFinite(date.getTime())?String(date.getDate()).padStart(2,"0")+"/"+String(date.getMonth()+1).padStart(2,"0")+"/"+date.getFullYear()+" · "+[date.getHours(),date.getMinutes(),date.getSeconds()].map(v=>String(v).padStart(2,"0")).join(":")+"."+String(date.getMilliseconds()).padStart(3,"0"):"Time unknown";heading.append(timestamp);
       if(event.cellReference){
         const jump=document.createElement("button");jump.type="button";jump.textContent="↗ Code cell";
         jump.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();jumpTarget=event.cellReference;$("executionFilter").value="all";request={kind:"events",targetId:jumpTarget};refresh();};heading.append(jump);
       }
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.kind==="turn"&&event.ttftMs!=null?"TTFT: "+duration(event.ttftMs):null,event.kind==="turn"&&event.modelContextWindow!=null?"Window: "+event.modelContextWindow.toLocaleString("en-US"):null,event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.kind==="turn"?event.status:event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
+      meta.textContent=[duration(event.durationMs),event.kind==="turn"&&event.ttftMs!=null?"TTFT: "+duration(event.ttftMs):null,event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.kind==="turn"?event.status:event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);
       if(event.group?.referenceCount!=null){
         if(event.group.referenceCount){const count=document.createElement("span");count.className="execution-reference-count";count.textContent=event.group.referenceCount+" "+(event.group.referenceCount===1?"reference":"references");heading.append(count);}
       }else renderNavigation(event,heading);
+      if(event.group){
+        const sort=document.createElement("button");sort.type="button";sort.className="execution-child-order";
+        sort.textContent=childNewest(event)?"↓ Newest first":"↑ Oldest first";
+        sort.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();const next=!childNewest(event);childOrders.set(event.id,next);try{localStorage.setItem("codexUsage.executionOrder."+(event.kind==="turn"?"turn":"cell"),next?"newest":"oldest");}catch{}render();};
+        summary.append(sort);
+      }
       row.append(summary);
       if(empty){container.append(row);return;}
       if(!event.group)renderEventDetail(event,row);
@@ -151,11 +160,13 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         const children=document.createElement("div");children.className="execution-children";
         if(event.kind!=="turn")renderEvent({...event,group:undefined},children,true,true);
         const page=childPages.get(event.id);
-        for(const child of page?.events??[])renderEvent(child,children,true);
-        if(event.group.childCount && (!page||page.before!=null)){
-          const more=document.createElement("button");more.textContent=page?"Load earlier child events":"Load child events";
-          more.onclick=()=>loadChildren(event.id,page?.before);children.append(more);
-        }
+        const newest=childNewest(event);
+        const more=event.group.childCount && (!page||page.before!=null)?document.createElement("button"):null;
+        if(more){more.textContent="Load older events";more.onclick=()=>loadChildren(event.id,page?.before);}
+        if(more&&!newest)children.append(more);
+        const events=page?.events??[];
+        for(const child of newest?[...events].reverse():events)renderEvent(child,children,true);
+        if(more&&newest)children.append(more);
         row.append(children);
       }
       const expansionKey=scriptLeaf?"script:"+event.id:event.id;
