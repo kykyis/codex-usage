@@ -96,11 +96,12 @@ function turnProjection(snapshot){
   const grouped=executionProjection(snapshot,true);
   const projected=projectTurns(snapshot.events,snapshot.turnBoundaries??[],grouped.relations);
   const groups=new Map(),relations=new Map();
+  const byId=new Map(snapshot.events.map(event=>[event.id,event]));
   for(const [id,parentId] of projected.parents)relations.set(id,{...grouped.relations.get(id),parentId});
   for(const [id,cellReference] of projected.cellReferences)relations.set(id,{...relations.get(id),cellReference});
   for(const [id,group] of grouped.groups){
     const members=projected.children.get(id)??[];
-    groups.set(id,{...group,childCount:members.length,childKinds:childKinds(members)});
+    groups.set(id,{...group,childCount:members.length,childKinds:childKinds(members),referenceCount:referenceCount([byId.get(id),...members].filter(Boolean),snapshot.processNavigation)});
   }
   for(const [id] of projected.turns){
     const members=projected.children.get(id)??[];
