@@ -53,7 +53,10 @@ function fixture() {
     createElement: element,
     createElementNS: element,
     createTextNode: text => ({ textContent: text }),
-    addEventListener(name, fn) { listeners.set(name, fn); }
+    addEventListener(name, fn) {
+      const previous=listeners.get(name);
+      listeners.set(name,previous?(...args)=>{previous(...args);fn(...args);}:fn);
+    }
   };
 
   let timer = 0;
