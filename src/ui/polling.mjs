@@ -29,7 +29,7 @@ export function createPolling({send, snapshot, onTimeout, onResult, clock = glob
     watchdog = clock.setTimeout(() => {
       request.timedOut = true;
       stop();
-      onTimeout();
+      onTimeout(pending);
     }, timeoutMs);
     send(request);
   }
@@ -61,7 +61,7 @@ export function createPolling({send, snapshot, onTimeout, onResult, clock = glob
       suspended = false;
       if (pending) {
         pending.timedOut = true;
-        onTimeout();
+        onTimeout(pending);
       }
       schedule();
       if (ready() && (interval || queued)) refresh();
