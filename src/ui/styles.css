@@ -149,7 +149,7 @@ details[open] .execution-heading::before { content:"⌄"; }
 .syntax-diff-header { color:var(--muted); }
 @media (prefers-color-scheme:dark) { .syntax-diff-add {color:#86efac;} .syntax-diff-remove {color:#fca5a5;} }
 
-.execution-children { margin-left: 10px; padding-left: 8px; border-left: 1px solid var(--border, #64748b); }
+.execution-children { margin-left: 10px; padding-left: 8px; border-left: 0; }
 
 .execution-unlinked { color: #d97706; }
 
@@ -162,3 +162,8 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-empty .execution-heading::before { content:""; }
 #executionRows details > summary .execution-heading::before, #executionRows details > summary.execution-heading::before { content:"›"; }
 #executionRows details[open] > summary .execution-heading::before, #executionRows details[open] > summary.execution-heading::before { content:"⌄"; }
+
+/* Stable disclosure geometry and cell reference indicator. */
+#executionRows .execution-heading::before { display:inline-block; flex:0 0 12px; width:12px; text-align:center; }
+#executionRows .execution-icon { flex-shrink:0; }
+.execution-reference-count { margin-inline-start:auto; color:#60a5fa; font-size:11px; font-weight:500; white-space:nowrap; }
