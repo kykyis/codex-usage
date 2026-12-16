@@ -3,8 +3,9 @@ import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
 export function createExecutionView(refresh,setStatus=(message)=>{$("executionStatus").textContent=message;}) {
-  let grouped=true;
-  try { grouped=localStorage.getItem("codexUsage.executionMode")!=="timeline"; } catch {}
+  let mode="grouped";
+  try { const saved=localStorage.getItem("codexUsage.executionMode");if(["grouped","timeline","turn"].includes(saved))mode=saved; } catch {}
+  let grouped=mode!=="timeline";
   const childPages=new Map();
   const pendingChildren=new Set();
   let restoreRootCount=0;
@@ -130,9 +131,9 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const summary=document.createElement(empty?"div":"summary");
       const heading=document.createElement("span");heading.className="execution-heading";
       const icon=eventIcon(event.title==="Grouped tool call"&&!event.group||scriptLeaf?{kind:"script"}:event);if(icon)heading.append(icon);
-      const title=document.createElement("span");title.textContent=event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);heading.append(title);
+      const title=document.createElement("span");title.textContent=event.kind==="turn"?"Turn · "+event.turnId:event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);heading.append(title);
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.kind==="turn"?event.status:event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);
@@ -144,7 +145,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       if(!event.group)renderEventDetail(event,row);
       if(event.group){
         const children=document.createElement("div");children.className="execution-children";
-        renderEvent({...event,group:undefined},children,true,true);
+        if(event.kind!=="turn")renderEvent({...event,group:undefined},children,true,true);
         const page=childPages.get(event.id);
         for(const child of page?.events??[])renderEvent(child,children,true);
         if(event.group.childCount && (!page||page.before!=null)){
@@ -163,7 +164,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       container.append(row);
     }
     for(const event of newestFirst?[...rows].reverse():rows)renderEvent(event,list);
-    $("executionMode").value=grouped?"grouped":"timeline";
+    $("executionMode").value=mode;
     list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null||newestFirst;
     $("executionOlderBottom").hidden=before==null||!newestFirst;
@@ -174,7 +175,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     for(const event of events){
       if(!expanded.has(event.id))continue;
       if(event.group?.childCount&&!childPages.has(event.id))loadChildren(event.id);
-      if(!event.group||expanded.has("script:"+event.id))loadDetail(event.id);
+      if(event.kind!=="turn"&&(!event.group||expanded.has("script:"+event.id)))loadDetail(event.id);
     }
   }
   function loadDetail(id){
@@ -186,7 +187,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     pendingChildren.add(id);queue.push({kind:"events",parentId:id,before});refresh();
   }
   $("executionMode").onchange=()=>{
-    grouped=$("executionMode").value==="grouped";try{localStorage.setItem("codexUsage.executionMode",grouped?"grouped":"timeline");}catch{}
+    mode=$("executionMode").value;grouped=mode!=="timeline";try{localStorage.setItem("codexUsage.executionMode",mode);}catch{}
     reset();request={kind:"events"};refresh();
   };
   document.addEventListener("click",event=>{if(!event.target?.closest?.(".execution-reference-menu"))closeReferenceMenu?.();});
@@ -204,7 +205,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,...args}=next;
       return {execution:true,revision,kind,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
-        ...(kind==="events"&&grouped?{view:"grouped"}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId||args.targetId)?{generation}:{})}};
+        ...(kind==="events"&&grouped?{view:mode}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId||args.targetId)?{generation}:{})}};
     },
     receive(req,message){
       if(req.revision!==revision)return;
@@ -242,10 +243,10 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
             rows=data.events;before=data.nextBefore;childPages.clear();
             queue.length=0;pendingChildren.clear();pendingDetails.clear();
             restoreRootCount=0;restoreChildCounts.clear();
-            if(data.targetParent){
-              expanded.add(data.targetParent);
-              request={kind:"events",parentId:data.targetParent,targetId:jumpTarget};render();refresh();return;
-            }
+          }
+          if(data.targetParent){
+            expanded.add(data.targetParent);
+            request={kind:"events",parentId:data.targetParent,targetId:jumpTarget};render();refresh();return;
           }
           expanded.add(jumpTarget);
           const targetEvent=data.events.find(event=>event.id===jumpTarget);
