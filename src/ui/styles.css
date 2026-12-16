@@ -246,5 +246,7 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionRows .execution-children > button { flex-shrink:0; }
 @container execution-history (max-width:379px) {
   #executionView .execution-children > button { height:36px; }
-  #executionRows .execution-card-grid .execution-meta { padding-inline-start:0; }
+  #executionRows .execution-card-references { padding-inline-start:37px; }
 }
+
+#executionRows .execution-event-title { grid-column:3; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
