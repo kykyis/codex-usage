@@ -48,3 +48,8 @@ jobs:
           set -o pipefail
           echo '## Execution grouping benchmark' >> "$GITHUB_STEP_SUMMARY"
           node scripts/benchmark-execution-grouping.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark execution turns
+        run: |
+          set -o pipefail
+          echo '## Execution turn projection benchmark' >> "$GITHUB_STEP_SUMMARY"
+          node --expose-gc scripts/benchmark-execution-turns.mjs | tee -a "$GITHUB_STEP_SUMMARY"
