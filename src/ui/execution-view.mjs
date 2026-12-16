@@ -165,8 +165,8 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const status=document.createElement("span");status.className="execution-card-status";
       const state=event.kind==="turn"?event.status:event.group?event.group.state:event.status;
       if(state){status.textContent=state.charAt(0).toUpperCase()+state.slice(1);status.dataset.state=state;}
-      const sorting=document.createElement("span");sorting.className="execution-card-sort";
-      summary.append(heading,meta,references,status,sorting);
+      const sorting=document.createElement("div");sorting.className="execution-container-toolbar";
+      summary.append(heading,meta,references,status);
       if(event.group?.referenceCount!=null){
         if(event.group.referenceCount){const count=document.createElement("span");count.className="execution-reference-count";count.textContent=event.group.referenceCount+" "+(event.group.referenceCount===1?"reference":"references");references.append(count);}
       }else renderNavigation(event,references);
@@ -185,6 +185,9 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       }
       if(event.group){
         const children=document.createElement("div");children.className="execution-children";
+        const pagination=document.createElement("span");pagination.className="execution-toolbar-pagination";sorting.insertBefore?.(pagination,sorting.children[0]??null);
+        if(!sorting.insertBefore)sorting.append(pagination);
+        row.append(sorting);
         const update=()=>{
         const previous=Array.from(children.children);
         const existing=new Map(previous.filter(node=>node.dataset?.eventId).map(node=>[node.dataset.eventId,node]));
@@ -197,7 +200,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         const newest=childNewest(event);
         const more=event.group.childCount && (!page||page.before!=null)?document.createElement("button"):null;
         if(more){more.textContent="Load older events";more.onclick=()=>loadChildren(event.id,page?.before);}
-        if(more&&!newest)destination.append(more);
+        pagination.replaceChildren();if(more&&!newest)pagination.append(more);
         const events=page?.events??[];
         for(const child of newest?[...events].reverse():events){const node=existing.get(child.id);if(node)destination.append(node);else renderEvent(child,destination,true);}
         if(more&&newest)destination.append(more);
@@ -208,14 +211,14 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           if(!children.insertBefore){update();return;}
           const nodes=Array.from(children.children);
           const script=nodes.find(node=>node.dataset?.scriptId);
-          const more=nodes.find(node=>node.textContent==="Load older events"&&!node.dataset?.eventId);
+          const more=pagination.children[0]??nodes.find(node=>node.textContent==="Load older events"&&!node.dataset?.eventId);
           const byId=new Map(nodes.filter(node=>node.dataset?.eventId).map(node=>[node.dataset.eventId,node]));
           const newest=childNewest(event);
           const events=childPages.get(event.id)?.events??[];
           if(script)children.insertBefore(script,null);
-          if(more&&!newest)children.insertBefore(more,null);
+          if(more&&!newest){if(children.children.includes?.(more))children.children.splice(children.children.indexOf(more),1);pagination.replaceChildren();pagination.append(more);}
           for(const child of newest?[...events].reverse():events){const node=byId.get(child.id);if(node)children.insertBefore(node,null);}
-          if(more&&newest)children.insertBefore(more,null);
+          if(more&&newest){pagination.replaceChildren();children.insertBefore(more,null);}
         });
         row.append(children);
       }
