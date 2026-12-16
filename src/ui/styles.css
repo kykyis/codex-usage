@@ -132,7 +132,8 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-code .row { flex-wrap:wrap; }
 
 #executionOlderBottom { width:100%; margin-top:8px; }
-#executionOrder { flex-shrink:0; font:inherit; }
+#executionOrder { flex:0 1 auto; width:auto; min-width:0; max-width:55%; font:inherit; }
+#executionView #status, #executionStatus { white-space:nowrap; overflow-wrap:normal; flex:1 0 auto; }
 
 .syntax-string { color:#15803d; }
 .syntax-keyword { color:#7e22ce; }
@@ -190,9 +191,9 @@ details[open] .execution-heading::before { content:"⌄"; }
   grid-column:3; font-size:10px; font-weight:400; color:var(--muted);
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
-#executionRows .execution-card-grid .execution-meta { margin:0; text-align:end; }
-.execution-card-references,.execution-card-sort { display:flex; flex-wrap:wrap; justify-content:center; min-width:0; gap:3px; }
-.execution-card-status { text-align:center; font-size:11px; overflow-wrap:anywhere; }
+#executionRows .execution-card-grid .execution-meta { margin:0; text-align:start; display:flex; flex-wrap:wrap; gap:3px 6px; align-items:center; justify-content:flex-start; }
+.execution-card-references,.execution-card-sort { display:flex; flex-wrap:wrap; justify-content:flex-end; min-width:0; gap:3px; }
+.execution-card-status { text-align:end; font-size:11px; overflow-wrap:anywhere; }
 .execution-card-status[data-state=completed] { color:#34d399; }
 .execution-card-status[data-state=failed],.execution-card-status[data-state=aborted] { color:#f87171; }
 .execution-card-status[data-state=running] { color:#60a5fa; }
@@ -208,3 +209,8 @@ details[open] .execution-heading::before { content:"⌄"; }
   #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) 72px 106px; }
   #executionRows .execution-card-grid .execution-meta { grid-column:1/-1; }
 }
+
+#executionRows .execution-attribute { white-space:nowrap; overflow-wrap:normal; max-width:100%; }
+#executionRows details:not([open]) > summary .execution-child-order { visibility:hidden; }
+#executionRows .execution-timestamp { text-align:start; }
+#executionRows .execution-navigation { justify-content:flex-end; }
