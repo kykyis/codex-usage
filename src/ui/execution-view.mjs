@@ -17,6 +17,11 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   }
   const pendingChildren=new Set();
   let restoreRootCount=0;
+  let pendingRootBefore;
+  function mergePages(older,newer){
+    const seen=new Set();
+    return [...older,...newer].filter(event=>{if(seen.has(event.id))return false;seen.add(event.id);return true;});
+  }
   const restoreChildCounts=new Map();
   let newestFirst=true;
   try { newestFirst=localStorage.getItem("codexUsage.executionOrder")!=="oldest"; } catch {}
@@ -37,7 +42,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   const failed=new Map();
   function reset() {
     childOrders.clear();childPages.clear();pendingChildren.clear();generation=undefined; lineage=undefined; sourceLineage=undefined; before=undefined; rows=[];observedSessions=[];terminalOmitted=null;terminalPollingUnavailable=null; details.clear(); failed.clear(); blockPreferences.clear(); renderedDetails.clear(); expanded.clear(); pendingDetails.clear();
-    jumpSerial++;jumpTarget=undefined;restoreRootCount=0;restoreChildCounts.clear();
+    jumpSerial++;jumpTarget=undefined;pendingRootBefore=undefined;restoreRootCount=0;restoreChildCounts.clear();
     queue.length=0; request=undefined; revision++; render();
   }
   function render() {
@@ -219,7 +224,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     selectAgent($("executionAgent").value);
   };
   $("executionOrder").onchange=()=>{newestFirst=$("executionOrder").value==="newest";try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}render();};
-  $("executionOlderBottom").onclick=$("executionOlder").onclick=()=>{request={kind:"events",before};refresh();};
+  $("executionOlderBottom").onclick=$("executionOlder").onclick=()=>{if(before==null||pendingRootBefore===before)return;pendingRootBefore=before;request={kind:"events",before};refresh();};
   $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
   return {
     activate(){reset();request={kind:"agents"};},
@@ -232,12 +237,13 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     },
     receive(req,message){
       if(req.revision!==revision)return;
+      if(!req.args.parentId && req.args.before!=null && pendingRootBefore===req.args.before)pendingRootBefore=undefined;
       if(req.args.generation && req.args.generation!==generation)return;
       if(req.kind==="detail")pendingDetails.delete(req.args.eventId);
       if(req.args.parentId&&!req.args.targetId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
       if(!data?.available){
-        if(req.args.targetId||req.locateTarget){jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");if(data?.stale){request={kind:"events"};refresh();}else if(queue.length)refresh();return;}
+        if(req.args.targetId||req.locateTarget){if((req.args.targetId??req.locateTarget)!==jumpTarget){if(queue.length)refresh();return;}jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");if(data?.stale){request={kind:"events"};refresh();}else if(queue.length)refresh();return;}
         setStatus(data?.stale?"History changed · refresh":"Execution unavailable","error");
         if(data?.stale){
           if(!grouped)reset();
@@ -296,7 +302,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         if(req.args.parentId){
           if(data.generation!==generation)return;
           const old=childPages.get(req.args.parentId);
-          childPages.set(req.args.parentId,{events:[...data.events,...(req.args.before!=null?old?.events??[]:[])],before:data.nextBefore});
+          childPages.set(req.args.parentId,{events:mergePages(data.events,req.args.before!=null?old?.events??[]:[]),before:data.nextBefore});
           const page=childPages.get(req.args.parentId);
           const target=restoreChildCounts.get(req.args.parentId)??0;
           if(page.before!=null&&page.events.length<target)loadChildren(req.args.parentId,page.before);
@@ -317,7 +323,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id){if(queue.length)refresh();return;}
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;
-        if(req.args.before!=null)rows=[...data.events,...rows];
+        if(req.args.before!=null)rows=mergePages(data.events,rows);
         else if(sameLineage && rows.length){
           const incoming=new Map(data.events.map(event=>[event.id,event]));
           const overlap=rows.some(event=>incoming.has(event.id));
