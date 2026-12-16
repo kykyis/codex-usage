@@ -182,15 +182,18 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       if(event.group){
         const children=document.createElement("div");children.className="execution-children";
         const update=()=>{
+        const previous=Array.from(children.children);
+        const existing=new Map(previous.filter(node=>node.dataset?.eventId).map(node=>[node.dataset.eventId,node]));
+        const script=previous.find(node=>node.dataset?.scriptId);
         children.replaceChildren();
-        if(event.kind!=="turn")renderEvent({...event,group:undefined},children,true,true);
+        if(event.kind!=="turn"){if(script)children.append(script);else renderEvent({...event,group:undefined},children,true,true);}
         const page=childPages.get(event.id);
         const newest=childNewest(event);
         const more=event.group.childCount && (!page||page.before!=null)?document.createElement("button"):null;
         if(more){more.textContent="Load older events";more.onclick=()=>loadChildren(event.id,page?.before);}
         if(more&&!newest)children.append(more);
         const events=page?.events??[];
-        for(const child of newest?[...events].reverse():events)renderEvent(child,children,true);
+        for(const child of newest?[...events].reverse():events){const node=existing.get(child.id);if(node)children.append(node);else renderEvent(child,children,true);}
         if(more&&newest)children.append(more);
         };
         childRenderers.set(event.id,update);update();
