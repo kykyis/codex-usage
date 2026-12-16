@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyTool,isAgentOperation } from "../src/collector/tool-catalog.mjs";
+import { classifyTool,isAgentOperation } from "../src/shared/tool-catalog.mjs";
 import { parseExecutionRecord } from "../src/collector/execution-parser.mjs";
 const call=(toolName,toolNamespace=null)=>({kind:"call",toolName,toolNamespace});
 test("observed agent namespaces and legacy names",()=>{
@@ -36,7 +36,7 @@ test("parser preserves MCP server and method separately",()=>{
 });
 
 test("external exec and wait never establish Code Mode identity",async()=>{
-  const {codeModeOperation}=await import("../src/collector/tool-catalog.mjs");
+  const {codeModeOperation}=await import("../src/shared/tool-catalog.mjs");
   const {groupExecution}=await import("../src/collector/execution-grouping.mjs");
   for(const name of ["exec","wait"]){
     assert.equal(codeModeOperation(call(name)),name);
