@@ -9,7 +9,7 @@ const read = path => readFile(new URL(path, root), "utf8");
 const version = buildVersion(JSON.parse(await read("package.json")).version);
 
 const paths = [
-  "src/collector/tool-catalog.mjs",
+  "src/shared/tool-catalog.mjs",
   "src/ui/dom.mjs", "src/ui/chart.mjs", "src/ui/renderer.mjs",
   "src/ui/preferences.mjs", "src/ui/format.mjs",
   "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/execution-format.mjs", "src/ui/execution-view.mjs", "src/ui/app.mjs"
