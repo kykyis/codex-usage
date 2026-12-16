@@ -207,8 +207,8 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     deactivate(){reset();agentId=undefined;agents=[];$("executionAgent").replaceChildren();},
     snapshot(){
       const next=request??queue.shift()??{kind:"events"};request=undefined;
-      const {kind,...args}=next;
-      return {execution:true,revision,kind,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
+      const {kind,locateTarget,...args}=next;
+      return {execution:true,revision,kind,locateTarget,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
         ...(kind==="events"&&grouped?{view:mode}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId||args.targetId)?{generation}:{})}};
     },
     receive(req,message){
@@ -218,7 +218,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       if(req.args.parentId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
       if(!data?.available){
-        if(req.args.targetId){jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");return;}
+        if(req.args.targetId||req.locateTarget){jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");return;}
         setStatus(data?.stale?"History changed · refresh":"Execution unavailable","error");
         if(data?.stale){
           if(!grouped)reset();
@@ -241,14 +241,18 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         if(!req.args.parentId){observedSessions=data.observedSessions??[];terminalOmitted=data.terminalOmitted??null;terminalPollingUnavailable=data.terminalPollingUnavailable??null;}
         if(req.args.targetId){
           if(req.args.targetId!==jumpTarget)return;
-          if(req.args.parentId){
-            childPages.set(req.args.parentId,{events:data.events,before:data.nextBefore});
-          }else{
-            rows=data.events;before=data.nextBefore;childPages.clear();
-            queue.length=0;pendingChildren.clear();pendingDetails.clear();
-            restoreRootCount=0;restoreChildCounts.clear();
+          // Target pages locate the ancestor; extend the loaded suffix without gaps.
+          const parent=req.args.parentId;
+          const page=parent?childPages.get(parent):{events:rows,before};
+          const wanted=data.targetParent && data.targetParent!==parent?data.targetParent:jumpTarget;
+          if(!page?.events.some(event=>event.id===wanted)){
+            if(page && page.before==null && page.events.length){
+              jumpTarget=undefined;setStatus("Target unavailable in loaded history","error");return;
+            }
+            request={kind:"events",...(parent?{parentId:parent}:{}),...(page?.before!=null?{before:page.before}:{}),locateTarget:jumpTarget};
+            refresh();return;
           }
-          if(data.targetParent){
+          if(data.targetParent && data.targetParent!==req.args.parentId){
             expanded.add(data.targetParent);
             request={kind:"events",parentId:data.targetParent,targetId:jumpTarget};render();refresh();return;
           }
@@ -283,7 +287,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           childPages.clear();pendingChildren.clear();sourceLineage=data.sourceLineage;
         }
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
-        else if(generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id){if(queue.length)refresh();return;}
+        else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id){if(queue.length)refresh();return;}
         const sameLineage=lineage && lineage===data.lineage;
         generation=data.generation;lineage=data.lineage;
         if(req.args.before!=null)rows=[...data.events,...rows];
@@ -300,6 +304,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         else restoreRootCount=0;
         render();
         restoreExpanded(rows);
+        if(req.locateTarget===jumpTarget && jumpTarget)request={kind:"events",targetId:jumpTarget};
         if(request||queue.length)refresh();
         return;
       }
