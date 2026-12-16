@@ -167,3 +167,13 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionRows .execution-heading::before { display:inline-block; flex:0 0 12px; width:12px; text-align:center; }
 #executionRows .execution-icon { flex-shrink:0; }
 .execution-reference-count { margin-inline-start:auto; color:#60a5fa; font-size:11px; font-weight:500; white-space:nowrap; }
+
+.execution-heading { flex-wrap:wrap; }
+.execution-navigation { margin-inline-start:auto; display:inline-flex; gap:4px; flex-wrap:wrap; font-weight:400; }
+.execution-reference-menu { position:relative; display:inline-flex; }
+#executionView .execution-reference-toggle { color:#60a5fa; background:transparent; border-color:#60a5fa55; font-size:11px; padding:2px 5px; }
+.execution-reference-popup { position:absolute; inset-inline-end:0; top:calc(100% + 4px); z-index:20; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:4px; width:max-content; max-width:min(260px,80vw); max-height:220px; overflow:auto; box-shadow:0 4px 16px #0004; }
+.execution-reference-popup[hidden] { display:none; }
+#executionView .execution-reference-popup button { display:block; width:100%; text-align:start; white-space:normal; color:#60a5fa; border:0; }
+#executionView .execution-reference-popup button:hover { background:var(--tooltip-bg); }
+.execution-diagnostics { color:var(--muted); font-size:11px; margin:8px 0; overflow-wrap:anywhere; }
