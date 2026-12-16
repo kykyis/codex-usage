@@ -43,3 +43,9 @@ export function classifyTool(event) {
   return {category:"unknown",label:name??event.title??"Tool call",identity:name};
 }
 export function isAgentOperation(event){return classifyTool(event).category==="agent_operation";}
+
+// Code Mode uses unqualified exec/wait in observed records. External namespaces never qualify.
+export function codeModeOperation(event){
+  if(event.kind!=="call"||event.toolNamespace!=null)return null;
+  return ["exec","wait"].includes(event.toolName)?event.toolName:null;
+}
