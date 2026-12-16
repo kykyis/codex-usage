@@ -474,7 +474,7 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   forward.children[0].onclick();
   assert.equal(forward.children[1].hidden,false);
   assert.equal(forward.children[1].children.length,2);
-  assert.equal(ui.messages.filter(m=>m.params?.name==="execution_detail").length,0);
+  assert.equal(ui.messages.filter(m=>m.params?.arguments?.eventId==="cell").length,0);
   forward.children[1].children[0].onclick();
   assert.equal(ui.messages.at(-1).params.name,"execution_events");
   assert.equal(ui.messages.at(-1).params.arguments.targetId,"shell");
@@ -535,7 +535,7 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
  reply(page([cell]));
  assert.equal(row("turn-1").open,true);
  reply(page([cell]));
- assert.equal(ui.messages.filter(m=>m.params?.name==="execution_detail").length,0);
+ assert.equal(ui.messages.filter(m=>m.params?.arguments?.eventId==="cell").length,0);
  assert.equal(ui.scrollTargets.at(-1).dataset.eventId,"cell");
 });
 
@@ -629,5 +629,38 @@ test("By turn locates unloaded cell through contiguous root and child pages",()=
  assert.deepEqual(Array.from(children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["cell","child-new"]);
  assert.equal(ui.scrollTargets.at(-1).dataset.eventId,"cell");
  assert.equal(ui.scrollTargets.at(-1).highlighted,true);
- assert.equal(ui.messages.filter(m=>m.params?.name==="execution_detail").length,0);
+ assert.equal(ui.messages.filter(m=>m.params?.arguments?.eventId==="cell").length,0);
+});
+
+
+test("stale reference locator refreshes history and retries once",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const cell={id:"cell",kind:"call",group:{childCount:0}};
+ const shell={id:"shell",kind:"shell",cellReference:"cell"};
+ const page=g=>({available:true,generation:g,lineage:g,sourceLineage:"s",events:[cell,shell],nextBefore:null});
+ reply(page("g1"));
+ const jump=()=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="shell").children[0].children[2].children[0].onclick();
+ jump();reply({available:false,stale:true});
+ assert.equal(ui.messages.at(-1).params.arguments.targetId,undefined);
+ reply(page("g2"));
+ assert.equal(ui.messages.at(-1).params.arguments.targetId,"cell");
+ assert.equal(ui.messages.at(-1).params.arguments.generation,"g2");
+ reply(page("g2"));
+ assert.equal(ui.scrollTargets.at(-1).dataset.eventId,"cell");
+ jump();reply({available:false,stale:true});reply(page("g3"));
+ reply({available:false,stale:true});reply(page("g4"));
+ assert.equal(ui.scrollTargets.length,1);
+});
+
+test("nonadvancing root cursor preserves loaded history",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const page=(id,nextBefore)=>({available:true,generation:"g",events:[{id,kind:"shell"}],nextBefore});
+ reply(page("recent",2));ui.nodes.get("executionOlderBottom").onclick();
+ reply(page("unexpected",2));
+ assert.deepEqual(Array.from(ui.nodes.get("executionRows").children,e=>e.dataset.eventId),["recent"]);
+ assert.match(ui.nodes.get("status").textContent,/cursor did not advance/);
+ ui.nodes.get("executionOlderBottom").onclick();reply(page("older",null));
+ assert.deepEqual(Array.from(ui.nodes.get("executionRows").children,e=>e.dataset.eventId),["recent","older"]);
 });
