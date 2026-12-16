@@ -1,5 +1,5 @@
 import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
-import { processReferences, processNavigation } from "../collector/execution-process-references.mjs";
+import { processNavigation } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
 import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readSessionLines } from "../collector/session-reader.mjs";
@@ -233,8 +233,8 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (kind === "detail") {
           const event = snapshot.events.find(e=>e.id===args.eventId);
           if (!event) return {available:false};
-          snapshot.processReferences ??= processReferences(snapshot.events);
-          const references=snapshot.processReferences.get(event.id);
+          snapshot.processNavigation ??= processNavigation(snapshot.events);
+          const references=snapshot.processNavigation.get(event.id)?.processReferences;
           const output = event.output;
           const argumentText = typeof event.arguments === "string" ? event.arguments : event.arguments == null ? "" : JSON.stringify(event.arguments,null,2);
           const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
