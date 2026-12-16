@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyTool,isAgentOperation } from "../src/collector/tool-catalog.mjs";
+import { parseExecutionRecord } from "../src/collector/execution-parser.mjs";
+const call=(toolName,toolNamespace=null)=>({kind:"call",toolName,toolNamespace});
+test("observed agent namespaces and legacy names",()=>{
+  for(const name of ["spawn_agent","wait_agent","list_agents","interrupt_agent","send_message","followup_task"]){
+    assert.equal(isAgentOperation(call(name,"collaboration")),true);
+    assert.equal(isAgentOperation(call("collaboration."+name)),true);
+    assert.equal(isAgentOperation(call(name,"mcp__custom")),false);
+    assert.equal(isAgentOperation(call(name,"custom")),false);
+  }
+  assert.equal(isAgentOperation(call("list_agent_models")),true);
+  assert.equal(classifyTool(call("wait")).category,"script");
+  assert.equal(classifyTool(call("sleep","clock")).label,"Sleep");
+});
+test("external provider and unknown fallback preserve names",()=>{
+  assert.equal(classifyTool({kind:"mcp",toolServer:"codex_apps",toolName:"github.fetch_file"}).provider,"GitHub");
+  assert.equal(classifyTool({kind:"mcp",toolServer:"codex_app",toolName:"read_thread"}).provider,"Codex App");
+  assert.equal(classifyTool(call("js","mcp__cua_repl")).provider,"Computer Use");
+  assert.equal(classifyTool(call("some_method")).category,"unknown");
+  assert.equal(classifyTool(call("some_method")).label,"some_method");
+});
+test("parser preserves namespace and existing redaction",()=>{
+  const event=parseExecutionRecord({type:"response_item",payload:{type:"function_call",name:"send_message",namespace:"collaboration",arguments:'{"message":"secret","target":"agent"}'}},1,"thread");
+  assert.equal(event.toolNamespace,"collaboration");
+  assert.equal(event.toolSource,"function_call");
+  assert.equal(event.arguments.message,"[unavailable]");
+  assert.equal(event.arguments.target,"agent");
+});
+test("parser preserves MCP server and method separately",()=>{
+  const event=parseExecutionRecord({type:"event_msg",payload:{type:"item_completed",item:{type:"McpToolCall",server:"codex_apps",tool:"github.fetch_file"}}},1,"thread");
+  assert.equal(event.toolServer,"codex_apps");
+  assert.equal(event.toolName,"github.fetch_file");
+  assert.equal(event.title,"codex_apps / github.fetch_file");
+});
