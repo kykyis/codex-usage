@@ -215,10 +215,12 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           const byId=new Map(nodes.filter(node=>node.dataset?.eventId).map(node=>[node.dataset.eventId,node]));
           const newest=childNewest(event);
           const events=childPages.get(event.id)?.events??[];
-          if(script)children.insertBefore(script,null);
+          const ordered=[];
+          if(script)ordered.push(script);
           if(more&&!newest){if(more.parentNode===children)more.remove();else if(Array.isArray(children.children)&&children.children.includes(more))children.children.splice(children.children.indexOf(more),1);pagination.replaceChildren();pagination.append(more);}
-          for(const child of newest?[...events].reverse():events){const node=byId.get(child.id);if(node)children.insertBefore(node,null);}
-          if(more&&newest){pagination.replaceChildren();children.insertBefore(more,null);}
+          for(const child of newest?[...events].reverse():events){const node=byId.get(child.id);if(node)ordered.push(node);}
+          if(more&&newest){pagination.replaceChildren();ordered.push(more);}
+          for(let i=0;i<ordered.length;i++){const node=ordered[i];const anchor=children.children[i]??null;if(node!==anchor){if(children.moveBefore&&node.parentNode===children)children.moveBefore(node,anchor);else children.insertBefore(node,anchor);}}
         });
         row.append(children);
       }
