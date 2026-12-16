@@ -50,3 +50,21 @@ test("external exec and wait never establish Code Mode identity",async()=>{
   assert.equal(externalWait.waitCellId,undefined);
   assert.equal(groupExecution([externalExec,externalWait]).groups.length,0);
 });
+
+test("UI titles preserve provider and unknown technical identity",async()=>{
+  const {eventTitle}=await import("../src/ui/execution-format.mjs");
+  assert.equal(eventTitle(call("send_message","collaboration")),"Send agent message");
+  assert.equal(eventTitle(call("send_message","mcp__custom")),"custom / send_message");
+  assert.equal(eventTitle(call("send_message","custom")),"custom.send_message");
+  assert.equal(eventTitle({kind:"mcp",toolServer:"codex_apps",toolName:"github.fetch_file"}),"GitHub / fetch_file");
+  assert.equal(eventTitle({kind:"mcp",toolServer:"codex_apps",toolName:"future.method"}),"codex_apps / future.method");
+  assert.equal(eventTitle({kind:"call_output",title:"Group output"}),"Script response");
+});
+test("explicit legacy Code Mode identifiers retain classification",async()=>{
+  const {codeModeOperation}=await import("../src/shared/tool-catalog.mjs");
+  for(const name of ["exec","wait"]){
+    assert.equal(codeModeOperation(call("functions."+name)),name);
+    assert.equal(classifyTool(call("functions."+name)).category,"script");
+    assert.equal(codeModeOperation(call("functions."+name,"mcp__custom")),null);
+  }
+});
