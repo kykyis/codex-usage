@@ -1,4 +1,4 @@
-import { codeModeOperation } from "./tool-catalog.mjs";
+import { codeModeOperation } from "../shared/tool-catalog.mjs";
 // Normalize observable rollout events; grouping is a separate projection.
 const str = value => typeof value === "string" ? value : null;
 const turnId = value => typeof value === "string" && value.trim() === value && value.length > 0 ? value : null;
