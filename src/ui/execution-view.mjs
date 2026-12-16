@@ -89,7 +89,9 @@ export function createExecutionView(refresh) {
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);
-      renderNavigation(event,summary);
+      if(event.group?.referenceCount!=null){
+        if(event.group.referenceCount){const count=document.createElement("span");count.className="execution-reference-count";count.textContent=event.group.referenceCount+" "+(event.group.referenceCount===1?"reference":"references");heading.append(count);}
+      }else renderNavigation(event,summary);
       row.append(summary);
       if(empty){container.append(row);return;}
       const detailRow=event.group?document.createElement("details"):row;
@@ -97,6 +99,7 @@ export function createExecutionView(refresh) {
         detailRow.dataset.scriptId=event.id;
         const scriptSummary=document.createElement("summary");scriptSummary.className="execution-heading";const scriptIcon=eventIcon({kind:"script"});if(scriptIcon)scriptSummary.append(scriptIcon);
         const scriptTitle=document.createElement("span");scriptTitle.textContent="Script";scriptSummary.append(scriptTitle);detailRow.append(scriptSummary);
+        if(event.group.referenceCount!=null)renderNavigation(event,scriptSummary);
         detailRow.open=expanded.has("script:"+event.id);
         detailRow.ontoggle=()=>{if(detailRow.open){expanded.add("script:"+event.id);loadDetail(event.id);}else expanded.delete("script:"+event.id);};
       }
