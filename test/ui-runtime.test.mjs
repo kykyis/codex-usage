@@ -466,8 +466,8 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
   assert.equal(row("cell").open,false);
   assert.equal(row("cell").children[0].children[2].children.at(-1).textContent,"2 references");
-  assert.match(row("shell").children[0].children[1].children.map(node=>node.textContent).join(" "),/PID: 45688 · Exit code: 0/);
-  assert.doesNotMatch(row("shell").children[0].children[1].textContent,/Relation/);
+  assert.deepEqual(row("shell").children[0].children[1].children.map(node=>node.textContent),["PID: 45688","Exit code: 0"]);
+  assert.doesNotMatch(row("shell").children[0].children[1].children.map(node=>node.textContent).join(" "),/Relation/);
   const forward=row("cell").children.at(-1).children[0].children[0].children[2].children[0].children[0];
   const reverse=row("shell").children[0].children[2].children[0].children[0];
   assert.match(forward.children[0].textContent,/Outgoing \(2\)/);
