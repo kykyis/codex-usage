@@ -336,7 +336,7 @@ test("Execution tab uses shared transport and renders a flat event list", () => 
   const rows=ui.nodes.get("executionRows").children.filter(el=>el.ontoggle);
   assert.equal(rows.length,2);
   assert.equal(rows[0].dataset.eventId,"2");
-  assert.match(rows[0].children[0].children[1].textContent,/3 chars/);
+  assert.match(rows[0].children[0].children[1].children.map(node=>node.textContent).join(" "),/3 chars/);
   rows[0].open=true;rows[0].ontoggle();
   req=ui.messages.at(-1);
   assert.equal(req.params.name,"execution_detail");
@@ -466,7 +466,7 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
   assert.equal(row("cell").open,false);
   assert.equal(row("cell").children[0].children[2].children.at(-1).textContent,"2 references");
-  assert.match(row("shell").children[0].children[1].textContent,/PID: 45688 · Exit code: 0/);
+  assert.match(row("shell").children[0].children[1].children.map(node=>node.textContent).join(" "),/PID: 45688 · Exit code: 0/);
   assert.doesNotMatch(row("shell").children[0].children[1].textContent,/Relation/);
   const forward=row("cell").children.at(-1).children[0].children[0].children[2].children[0].children[0];
   const reverse=row("shell").children[0].children[2].children[0].children[0];
