@@ -86,7 +86,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     function renderDiagnostics(event,row){
       const notes=[...(event.processNotes??[])];
       if(event.relation&&!["direct"].includes(event.relation))notes.push("Relation: "+event.relation);
-      if(event.lateCompletion==="after_terminal")notes.push("Completed after cell · Completion cell not established");
+      if(event.lateCompletion==="after_terminal")notes.push("Completed after cell");
       if(event.lateCompletion==="after_observation")notes.push("Completed after last observation");
       if(event.kind==="shell"&&event.lateCompletion&&event.processId==null)notes.push("Process ID unavailable");
       if(event.kind==="shell"&&event.processId!=null&&!event.processBackReferences?.length)notes.push("No referencing cell found");
@@ -132,7 +132,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const icon=eventIcon(event.title==="Grouped tool call"&&!event.group||scriptLeaf?{kind:"script"}:event);if(icon)heading.append(icon);
       const title=document.createElement("span");title.textContent=event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);heading.append(title);
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.group?.cellId?"Cell ID: "+event.group.cellId:null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);
