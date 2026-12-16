@@ -12,6 +12,7 @@ const html = readFileSync(new URL("../dist/ui/index.html", import.meta.url), "ut
 function fixture() {
   const nodes = new Map();
   const messages = [];
+  const scrollTargets = [];
   const listeners = new Map();
   const storage = new Map([["codex-usage.scope", "Global"], ["codex-usage.refresh", "0"]]);
 
@@ -25,6 +26,12 @@ function fixture() {
       cloneNode() { return element(); },
       setAttribute(key, value) { this[key] = value; },
       addEventListener(name, fn) { this.listeners.set(name, fn); },
+      scrollIntoView() { scrollTargets.push(this); },
+      animate() { this.highlighted = true; },
+      querySelectorAll(selector) {
+        const key = selector === "[data-event-id]" ? "eventId" : selector === "[data-script-id]" ? "scriptId" : null;
+        return this.children.flatMap(child => [ ...(key && child.dataset?.[key] != null ? [child] : []), ...(child.querySelectorAll?.(selector) ?? []) ]);
+      },
       querySelector(selector) {
         this.sub ??= new Map();
         if (!this.sub.has(selector)) this.sub.set(selector, element());
@@ -45,7 +52,7 @@ function fixture() {
 
   nodes.get("version").dataset.version = html.match(/data-version="([^"]+)"/)[1];
   const parent = { postMessage(message) { messages.push(message); } };
-  const window = { parent, addEventListener(name, fn) { listeners.set(name, fn); } };
+  const window = { parent, requestAnimationFrame(fn) { fn(); }, addEventListener(name, fn) { listeners.set(name, fn); } };
   const document = {
     hidden: false,
     documentElement: { clientWidth: 320, clientHeight: 600 },
@@ -72,7 +79,7 @@ function fixture() {
     listeners.get("message")({ source, data: { jsonrpc: "2.0", ...message } });
   }
 
-  return { nodes, messages, storage, receive, window, listeners };
+  return { nodes, messages, storage, receive, window, listeners, scrollTargets };
 }
 
 const tokens = { input: 1000, cached: 2000, output: 300, reasoning: 400, total: 3700 };
@@ -421,7 +428,7 @@ test("Grouped refresh restores child depth and discards stale child projection",
  reply(root("g1"));
  const cell=()=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="1");
  cell().open=true;cell().ontoggle();reply(page("g1","3",1));
- cell().children.at(-1).children.at(-1).onclick();reply(page("g1","2",null));
+ cell().children.at(-1).children.find(e=>e.textContent==="Load older events").onclick();reply(page("g1","2",null));
  ui.nodes.get("executionRefresh").onclick();reply(root("g2"));
  assert.equal(ui.messages.at(-1).params.arguments.parentId,"1");
  reply(page("g2","4",2));
@@ -456,11 +463,11 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   reply({available:true,generation:"g",lineage:"l",events:[cell,shell],nextBefore:null});
   const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
   assert.equal(row("cell").open,false);
-  assert.equal(row("cell").children[0].children[0].children.at(-1).textContent,"2 references");
-  assert.match(row("shell").children[0].children[1].textContent,/Process ID: 45688 · Exit code: 0/);
+  assert.equal(row("cell").children[0].children[2].children.at(-1).textContent,"2 references");
+  assert.match(row("shell").children[0].children[1].textContent,/PID: 45688 · Exit code: 0/);
   assert.doesNotMatch(row("shell").children[0].children[1].textContent,/Relation/);
-  const forward=row("cell").children.at(-1).children[0].children[0].children[0].children.at(-1).children[0];
-  const reverse=row("shell").children[0].children[0].children.at(-1).children[0];
+  const forward=row("cell").children.at(-1).children[0].children[0].children[2].children[0].children[0];
+  const reverse=row("shell").children[0].children[2].children[0].children[0];
   assert.match(forward.children[0].textContent,/Outgoing \(2\)/);
   assert.match(reverse.children[0].textContent,/Incoming \(1\)/);
   assert.equal(forward.children[1].hidden,true);
@@ -495,12 +502,13 @@ test("reverse navigation opens the exact grouped script leaf",()=>{
  const shell={id:"shell",kind:"shell",processBackReferences:[{eventId:"cell"}]};
  reply({available:true,generation:"g",lineage:"l",events:[cell,shell],nextBefore:null});
  const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
- const menu=row("shell").children[0].children[0].children.at(-1).children[0];
+ const menu=row("shell").children[0].children[2].children[0].children[0];
  menu.children[0].onclick();menu.children[1].children[0].onclick();
  reply({available:true,generation:"g",lineage:"l",events:[cell],nextBefore:null});
  assert.equal(row("cell").open,true);
  const script=row("cell").children.at(-1).children[0];
  assert.equal(script.dataset.scriptId,"cell");assert.equal(script.open,true);
+ assert.equal(ui.scrollTargets.at(-1).dataset.scriptId,"cell");
  assert.equal(ui.messages.at(-1).params.arguments.eventId,"cell");
 });
 
@@ -519,14 +527,16 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
  reply(page([turn,shell]));
  const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
  assert.equal(row("turn-1").children.at(-1).children.some(e=>e.dataset?.scriptId),false);
- const jump=row("shell").children[0].children[0].children.find(e=>e.textContent==="↗ Code cell");
+ const jump=row("shell").children[0].children[2].children.find(e=>e.textContent==="↗ Code cell");
  jump.onclick();
  assert.equal(ui.messages.at(-1).params.arguments.targetId,"cell");
  reply(page([turn],{targetParent:"turn-1"}));
  assert.equal(ui.messages.at(-1).params.arguments.parentId,"turn-1");
  reply(page([cell]));
  assert.equal(row("turn-1").open,true);
- assert.equal(ui.messages.at(-1).params.arguments.eventId,"cell");
+ reply(page([cell]));
+ assert.equal(ui.messages.filter(m=>m.params?.name==="execution_detail").length,0);
+ assert.equal(ui.scrollTargets.at(-1).dataset.eventId,"cell");
 });
 
 test("By turn refresh restores expanded cell and filters through descendants",()=>{
@@ -549,7 +559,7 @@ test("By turn refresh restores expanded cell and filters through descendants",()
  assert.equal(ui.messages.at(-1).params.arguments.parentId,"c");
  reply(page("g2",[{id:"new",kind:"shell"}]));
  assert.equal(root().open,true);assert.equal(nested().open,true);
- assert.match(root().children[0].children[1].textContent,/completed/);
+ assert.equal(root().children[0].children[3].textContent,"Completed");
  const filter=ui.nodes.get("executionFilter");filter.value="shell";filter.onchange();
  assert.ok(root());assert.ok(nested());
  assert.deepEqual(Array.from(nested().children.at(-1).children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["new"]);
