@@ -1,4 +1,4 @@
-import { codeModeOperation } from "./tool-catalog.mjs";
+import { codeModeOperation } from "../shared/tool-catalog.mjs";
 // Static evidence only. Unsupported JavaScript is deliberately ignored.
 import { processId } from "./execution-parser.mjs";
 
