@@ -22,7 +22,7 @@ function fixture() {
       contains(target) { return target === this || this.children.some(child => child.contains?.(target)); },
       getBoundingClientRect() { return { left: 20, right: 170, top: 200, bottom: 220, width: 150, height: 50 }; },
       append(...children) { this.children.push(...children.flatMap(child=>child.fragment?child.children:[child])); },
-      insertBefore(child,anchor) { const index=anchor?this.children.indexOf(anchor):this.children.length;this.children.splice(index,0,...(child.fragment?child.children:[child])); },
+      insertBefore(child,anchor) { if(child===anchor)return;const previous=this.children.indexOf(child);if(previous>=0)this.children.splice(previous,1);const index=anchor?this.children.indexOf(anchor):this.children.length;this.children.splice(index,0,...(child.fragment?child.children:[child])); },
       replaceChildren() { this.children = []; },
       cloneNode() { return element(); },
       setAttribute(key, value) { this[key] = value; },
@@ -585,6 +585,7 @@ test("root pagination ignores duplicate clicks and overlapping event IDs",()=>{
  assert.equal(ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="4"),existing);
  const order=ui.nodes.get("executionOrder");order.value="oldest";order.onchange();
  assert.deepEqual(ids(),["2","3","4"]);
+ assert.equal(ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="4"),existing);
  assert.equal(older.hidden,true);assert.equal(ui.nodes.get("executionOlder").hidden,false);
  const existingOldest=ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="2");
  ui.nodes.get("executionOlder").onclick();reply(page(["1"],null));
