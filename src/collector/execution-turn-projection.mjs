@@ -14,7 +14,7 @@ export function projectTurns(events,boundaries,cellRelations){
     const id=turnKey(turn.threadId,turn.turnId);
     const node={id,kind:"turn",threadId:turn.threadId,turnId:turn.turnId,
       timestamp:turn.start?.timestamp??turn.end?.timestamp??null,ordinal:turn.start?.id??turn.end?.id,status:turn.status,durationMs:turn.durationMs,
-      durationSource:turn.durationSource};
+      durationSource:turn.durationSource,ttftMs:turn.ttftMs,modelContextWindow:turn.modelContextWindow};
     turns.set(id,node);
     roots.push(node);
   }
