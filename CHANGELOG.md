@@ -6,9 +6,10 @@
 - Add agent selection, newest-first ordering, event filters and paged history.
 - Add expandable script, argument and output details with bounded highlighting, wrapping and explicit copy.
 - Add Grouped CodeCell presentation with explicit inferred relations, independent lazy script details, and generation-aware page restoration.
-- Add mode/order selectors, known-empty output handling, and optional recorded turn IDs (no turn view yet).
+- Add mode/order selectors, known-empty output handling, and recorded turn IDs.
 - Add process IDs, exit codes, static process references and historical terminal observations.
 - Add saved web and agent operations, filters and conservative agent navigation.
+- Add By turn mode with explicit lifecycle ownership, optional TTFT and model window, nested pagination and cross-turn cell navigation.
 - Publish release candidates to preview using tag-derived versions.
 
 ## 1.2.1
