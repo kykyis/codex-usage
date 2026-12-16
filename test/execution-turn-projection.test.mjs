@@ -25,3 +25,19 @@ test("unknown root timestamps retain ordinal slots among turns and standalone ev
  const result=projectTurns(events,boundaries,new Map());
  assert.deepEqual(result.roots.map(e=>e.id),["5",'turn:["a","first"]',"3",'turn:["a","second"]',"1"]);
 });
+
+test("successive turns retain explicit ownership and unknown events remain standalone",()=>{
+ const events=[
+  {...event(2,"first"),kind:"call",callId:"x"},
+  {...event(3),kind:"call_output",callId:"x"},
+  event(5,"second"),event(6),event(7,"missing"),
+  {...event(8,"second"),kind:"call",callId:"y"},
+  {...event(9,"first"),kind:"call_output",callId:"y"}
+ ];
+ const result=projectTurns(events,[boundary("first",1),boundary("second",4)],new Map());
+ const first='turn:["a","first"]',second='turn:["a","second"]';
+ assert.deepEqual(result.children.get(first).map(e=>e.id),["2","3","9"]);
+ assert.deepEqual(result.children.get(second).map(e=>e.id),["5","8"]);
+ assert.deepEqual(result.roots.filter(e=>e.kind!=="turn").map(e=>e.id),["6","7"]);
+ assert.equal(result.parents.size,5);
+});
