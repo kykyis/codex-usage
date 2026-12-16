@@ -13,7 +13,7 @@ export function projectTurns(events,boundaries,cellRelations){
     if(turn.conflict)continue;
     const id=turnKey(turn.threadId,turn.turnId);
     const node={id,kind:"turn",threadId:turn.threadId,turnId:turn.turnId,
-      timestamp:turn.start?.timestamp??null,status:turn.status,durationMs:turn.durationMs,
+      timestamp:turn.start?.timestamp??turn.end?.timestamp??null,ordinal:turn.start?.id??turn.end?.id,status:turn.status,durationMs:turn.durationMs,
       durationSource:turn.durationSource};
     turns.set(id,node);
     roots.push(node);
@@ -22,7 +22,8 @@ export function projectTurns(events,boundaries,cellRelations){
     const owner=owners.get(event.id);
     const cellId=cellRelations.get(event.id)?.parentId;
     const cell=byId.get(cellId);
-    const sameOwner=cell&&cell.threadId===event.threadId&&owners.get(cell.id)===owner;
+    const sameOwner=cell&&cell.threadId===event.threadId&&owners.get(cell.id)===owner&&
+      (owner!=null||(cell.turnId==null&&event.turnId==null));
     const parent=sameOwner?cell.id:owner?turnKey(event.threadId,owner):null;
     if(cell&& !sameOwner)cellReferences.set(event.id,cell.id);
     if(parent){
@@ -31,5 +32,10 @@ export function projectTurns(events,boundaries,cellRelations){
       children.get(parent).push(event);
     }else roots.push(event);
   }
-  return {roots,turns,children,parents,cellReferences};
+  // Match reader ordering: known timestamps sorted, unknown positions retained.
+  const known=roots.filter(node=>Number.isFinite(Date.parse(node.timestamp)));
+  known.sort((a,b)=>Date.parse(a.timestamp)-Date.parse(b.timestamp)||Number(a.ordinal??a.id)-Number(b.ordinal??b.id));
+  let cursor=0;
+  const ordered=roots.map(node=>Number.isFinite(Date.parse(node.timestamp))?known[cursor++]:node);
+  return {roots:ordered,turns,children,parents,cellReferences};
 }
