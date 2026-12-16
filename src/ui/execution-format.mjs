@@ -11,7 +11,7 @@ const paths={
   message:"M4 4h16v13H9l-5 4z",
   file_change:"M5 3h10l4 4v14H5z M8 12h8 M8 16h8"
 };
-const colors={web:"#60a5fa",agent_operation:"#a78bfa",script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#60a5fa",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
+const colors={web:"#60a5fa",agent_operation:"#a78bfa",script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#34d399",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
 export function eventIcon(event){
   if(event.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(event.toolName?.split(".").at(-1)))event={...event,kind:"agent_operation"};
   if(event.title==="Group output")event={...event,kind:"script_response"};
