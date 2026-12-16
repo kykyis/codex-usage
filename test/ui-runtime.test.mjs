@@ -528,3 +528,29 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
  assert.equal(row("turn-1").open,true);
  assert.equal(ui.messages.at(-1).params.arguments.eventId,"cell");
 });
+
+test("By turn refresh restores expanded cell and filters through descendants",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();
+ reply({available:true,agents:[{id:"root",role:"Root"}]});
+ reply({available:true,generation:"initial",events:[],nextBefore:null});
+ const mode=ui.nodes.get("executionMode");mode.value="turn";mode.onchange();
+ const turn=status=>({id:"t",kind:"turn",turnId:"t",status,group:{childCount:1,childKinds:["call","shell"]}});
+ const cell={id:"c",kind:"call",title:"Grouped tool call",group:{childCount:1,childKinds:["shell"]}};
+ const page=(g,events)=>({available:true,generation:g,lineage:g,sourceLineage:"s",events,nextBefore:null,total:events.length});
+ const root=()=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="t");
+ const nested=()=>root().children.at(-1).children.find(e=>e.dataset.eventId==="c");
+ reply(page("g1",[turn("running")]));
+ root().open=true;root().ontoggle();reply(page("g1",[cell]));
+ nested().open=true;nested().ontoggle();reply(page("g1",[{id:"old",kind:"shell"}]));
+ ui.nodes.get("executionRefresh").onclick();reply(page("g2",[turn("completed")]));
+ assert.equal(ui.messages.at(-1).params.arguments.parentId,"t");
+ reply(page("g2",[cell]));
+ assert.equal(ui.messages.at(-1).params.arguments.parentId,"c");
+ reply(page("g2",[{id:"new",kind:"shell"}]));
+ assert.equal(root().open,true);assert.equal(nested().open,true);
+ assert.match(root().children[0].children[1].textContent,/completed/);
+ const filter=ui.nodes.get("executionFilter");filter.value="shell";filter.onchange();
+ assert.ok(root());assert.ok(nested());
+ assert.deepEqual(Array.from(nested().children.at(-1).children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["new"]);
+});
