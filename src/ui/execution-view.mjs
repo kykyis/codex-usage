@@ -47,6 +47,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   }
   const detailRenderers=new Map();
   const childRenderers=new Map();
+  let appendRootPage;
   function render() {
     detailRenderers.clear();childRenderers.clear();
     const list=$("executionRows");
@@ -204,6 +205,17 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       container.append(row);
     }
     for(const event of newestFirst?[...rows].reverse():rows)renderEvent(event,list);
+    appendRootPage=events=>{
+      const fragment=document.createDocumentFragment?.();
+      if(!fragment||(!newestFirst&&!list.insertBefore)){render();return;}
+      const anchor=Array.from(list.children).find(el=>el.dataset.eventId);
+      const top=anchor?.getBoundingClientRect?.().top;
+      for(const event of newestFirst?[...events].reverse():events)renderEvent(event,fragment);
+      if(newestFirst)list.append(fragment);else list.insertBefore(fragment,anchor??null);
+      if(!newestFirst&&top!=null&&anchor)window.scrollBy?.(0,anchor.getBoundingClientRect().top-top);
+      $("executionOlder").hidden=before==null||newestFirst;
+      $("executionOlderBottom").hidden=before==null||!newestFirst;
+    };
     $("executionMode").value=mode;
     list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null||newestFirst;
@@ -344,6 +356,8 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
         else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id){if(queue.length)refresh();return;}
         const sameLineage=lineage && lineage===data.lineage;
+        const incremental=req.args.before!=null&&generation===data.generation&&appendRootPage;
+        const previousIds=incremental?new Set(rows.map(event=>event.id)):null;
         generation=data.generation;lineage=data.lineage;
         if(req.args.before!=null)rows=mergePages(data.events,rows);
         else if(sameLineage && rows.length){
@@ -357,7 +371,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         if(data.total==null)before=data.nextBefore;
         if(grouped&&before!=null&&rows.length<restoreRootCount){request={kind:"events",before};}
         else restoreRootCount=0;
-        render();
+        if(incremental)appendRootPage(rows.filter(event=>!previousIds.has(event.id)));else render();
         restoreExpanded(rows);
         if(req.jumpSerial===jumpSerial && req.locateTarget===jumpTarget && jumpTarget)request={kind:"events",targetId:jumpTarget};
         if(request||queue.length)refresh();
