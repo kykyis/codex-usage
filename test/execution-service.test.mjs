@@ -156,6 +156,14 @@ test("target lookup finds older nested shell and rejects stale or missing target
   const child=await service.read("events",{view:"grouped",parentId:call.id,targetId:shell.id,generation:latest.generation,limit:1},id);
   assert.equal(child.events[0].id,shell.id);
   assert.equal(child.events[0].processBackReferences[0].eventId,call.id);
+  for(const key of ["id","kind","processId","exitCode","hasArguments","processBackReferences"]){
+    assert.deepEqual(child.events[0][key],shell[key],`projection parity: ${key}`);
+  }
+  for(const key of ["id","kind","hasArguments","processReferences"]){
+    assert.deepEqual(target.events[0][key],call[key],`projection parity: ${key}`);
+  }
+  assert.equal(child.events[0].arguments,undefined);
+  assert.equal(child.events[0].output,undefined);
   const reverse=await service.read("events",{view:"grouped",targetId:call.id,generation:latest.generation,limit:1},id);
   assert.equal(reverse.events[0].id,call.id);
   assert.equal((await service.read("events",{targetId:shell.id,limit:1},id)).events[0].id,shell.id);
