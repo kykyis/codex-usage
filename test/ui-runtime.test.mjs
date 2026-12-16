@@ -667,3 +667,17 @@ test("nonadvancing root cursor preserves loaded history",()=>{
  ui.nodes.get("executionOlderBottom").onclick();reply(page("older",null));
  assert.deepEqual(Array.from(ui.nodes.get("executionRows").children,e=>e.dataset.eventId),["recent","older"]);
 });
+
+test("loading child history preserves unrelated root DOM nodes",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const page=events=>({available:true,generation:"g",lineage:"l",events,nextBefore:null});
+ reply(page([{id:"a",kind:"call",group:{childCount:1}},{id:"b",kind:"shell"}]));
+ const root=id=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId===id);
+ const a=root("a"),b=root("b"),summary=a.children[0];
+ a.open=true;a.ontoggle();reply(page([{id:"child",kind:"shell"}]));
+ assert.equal(root("a"),a);assert.equal(root("b"),b);assert.equal(a.children[0],summary);
+ const sort=summary.children[4].children[0];sort.onclick();
+ assert.equal(root("a"),a);assert.equal(root("b"),b);
+ assert.equal(a.children[0],summary);
+});
