@@ -16,6 +16,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   let observedSessions=[];
   let terminalOmitted=null,terminalPollingUnavailable=null;
   let jumpTarget;
+  let closeReferenceMenu;
   let agents=[];
   const blockPreferences=new Map();
   const renderedDetails=new Map();
@@ -35,6 +36,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     const anchor=Array.from(list.children).find(el=>el.dataset.eventId && el.getBoundingClientRect?.().bottom>0);
     const anchorTop=anchor?.getBoundingClientRect?.().top;
     const keepAnchor=anchorTop!=null && (window.scrollY??0)>0;
+    closeReferenceMenu?.();closeReferenceMenu=undefined;
     list.replaceChildren();
     if(observedSessions.length||terminalOmitted>0||terminalPollingUnavailable===true){
       const block=document.createElement("details");
@@ -59,8 +61,8 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         const toggle=document.createElement("button");toggle.type="button";toggle.className="execution-reference-toggle";
         toggle.textContent=label+" ("+links.length+") ▾";toggle.setAttribute("aria-expanded","false");
         const menu=document.createElement("span");menu.className="execution-reference-popup";menu.hidden=true;
-        const close=()=>{menu.hidden=true;toggle.setAttribute("aria-expanded","false");};
-        toggle.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();menu.hidden=!menu.hidden;toggle.setAttribute("aria-expanded",String(!menu.hidden));};
+        const close=()=>{menu.hidden=true;toggle.setAttribute("aria-expanded","false");if(closeReferenceMenu===close)closeReferenceMenu=undefined;};
+        toggle.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();if(!menu.hidden){close();return;}closeReferenceMenu?.();menu.hidden=false;closeReferenceMenu=close;toggle.setAttribute("aria-expanded","true");};
         wrapper.onkeydown=e=>{if(e.key==="Escape"){close();toggle.focus?.();e.stopPropagation?.();}};
         wrapper.onfocusout=e=>{if(!wrapper.contains?.(e.relatedTarget))close();};
         for(const reference of links){
@@ -186,6 +188,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     grouped=$("executionMode").value==="grouped";try{localStorage.setItem("codexUsage.executionMode",grouped?"grouped":"timeline");}catch{}
     reset();request={kind:"events"};refresh();
   };
+  document.addEventListener("click",event=>{if(!event.target?.closest?.(".execution-reference-menu"))closeReferenceMenu?.();});
   $("executionFilter").onchange=render;
   $("executionAgent").onchange=()=>{
     selectAgent($("executionAgent").value);
