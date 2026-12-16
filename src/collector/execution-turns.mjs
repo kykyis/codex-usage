@@ -7,7 +7,9 @@ export function parseTurnBoundary(record,ordinal,threadId){
   if(record?.type!=="event_msg" || !["task_started","task_complete","turn_aborted"].includes(p?.type))return null;
   return {id:String(ordinal),threadId,turnId:id(p.turn_id),rootTurnId:id(p.root_turn_id),
     type:p.type,timestamp:typeof record.timestamp==="string"?record.timestamp:null,
-    durationMs:duration(p.duration_ms)};
+    durationMs:duration(p.duration_ms),ttftMs:duration(p.time_to_first_token_ms),
+    modelContextWindow:Number.isSafeInteger(p.model_context_window)&&p.model_context_window>0?p.model_context_window:null,
+    hasError:p.error!=null};
 }
 export function indexTurns(boundaries){
   const index=new Map();
@@ -26,9 +28,11 @@ export function indexTurns(boundaries){
     const valid=!conflict;
     index.set(k,{threadId:turn.threadId,turnId:turn.turnId,
       start:valid?start:null,end:valid?end:null,
-      status:!valid?"unknown":end?.type==="turn_aborted"?"aborted":end?"completed":start?"running":"unknown",
+      status:!valid?"unknown":end?.type==="turn_aborted"?"aborted":end?.hasError?"failed":end?"completed":start?"running":"unknown",
       durationMs:valid?end?.durationMs??null:null,
       durationSource:valid&&end?.durationMs!=null?"explicit":null,
+      ttftMs:valid?end?.ttftMs??null:null,
+      modelContextWindow:valid?start?.modelContextWindow??null:null,
       conflict:Boolean(conflict)});
   }
   return index;
