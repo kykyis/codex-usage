@@ -30,7 +30,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   let rows=[];
   let observedSessions=[];
   let terminalOmitted=null,terminalPollingUnavailable=null;
-  let jumpTarget, jumpToCell=false, jumpSerial=0;
+  let jumpTarget, jumpToCell=false, jumpSerial=0, jumpRecovery=0;
   let closeReferenceMenu;
   let agents=[];
   const blockPreferences=new Map();
@@ -83,7 +83,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           const jump=document.createElement("button");jump.type="button";jump.textContent=format(reference);
           jump.onclick=e=>{
             e?.preventDefault?.();e?.stopPropagation?.();close();
-            jumpSerial++;jumpToCell=false;jumpTarget=reference.eventId;$("executionFilter").value="all";
+            jumpSerial++;jumpRecovery=0;jumpToCell=false;jumpTarget=reference.eventId;$("executionFilter").value="all";
             request={kind:"events",targetId:reference.eventId};refresh();
           };
           menu.append(jump);
@@ -146,7 +146,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       const title=document.createElement("span");title.textContent=event.kind==="turn"?"Turn · "+event.turnId.slice(-8):event.group?"Code cell":scriptLeaf||event.title==="Grouped tool call"?"Script":eventTitle(event);if(event.kind==="turn")title.title=event.turnId;heading.append(title);const timestamp=document.createElement("span");timestamp.className="execution-timestamp";const date=new Date(event.timestamp);timestamp.textContent=event.timestamp&&Number.isFinite(date.getTime())?String(date.getDate()).padStart(2,"0")+"/"+String(date.getMonth()+1).padStart(2,"0")+"/"+date.getFullYear()+" · "+[date.getHours(),date.getMinutes(),date.getSeconds()].map(v=>String(v).padStart(2,"0")).join(":")+"."+String(date.getMilliseconds()).padStart(3,"0"):"Time unknown";heading.append(timestamp);
       if(event.cellReference){
         const jump=document.createElement("button");jump.type="button";jump.textContent="↗ Code cell";
-        jump.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();jumpSerial++;jumpToCell=true;jumpTarget=event.cellReference;$("executionFilter").value="all";request={kind:"events",targetId:jumpTarget};refresh();};references.append(jump);
+        jump.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();jumpSerial++;jumpRecovery=0;jumpToCell=true;jumpTarget=event.cellReference;$("executionFilter").value="all";request={kind:"events",targetId:jumpTarget};refresh();};references.append(jump);
       }
       const meta=document.createElement("span");meta.className="execution-meta";
       meta.textContent=[event.durationMs!=null?"◷ "+duration(event.durationMs):null,event.kind==="turn"&&event.ttftMs!=null?"TTFT: "+duration(event.ttftMs):null,event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.kind==="shell"&&event.processId!=null?"PID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
@@ -232,7 +232,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     snapshot(){
       const next=request??queue.shift()??{kind:"events"};request=undefined;
       const {kind,locateTarget,...args}=next;
-      return {execution:true,revision,kind,locateTarget,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
+      return {execution:true,revision,kind,locateTarget,jumpSerial,args:kind==="agents"?{}:{...args,...(agentId?{agentId}:{}),
         ...(kind==="events"&&grouped?{view:mode}:{}),...(generation&&(kind==="detail"||args.before!=null||args.parentId||args.targetId)?{generation}:{})}};
     },
     receive(req,message){
@@ -243,7 +243,11 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       if(req.args.parentId&&!req.args.targetId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
       if(!data?.available){
-        if(req.args.targetId||req.locateTarget){if((req.args.targetId??req.locateTarget)!==jumpTarget){if(queue.length)refresh();return;}jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");if(data?.stale){request={kind:"events"};refresh();}else if(queue.length)refresh();return;}
+        if(req.args.targetId||req.locateTarget){
+          if(req.jumpSerial!==jumpSerial||(req.args.targetId??req.locateTarget)!==jumpTarget){if(request||queue.length)refresh();return;}
+          if(data?.stale&&jumpRecovery++===0){queue.length=0;pendingChildren.clear();pendingDetails.clear();request={kind:"events",locateTarget:jumpTarget};refresh();return;}
+          jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");if(data?.stale){request={kind:"events"};refresh();}else if(queue.length)refresh();return;
+        }
         setStatus(data?.stale?"History changed · refresh":"Execution unavailable","error");
         if(data?.stale){
           if(!grouped)reset();
@@ -265,7 +269,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       if(req.kind==="events"){
         if(!req.args.parentId){observedSessions=data.observedSessions??[];terminalOmitted=data.terminalOmitted??null;terminalPollingUnavailable=data.terminalPollingUnavailable??null;}
         if(req.args.targetId){
-          if(req.args.targetId!==jumpTarget)return;
+          if(req.jumpSerial!==jumpSerial||req.args.targetId!==jumpTarget){if(request||queue.length)refresh();return;}
           // Target pages locate the ancestor; extend the loaded suffix without gaps.
           const parent=req.args.parentId;
           const page=parent?childPages.get(parent):{events:rows,before};
@@ -309,7 +313,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           else restoreChildCounts.delete(req.args.parentId);
           render();
           restoreExpanded(page.events);
-          if(req.locateTarget && req.locateTarget===jumpTarget){request={kind:"events",parentId:req.args.parentId,targetId:jumpTarget};refresh();return;}
+          if(req.jumpSerial===jumpSerial && req.locateTarget && req.locateTarget===jumpTarget){request={kind:"events",parentId:req.args.parentId,targetId:jumpTarget};refresh();return;}
           if(queue.length)refresh();return;
         }
         if(grouped&&generation!==data.generation){
@@ -337,7 +341,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         else restoreRootCount=0;
         render();
         restoreExpanded(rows);
-        if(req.locateTarget===jumpTarget && jumpTarget)request={kind:"events",targetId:jumpTarget};
+        if(req.jumpSerial===jumpSerial && req.locateTarget===jumpTarget && jumpTarget)request={kind:"events",targetId:jumpTarget};
         if(request||queue.length)refresh();
         return;
       }
