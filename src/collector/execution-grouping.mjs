@@ -1,6 +1,6 @@
 // Pure projection of recorded events. Never infer across threads.
 const key = (thread, id) => JSON.stringify([thread, id]);
-const name = event => event.toolName?.split(".").at(-1);
+import { codeModeOperation as name } from "./tool-catalog.mjs";
 const time = event => Date.parse(event.timestamp);
 const valid = Number.isFinite;
 const terminal = state => ["completed","failed","terminated","cancelled","timed out"].includes(state);
