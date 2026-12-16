@@ -456,7 +456,7 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   assert.equal(row("cell").children[0].children[0].children.at(-1).textContent,"2 references");
   assert.match(row("shell").children[0].children[1].textContent,/Process ID: 45688 · Exit code: 0/);
   assert.doesNotMatch(row("shell").children[0].children[1].textContent,/Relation/);
-  const forward=row("cell").children.at(-1).children[0].children[0].children.at(-1).children[0];
+  const forward=row("cell").children.at(-1).children[0].children[0].children[0].children.at(-1).children[0];
   const reverse=row("shell").children[0].children[0].children.at(-1).children[0];
   assert.match(forward.children[0].textContent,/Outgoing \(2\)/);
   assert.match(reverse.children[0].textContent,/Incoming \(1\)/);
@@ -483,4 +483,20 @@ test("execution responses update shared footer and switching restores usage stat
  assert.equal(ui.nodes.get("status").textContent,"Partial history");
  ui.nodes.get("usageTab").onclick();reply(data);
  assert.notEqual(ui.nodes.get("status").textContent,"Partial history");
+});
+
+test("reverse navigation opens the exact grouped script leaf",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const cell={id:"cell",kind:"call",title:"Grouped tool call",group:{childCount:0,referenceCount:1}};
+ const shell={id:"shell",kind:"shell",processBackReferences:[{eventId:"cell"}]};
+ reply({available:true,generation:"g",lineage:"l",events:[cell,shell],nextBefore:null});
+ const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
+ const menu=row("shell").children[0].children[0].children.at(-1).children[0];
+ menu.children[0].onclick();menu.children[1].children[0].onclick();
+ reply({available:true,generation:"g",lineage:"l",events:[cell],nextBefore:null});
+ assert.equal(row("cell").open,true);
+ const script=row("cell").children.at(-1).children[0];
+ assert.equal(script.dataset.scriptId,"cell");assert.equal(script.open,true);
+ assert.equal(ui.messages.at(-1).params.arguments.eventId,"cell");
 });
