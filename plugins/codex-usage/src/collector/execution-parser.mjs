@@ -1,3 +1,4 @@
+import { codeModeOperation } from "../shared/tool-catalog.mjs";
 // Normalize observable rollout events; grouping is a separate projection.
 const str = value => typeof value === "string" ? value : null;
 const turnId = value => typeof value === "string" && value.trim() === value && value.length > 0 ? value : null;
@@ -70,10 +71,10 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       }
       const args = safeArguments(raw);
       if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) args.message = "[unavailable]";
-      event = { kind: "call", title: p.name === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
-        toolName: str(p.name), callId: str(p.call_id), arguments: agentMessage && (!object(args) || Array.isArray(args)) ? null : args,
+      event = { kind: "call", title: codeModeOperation({kind:"call",toolName:p.name,toolNamespace:p.namespace}) === "exec" ? "Grouped tool call" : str(p.name) ?? "Tool call",
+        toolName: str(p.name), toolNamespace: str(p.namespace), toolSource: p.type, callId: str(p.call_id), arguments: agentMessage && (!object(args) || Array.isArray(args)) ? null : args,
         status: str(p.status) };
-      if (str(p.name)?.split(".").at(-1) === "wait") {
+      if (codeModeOperation(event) === "wait") {
         let waitArgs = raw;
         if (typeof waitArgs === "string") { try { waitArgs = JSON.parse(waitArgs); } catch { waitArgs = null; } }
         event.waitCellId = str(waitArgs?.cell_id);
@@ -91,7 +92,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       durationMs: start !== null && end !== null && end >= start ? end - start : null,
       status: str(item.status), itemId: str(item.id) };
     if (item.type === "McpToolCall") {
-      event = { ...timing, kind: "mcp", title: [item.server, item.tool].filter(x => typeof x === "string").join(" / ") || "MCP tool",
+      event = { ...timing, kind: "mcp", toolServer: str(item.server), toolName: str(item.tool), toolSource: "McpToolCall", title: [item.server, item.tool].filter(x => typeof x === "string").join(" / ") || "MCP tool",
         arguments: safeArguments(item.arguments), output: outputText(item.result) };
       if(event.output===null && object(item.result?.structuredContent)) {
         event.output=JSON.stringify(safeArguments(item.result.structuredContent));
@@ -116,7 +117,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
       event={...timing,kind:"web",title:Object.hasOwn(titles,name)?titles[name]:"Web operation",arguments:args,
         output:Array.isArray(item.results)?JSON.stringify(safeArguments(item.results)):null,outputFormat:"json"};
     } else if (item.type === "CollabAgentToolCall") {
-      event={...timing,kind:"agent_operation",title:item.tool==="wait"?"Wait for agents":"Agent operation",
+      event={...timing,kind:"agent_operation",toolName:str(item.tool),toolSource:"CollabAgentToolCall",title:item.tool==="wait"?"Wait for agents":"Agent operation",
         arguments:{tool:str(item.tool),senderThreadId:str(item.sender_thread_id),
           receiverThreadIds:Array.isArray(item.receiver_thread_ids)?item.receiver_thread_ids.filter(x=>typeof x==="string"):[],
           agentStates:object(item.agents_states)?Object.fromEntries(Object.entries(item.agents_states).map(([id,state])=>[id,typeof state==="string"?state:"[unavailable]"])):null}};
