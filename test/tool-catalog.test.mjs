@@ -68,3 +68,27 @@ test("explicit legacy Code Mode identifiers retain classification",async()=>{
     assert.equal(codeModeOperation(call("functions."+name,"mcp__custom")),null);
   }
 });
+
+test("SVG icons distinguish providers and preserve unknown fallback",async()=>{
+  const {eventIcon}=await import("../src/ui/execution-format.mjs");
+  const previous=globalThis.document;
+  const element=()=>({style:{},attributes:{},children:[],setAttribute(k,v){this.attributes[k]=v;},append(child){this.children.push(child);}});
+  globalThis.document={createElement:element,createElementNS:element};
+  try{
+    const path=event=>eventIcon(event).children[0].children[0].attributes.d;
+    const providers=["github","writing_style","plugin_management","codex_app","context7","jetbrains","cua_repl","usage"];
+    const icons=providers.map(toolServer=>path({kind:"mcp",toolServer,toolName:"method"}));
+    assert.equal(new Set(icons).size,providers.length);
+    const plug=path({kind:"mcp",toolServer:"future",toolName:"method"});
+    assert.ok(!icons.includes(plug));
+    const unknown=path(call("future_method"));
+    assert.equal(path(call("send_message","custom")),unknown);
+    assert.equal(path(call("send_message","mcp__future")),plug);
+    assert.notEqual(path(call("send_message","collaboration")),unknown);
+    assert.equal(path({kind:"mcp",toolServer:"codex_apps",toolName:"github.fetch_file"}),icons[0]);
+    assert.notEqual(path(call("spawn_agent","collaboration")),path(call("wait_agent","collaboration")));
+  }finally{
+    if(previous===undefined)delete globalThis.document;
+    else globalThis.document=previous;
+  }
+});
