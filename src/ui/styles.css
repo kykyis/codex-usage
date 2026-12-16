@@ -177,3 +177,34 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionView .execution-reference-popup button { display:block; width:100%; text-align:start; white-space:normal; color:#60a5fa; border:0; border-radius:3px; background:transparent; box-shadow:none; font-size:11px; line-height:16px; padding:3px 6px; min-height:22px; box-sizing:border-box; }
 #executionView .execution-reference-popup button:hover { background:var(--tooltip-bg); }
 .execution-diagnostics { color:var(--muted); font-size:11px; margin:8px 0; overflow-wrap:anywhere; }
+
+/* RC11: stable trailing columns, independent of nesting and missing values. */
+#executionRows .execution-card-grid {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) 112px 86px 114px;
+  align-items:center; gap:6px; min-width:0;
+}
+#executionRows .execution-card-grid .execution-heading {
+  display:grid; grid-template-columns:12px 15px minmax(0,1fr); gap:3px 5px;
+}
+#executionRows .execution-timestamp {
+  grid-column:3; font-size:10px; font-weight:400; color:var(--muted);
+  font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+#executionRows .execution-card-grid .execution-meta { margin:0; text-align:end; }
+.execution-card-references,.execution-card-sort { display:flex; flex-wrap:wrap; justify-content:center; min-width:0; gap:3px; }
+.execution-card-status { text-align:center; font-size:11px; overflow-wrap:anywhere; }
+.execution-card-status[data-state=completed] { color:#34d399; }
+.execution-card-status[data-state=failed],.execution-card-status[data-state=aborted] { color:#f87171; }
+.execution-card-status[data-state=running] { color:#60a5fa; }
+#executionView .execution-child-order { font-size:11px; padding:4px; }
+#executionRows .execution-reference-count,#executionRows .execution-navigation { margin:0; }
+#executionRows .execution-children { margin-right:-9px; }
+@media (max-width:760px) {
+  #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) 100px 72px 106px; }
+  #executionRows .execution-card-grid .execution-heading { grid-column:1/-1; }
+  #executionRows .execution-card-grid .execution-meta { text-align:start; }
+}
+@media (max-width:400px) {
+  #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) 72px 106px; }
+  #executionRows .execution-card-grid .execution-meta { grid-column:1/-1; }
+}
