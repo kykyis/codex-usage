@@ -1,3 +1,4 @@
+import { classifyTool, isAgentOperation } from "../collector/tool-catalog.mjs";
 import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
 import { processNavigation } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
@@ -56,7 +57,7 @@ const hasArguments=value=>value!=null && (typeof value!=="string" || value.lengt
 
 function childKinds(events){
   return [...new Set(events.flatMap(child=>child.kind==="call"&&
-    ["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))
+    isAgentOperation(child)
     ?["call","agent_operation"]:[child.kind]))];
 }
 
@@ -254,7 +255,7 @@ export function createExecutionService({home, discover = discoverSessions, state
           let end = Math.min(start+limit,text.length);
           if (end < text.length && /[\uD800-\uDBFF]/.test(text[end-1])) end--;
           if (start > text.length) return {available:false};
-          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(["agent_operation","call"].includes(event.kind)?{agentTargets:[...new Set(event.kind==="agent_operation"?event.arguments?.receiverThreadIds??[]:["followup_task","send_message"].includes(event.toolName?.split(".").at(-1))?[event.arguments?.target]:[])].map(target=>event.kind==="agent_operation"?(allowed.has(target)&&files.has(target)?target:null):resolveAgentTarget(target,allowed,files,agentPaths)).filter(Boolean)}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
+          return {available:true, generation:snapshot.generation, event:{id:event.id, ...(references?{processReferences:references}:{}), ...(event.kind==="agent"?{agentThreadId:event.arguments?.agentThreadId,agentPath:event.arguments?.agentPath}:{}), ...(["agent_operation","call"].includes(event.kind)?{agentTargets:[...new Set(event.kind==="agent_operation"?event.arguments?.receiverThreadIds??[]:isAgentOperation(event)&&["followup_task","send_message"].includes(classifyTool(event).identity)?[event.arguments?.target]:[])].map(target=>event.kind==="agent_operation"?(allowed.has(target)&&files.has(target)?target:null):resolveAgentTarget(target,allowed,files,agentPaths)).filter(Boolean)}:{}), text:text.slice(start,end), argumentLength:argumentText.length, outputStart:argumentText.length+(argumentText && output != null ? 2 : 0), argumentFormat:typeof event.arguments==="string"?"text":"json", hasOutput:output!=null, stdoutLength:event.stdoutLength, stderrLength:event.stderrLength},
             nextOffset:end<text.length?end:null};
         }
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
