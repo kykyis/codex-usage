@@ -503,3 +503,28 @@ test("reverse navigation opens the exact grouped script leaf",()=>{
  assert.equal(script.dataset.scriptId,"cell");assert.equal(script.open,true);
  assert.equal(ui.messages.at(-1).params.arguments.eventId,"cell");
 });
+
+test("By turn persists mode and traverses both ancestors without synthetic script",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();
+ reply({available:true,agents:[{id:"root",role:"Root"}]});
+ reply({available:true,generation:"g",lineage:"l",events:[],nextBefore:null});
+ const mode=ui.nodes.get("executionMode");mode.value="turn";mode.onchange();
+ assert.equal(ui.storage.get("codexUsage.executionMode"),"turn");
+ assert.equal(ui.messages.at(-1).params.arguments.view,"turn");
+ const turn={id:"turn-1",kind:"turn",turnId:"1234567890",status:"completed",group:{childCount:1}};
+ const shell={id:"shell",kind:"shell",cellReference:"cell"};
+ const cell={id:"cell",kind:"call",title:"Grouped tool call",group:{childCount:1}};
+ const page=(events,extra={})=>({available:true,generation:"g",lineage:"l",events,nextBefore:null,...extra});
+ reply(page([turn,shell]));
+ const row=id=>ui.nodes.get("executionRows").children.find(el=>el.dataset.eventId===id);
+ assert.equal(row("turn-1").children.at(-1).children.some(e=>e.dataset?.scriptId),false);
+ const jump=row("shell").children[0].children[0].children.find(e=>e.textContent==="↗ Code cell");
+ jump.onclick();
+ assert.equal(ui.messages.at(-1).params.arguments.targetId,"cell");
+ reply(page([turn],{targetParent:"turn-1"}));
+ assert.equal(ui.messages.at(-1).params.arguments.parentId,"turn-1");
+ reply(page([cell]));
+ assert.equal(row("turn-1").open,true);
+ assert.equal(ui.messages.at(-1).params.arguments.eventId,"cell");
+});
