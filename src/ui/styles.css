@@ -205,8 +205,9 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionRows .execution-timestamp { text-align:start; }
 #executionRows .execution-navigation { justify-content:flex-end; }
 
-/* Use intrinsic column widths; wrap only when the actual card is compact. */
-#executionRows details, #executionRows .execution-empty { container-type:inline-size; box-sizing:border-box; max-width:100%; }
+/* Switch all history cards together; allow for nested indentation in breakpoints. */
+#executionRows { container:execution-history / inline-size; }
+#executionRows details, #executionRows .execution-empty { box-sizing:border-box; max-width:100%; }
 #executionRows .execution-card-grid { grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr) max-content max-content; grid-template-areas:"heading meta refs status"; gap:4px 10px; }
 #executionRows .execution-card-grid > * { min-width:0; }
 #executionRows .execution-card-grid .execution-heading { grid-area:heading; }
@@ -226,10 +227,10 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionRows .execution-container-toolbar .execution-child-order { flex:0 1 132px; margin-inline-start:auto; }
 #executionRows .execution-children > button { align-self:flex-start; }
 #executionRows details:not([open]) > .execution-container-toolbar { display:none; }
-@container (max-width:519px) {
+@container execution-history (max-width:559px) {
   #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) max-content; grid-template-areas:"heading status" "meta refs"; gap:4px 8px; }
 }
-@container (max-width:339px) {
+@container execution-history (max-width:379px) {
   #executionRows .execution-card-grid { grid-template-areas:"heading status" "meta meta" "refs refs"; }
   #executionRows .execution-card-references { justify-content:flex-start; }
   #executionRows .execution-children, #executionRows .execution-container-toolbar { margin-left:3px; }
