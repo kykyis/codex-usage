@@ -48,7 +48,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   const detailRenderers=new Map();
   const childRenderers=new Map();
   const childReorders=new Map();
-  let appendRootPage, reorderRoot;
+  let appendRootPage, reorderRoot, reconcileRoot;
   function render() {
     detailRenderers.clear();childRenderers.clear();childReorders.clear();
     const list=$("executionRows");
@@ -236,6 +236,22 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       $("executionOlder").hidden=before==null||newestFirst;
       $("executionOlderBottom").hidden=before==null||!newestFirst;
     };
+    reconcileRoot=(previous)=>{
+      const old=new Map(previous.map(event=>[event.id,event]));
+      const nodes=new Map(Array.from(list.children).filter(node=>node.dataset?.eventId).map(node=>[node.dataset.eventId,node]));
+      const fragment=document.createDocumentFragment?.();
+      if(!fragment||!list.insertBefore){render();return;}
+      const wanted=new Set(rows.map(event=>event.id));
+      for(const [id,node] of nodes)if(!wanted.has(id)){if(node.remove)node.remove();else list.children.splice(list.children.indexOf(node),1);}
+      for(const event of newestFirst?[...rows].reverse():rows){
+        let node=nodes.get(event.id);
+        if(node&&JSON.stringify(old.get(event.id))!==JSON.stringify(event)){if(node.remove)node.remove();else list.children.splice(list.children.indexOf(node),1);node=undefined;}
+        if(!node){renderEvent(event,fragment);node=fragment.children[0];}
+        if(node)list.insertBefore(node,null);
+      }
+      $("executionOlder").hidden=before==null||newestFirst;
+      $("executionOlderBottom").hidden=before==null||!newestFirst;
+    };
     reorderRoot=()=>{
       const nodes=Array.from(list.children).filter(node=>node.dataset.eventId);
       if(!list.insertBefore){render();return;}
@@ -382,8 +398,10 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           childPages.clear();pendingChildren.clear();sourceLineage=data.sourceLineage;
         }
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
-        else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && rows.at(-1)?.id===data.events.at(-1)?.id){if(queue.length)refresh();return;}
+        else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && data.events.every(event=>rows.some(old=>old.id===event.id&&JSON.stringify(old)===JSON.stringify(event)))&&!observedSessions.length){if(request||queue.length)refresh();return;}
         const sameLineage=lineage && lineage===data.lineage;
+        const previousRows=rows;
+        const canReconcile=!!sameLineage&&generation===data.generation&&req.args.before==null&&!req.locateTarget&&!observedSessions.length&&terminalOmitted==null&&terminalPollingUnavailable==null;
         const incremental=req.args.before!=null&&generation===data.generation&&appendRootPage;
         const previousIds=incremental?new Set(rows.map(event=>event.id)):null;
         generation=data.generation;lineage=data.lineage;
@@ -399,7 +417,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         if(data.total==null)before=data.nextBefore;
         if(grouped&&before!=null&&rows.length<restoreRootCount){request={kind:"events",before};}
         else restoreRootCount=0;
-        if(incremental)appendRootPage(rows.filter(event=>!previousIds.has(event.id)));else render();
+        if(incremental)appendRootPage(rows.filter(event=>!previousIds.has(event.id)));else if(canReconcile&&reconcileRoot)reconcileRoot(previousRows);else render();
         restoreExpanded(rows);
         if(req.jumpSerial===jumpSerial && req.locateTarget===jumpTarget && jumpTarget)request={kind:"events",targetId:jumpTarget};
         if(request||queue.length)refresh();
