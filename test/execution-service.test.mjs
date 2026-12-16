@@ -291,3 +291,26 @@ test("turn projection pages and navigates both ancestor levels",async()=>{
   assert.equal((await service.read("events",{view:"grouped"},id)).total,1);
  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("turn lifecycle-only append updates header and preserves source lineage",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-turn-append-"));
+ const id="00000000-0000-0000-0000-000000000001";
+ const path=join(root,"rollout-"+id+".jsonl");
+ const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ try{
+  await writeFile(path,[{type:"session_meta",payload:{id}},
+   {type:"event_msg",timestamp:"2026-01-01T00:00:00Z",payload:{type:"task_started",turn_id:"t"}},
+   {type:"response_item",timestamp:"2026-01-01T00:00:01Z",payload:{type:"custom_tool_call",name:"exec",call_id:"c",input:"text('ok')",internal_chat_message_metadata_passthrough:{turn_id:"t"}}}].map(JSON.stringify).join("\n")+"\n");
+  const first=await service.read("events",{view:"turn"},id);
+  assert.equal(first.events[0].status,"running");
+  await appendFile(path,JSON.stringify({type:"event_msg",timestamp:"2026-01-01T00:00:02Z",payload:{type:"task_complete",turn_id:"t",duration_ms:2000}})+"\n");
+  const next=await service.read("events",{view:"turn"},id);
+  assert.equal(next.events[0].id,first.events[0].id);
+  assert.equal(next.events[0].status,"completed");
+  assert.equal(next.events[0].durationMs,2000);
+  assert.equal(next.sourceLineage,first.sourceLineage);
+  assert.notEqual(next.generation,first.generation);
+  assert.equal(next.events[0].group.childCount,first.events[0].group.childCount);
+  assert.equal((await service.read("events",{view:"turn",parentId:first.events[0].id,generation:first.generation},id)).stale,true);
+ }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
