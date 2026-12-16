@@ -47,9 +47,10 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   }
   const detailRenderers=new Map();
   const childRenderers=new Map();
+  const childReorders=new Map();
   let appendRootPage, reorderRoot;
   function render() {
-    detailRenderers.clear();childRenderers.clear();
+    detailRenderers.clear();childRenderers.clear();childReorders.clear();
     const list=$("executionRows");
     const scrollTop=list.scrollTop;
     const anchor=Array.from(list.children).find(el=>el.dataset.eventId && el.getBoundingClientRect?.().bottom>0);
@@ -168,7 +169,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       if(event.group){
         const sort=document.createElement("button");sort.type="button";sort.className="execution-child-order";
         sort.textContent=childNewest(event)?"↓ Newest first":"↑ Oldest first";
-        sort.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();const next=!childNewest(event);childOrders.set(event.id,next);try{localStorage.setItem("codexUsage.executionOrder."+(event.kind==="turn"?"turn":"cell"),next?"newest":"oldest");}catch{}sort.textContent=next?"↓ Newest first":"↑ Oldest first";childRenderers.get(event.id)?.();};
+        sort.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();const next=!childNewest(event);childOrders.set(event.id,next);try{localStorage.setItem("codexUsage.executionOrder."+(event.kind==="turn"?"turn":"cell"),next?"newest":"oldest");}catch{}sort.textContent=next?"↓ Newest first":"↑ Oldest first";childReorders.get(event.id)?.();};
         sorting.append(sort);
       }
       row.append(summary);
@@ -193,6 +194,19 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         if(more&&newest)children.append(more);
         };
         childRenderers.set(event.id,update);update();
+        childReorders.set(event.id,()=>{
+          if(!children.insertBefore){update();return;}
+          const nodes=Array.from(children.children);
+          const script=nodes.find(node=>node.dataset?.scriptId);
+          const more=nodes.find(node=>node.textContent==="Load older events"&&!node.dataset?.eventId);
+          const byId=new Map(nodes.filter(node=>node.dataset?.eventId).map(node=>[node.dataset.eventId,node]));
+          const newest=childNewest(event);
+          const events=childPages.get(event.id)?.events??[];
+          if(script)children.insertBefore(script,null);
+          if(more&&!newest)children.insertBefore(more,null);
+          for(const child of newest?[...events].reverse():events){const node=byId.get(child.id);if(node)children.insertBefore(node,null);}
+          if(more&&newest)children.insertBefore(more,null);
+        });
         row.append(children);
       }
       row.open=expanded.has(expansionKey);
