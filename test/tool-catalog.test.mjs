@@ -34,3 +34,19 @@ test("parser preserves MCP server and method separately",()=>{
   assert.equal(event.toolName,"github.fetch_file");
   assert.equal(event.title,"codex_apps / github.fetch_file");
 });
+
+test("external exec and wait never establish Code Mode identity",async()=>{
+  const {codeModeOperation}=await import("../src/collector/tool-catalog.mjs");
+  const {groupExecution}=await import("../src/collector/execution-grouping.mjs");
+  for(const name of ["exec","wait"]){
+    assert.equal(codeModeOperation(call(name)),name);
+    assert.equal(codeModeOperation(call(name,"mcp__custom")),null);
+    assert.equal(codeModeOperation(call("custom."+name)),null);
+  }
+  const parse=(name,namespace,id,args)=>parseExecutionRecord({type:"response_item",payload:{type:"function_call",name,namespace,call_id:String(id),arguments:JSON.stringify(args)}},id,"thread");
+  const externalExec=parse("exec","mcp__custom",1,{});
+  const externalWait=parse("wait","mcp__custom",2,{cell_id:"cell"});
+  assert.notEqual(externalExec.title,"Grouped tool call");
+  assert.equal(externalWait.waitCellId,undefined);
+  assert.equal(groupExecution([externalExec,externalWait]).groups.length,0);
+});
