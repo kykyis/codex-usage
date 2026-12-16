@@ -469,3 +469,18 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   assert.equal(ui.messages.at(-1).params.name,"execution_events");
   assert.equal(ui.messages.at(-1).params.arguments.targetId,"shell");
 });
+
+test("execution responses update shared footer and switching restores usage status",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);
+ ui.nodes.get("executionTab").onclick();
+ reply({available:true,agents:[{id:"root",role:"Root"}]});
+ reply({available:true,generation:"g",lineage:"l",events:[],nextBefore:null});
+ assert.equal(ui.nodes.get("status").textContent,"Local history");
+ ui.nodes.get("executionRefresh").onclick();
+ assert.equal(ui.nodes.get("status").textContent,"Refreshing…");
+ reply({available:true,generation:"g",lineage:"l",events:[],nextBefore:null,gaps:true});
+ assert.equal(ui.nodes.get("status").textContent,"Partial history");
+ ui.nodes.get("usageTab").onclick();reply(data);
+ assert.notEqual(ui.nodes.get("status").textContent,"Partial history");
+});
