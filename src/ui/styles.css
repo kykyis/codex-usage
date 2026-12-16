@@ -208,27 +208,27 @@ details[open] .execution-heading::before { content:"⌄"; }
 /* Switch all history cards together; allow for nested indentation in breakpoints. */
 #executionRows { container:execution-history / inline-size; }
 #executionRows details, #executionRows .execution-empty { box-sizing:border-box; max-width:100%; }
-#executionRows .execution-card-grid { grid-template-columns:minmax(0, 1fr) minmax(0, 1.4fr) max-content max-content; grid-template-areas:"heading meta refs status"; gap:4px 10px; }
+#executionRows .execution-card-grid { grid-template-columns:minmax(0, 34fr) minmax(0, 46fr) minmax(0, 10fr) minmax(76px, 10fr); grid-template-areas:"heading meta refs status"; gap:4px 10px; }
 #executionRows .execution-card-grid > * { min-width:0; }
 #executionRows .execution-card-grid .execution-heading { grid-area:heading; }
 #executionRows .execution-card-grid .execution-meta { grid-area:meta; }
 #executionRows .execution-card-references { grid-area:refs; }
 #executionRows .execution-card-status { grid-area:status; }
-#executionRows .execution-children { margin:8px 0 0 8px; padding:0; display:flex; flex-direction:column; gap:8px; min-width:0; }
+#executionRows .execution-children { margin:6px 0 0 8px; padding:0; display:flex; flex-direction:column; gap:6px; min-width:0; }
 #executionRows .execution-children > details, #executionRows .execution-children > .execution-empty { margin:0; }
 #executionRows details > button { width:100%; box-sizing:border-box; margin:4px 0; white-space:normal; }
 #executionOlder, #executionOlderBottom { margin:10px 0; }
 #executionRows .execution-navigation, #executionRows .execution-reference-menu { max-width:100%; min-width:0; }
 #executionView .execution-reference-toggle { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
 #executionRows .execution-timestamp { overflow-wrap:normal; }
-#executionRows .execution-container-toolbar { display:flex; align-items:center; justify-content:space-between; gap:8px; margin:8px 0 0 8px; min-height:30px; }
+#executionRows .execution-container-toolbar { display:flex; align-items:center; justify-content:space-between; gap:6px; margin:6px 0 0 8px; min-height:30px; }
 #executionRows .execution-toolbar-pagination { flex:1 1 0; min-width:0; }
 #executionView .execution-container-toolbar button, #executionView .execution-children > button { box-sizing:border-box; font-size:11px; line-height:16px; height:30px; width:132px; max-width:100%; padding:4px 6px; margin:0; white-space:normal; }
 #executionRows .execution-container-toolbar .execution-child-order { flex:0 1 132px; margin-inline-start:auto; }
 #executionRows .execution-children > button { align-self:flex-start; }
 #executionRows details:not([open]) > .execution-container-toolbar { display:none; }
 @container execution-history (max-width:559px) {
-  #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) max-content; grid-template-areas:"heading status" "meta refs"; gap:4px 8px; }
+  #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) 76px; grid-template-areas:"heading status" "meta refs"; gap:4px 8px; }
 }
 @container execution-history (max-width:379px) {
   #executionRows .execution-card-grid { grid-template-areas:"heading status" "meta meta" "refs refs"; }
@@ -238,4 +238,13 @@ details[open] .execution-heading::before { content:"⌄"; }
   #executionRows .execution-container-toolbar button { height:36px; }
   #executionRows .execution-container-toolbar { min-height:36px; }
 }
-#executionRows .execution-card-references:empty, #executionRows .execution-meta:empty { display:none; }
+#executionRows .execution-card-references:empty, #executionRows .execution-meta:empty { visibility:hidden; }
+@container execution-history (max-width:559px) {
+  #executionRows .execution-card-grid .execution-meta { padding-inline-start:37px; }
+}
+#executionRows .execution-card-status { white-space:nowrap; }
+#executionRows .execution-children > button { flex-shrink:0; }
+@container execution-history (max-width:379px) {
+  #executionView .execution-children > button { height:36px; }
+  #executionRows .execution-card-grid .execution-meta { padding-inline-start:0; }
+}
