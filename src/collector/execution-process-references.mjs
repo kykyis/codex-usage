@@ -1,3 +1,4 @@
+import { codeModeOperation } from "./tool-catalog.mjs";
 // Static evidence only. Unsupported JavaScript is deliberately ignored.
 import { processId } from "./execution-parser.mjs";
 
@@ -48,7 +49,7 @@ export function processReferences(events) {
     shells.set(k,shells.has(k)?null:event);
   }
   for(const event of events){
-    if(event.kind!=="call"||event.toolName?.split(".").at(-1)!=="exec")continue;
+    if(event.kind!=="call"||codeModeOperation(event)!=="exec")continue;
     const links=staticProcessIds(event.arguments).flatMap(id=>{
       const target=shells.get(key(event.threadId,id));
       return target?[{processId:id,eventId:target.id,provenance:"static_literal"}]:[];
@@ -69,7 +70,7 @@ export function processNavigation(events) {
     counts.set(k,(counts.get(k)??0)+1);
   }
   for(const event of events){
-    if(event.kind!=="call"||event.toolName?.split(".").at(-1)!=="exec")continue;
+    if(event.kind!=="call"||codeModeOperation(event)!=="exec")continue;
     const references=links.get(event.id)??[];
     const ids=staticProcessIds(event.arguments);
     const notes=ids.filter(id=>!references.some(ref=>ref.processId===id)).map(id=>
