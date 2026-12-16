@@ -1,0 +1,20 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {projectTurns} from "../src/collector/execution-turn-projection.mjs";
+const boundary=(turnId,id)=>({threadId:"a",turnId,id:String(id),type:"task_started"});
+const event=(id,turnId)=>({id:String(id),threadId:"a",turnId,kind:"shell"});
+test("cross-turn cell membership becomes a reference without moving or duplicating events",()=>{
+  const events=[event(3,"first"),event(4,"first"),event(5,"second"),event(6,undefined)];
+  const relations=new Map(["4","5","6"].map(id=>[id,{parentId:"3"}]));
+  const projection=projectTurns(events,[boundary("first",1),boundary("second",2)],relations);
+  const first='turn:["a","first"]',second='turn:["a","second"]';
+  assert.equal(projection.parents.get("3"),first);
+  assert.equal(projection.parents.get("4"),"3");
+  assert.equal(projection.parents.get("5"),second);
+  assert.equal(projection.parents.has("6"),false);
+  assert.equal(projection.cellReferences.get("5"),"3");
+  assert.equal(projection.cellReferences.get("6"),"3");
+  assert.equal(relations.get("5").parentId,"3");
+  const placed=[...projection.roots,...[...projection.children.values()].flat()].filter(e=>e.kind!=="turn");
+  assert.deepEqual(placed.map(e=>e.id).sort(),events.map(e=>e.id).sort());
+});
