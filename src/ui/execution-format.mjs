@@ -1,4 +1,4 @@
-import { classifyTool } from "../collector/tool-catalog.mjs";
+import { classifyTool } from "../shared/tool-catalog.mjs";
 const providerIcons=new Map(Object.entries({
   "GitHub":"M9 19v-3c-4 1-4-2-6-2 M15 19v-3c0-1-.3-2-1-2 4-.5 5-2 5-5 0-1-.4-2-1-3 .2-1 .2-2 0-3-2 0-3 1-4 1a12 12 0 0 0-4 0C9 4 8 3 6 3c-.2 1-.2 2 0 3-1 1-1 2-1 3 0 3 1 4.5 5 5-.7 0-1 1-1 2",
   "Codex App":"M4 5h16v14H4z M4 9h16 M8 13l2 2-2 2 M13 17h4",
