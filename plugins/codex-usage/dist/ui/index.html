@@ -137,7 +137,8 @@ details[open] .execution-heading::before { content:"⌄"; }
 .execution-code .row { flex-wrap:wrap; }
 
 #executionOlderBottom { width:100%; margin-top:8px; }
-#executionOrder { flex-shrink:0; font:inherit; }
+#executionOrder { flex:0 1 auto; width:auto; min-width:0; max-width:55%; font:inherit; }
+#executionView #status, #executionStatus { white-space:nowrap; overflow-wrap:normal; flex:1 0 auto; }
 
 .syntax-string { color:#15803d; }
 .syntax-keyword { color:#7e22ce; }
@@ -195,9 +196,9 @@ details[open] .execution-heading::before { content:"⌄"; }
   grid-column:3; font-size:10px; font-weight:400; color:var(--muted);
   font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
 }
-#executionRows .execution-card-grid .execution-meta { margin:0; text-align:end; }
-.execution-card-references,.execution-card-sort { display:flex; flex-wrap:wrap; justify-content:center; min-width:0; gap:3px; }
-.execution-card-status { text-align:center; font-size:11px; overflow-wrap:anywhere; }
+#executionRows .execution-card-grid .execution-meta { margin:0; text-align:start; display:flex; flex-wrap:wrap; gap:3px 6px; align-items:center; justify-content:flex-start; }
+.execution-card-references,.execution-card-sort { display:flex; flex-wrap:wrap; justify-content:flex-end; min-width:0; gap:3px; }
+.execution-card-status { text-align:end; font-size:11px; overflow-wrap:anywhere; }
 .execution-card-status[data-state=completed] { color:#34d399; }
 .execution-card-status[data-state=failed],.execution-card-status[data-state=aborted] { color:#f87171; }
 .execution-card-status[data-state=running] { color:#60a5fa; }
@@ -213,6 +214,11 @@ details[open] .execution-heading::before { content:"⌄"; }
   #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) 72px 106px; }
   #executionRows .execution-card-grid .execution-meta { grid-column:1/-1; }
 }
+
+#executionRows .execution-attribute { white-space:nowrap; overflow-wrap:normal; max-width:100%; }
+#executionRows details:not([open]) > summary .execution-child-order { visibility:hidden; }
+#executionRows .execution-timestamp { text-align:start; }
+#executionRows .execution-navigation { justify-content:flex-end; }
 </style>
 <div class="row header">
 <nav class="execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
@@ -269,7 +275,7 @@ details[open] .execution-heading::before { content:"⌄"; }
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="1.3.0-rc.11">v1.3.0-rc.11</small></span>
+<small id="version" data-version="1.3.0-rc.12">v1.3.0-rc.12</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script>
 (() => {
@@ -1143,6 +1149,10 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
     const pendingChildren = new Set();
     let restoreRootCount = 0;
     let pendingRootBefore;
+    function sameEvents(incoming, current) {
+        const byId = new Map(current.map(event => [event.id, event]));
+        return incoming.every(event => JSON.stringify(byId.get(event.id)) === JSON.stringify(event));
+    }
     function mergePages(older, newer) {
         const seen = new Set();
         return [...older, ...newer].filter(event => { if (seen.has(event.id))
@@ -1197,7 +1207,14 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
         revision++;
         render();
     }
+    const detailRenderers = new Map();
+    const childRenderers = new Map();
+    const childReorders = new Map();
+    let appendRootPage, reorderRoot, reconcileRoot;
     function render() {
+        detailRenderers.clear();
+        childRenderers.clear();
+        childReorders.clear();
         const list = (0, dom_mjs_1.$)("executionRows");
         const scrollTop = list.scrollTop;
         const anchor = Array.from(list.children).find(el => el.dataset.eventId && el.getBoundingClientRect?.().bottom > 0);
@@ -1379,7 +1396,13 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
             }
             const meta = document.createElement("span");
             meta.className = "execution-meta";
-            meta.textContent = [event.durationMs != null ? "◷ " + (0, execution_format_mjs_1.duration)(event.durationMs) : null, event.kind === "turn" && event.ttftMs != null ? "TTFT: " + (0, execution_format_mjs_1.duration)(event.ttftMs) : null, event.outputChars == null ? null : event.outputChars === 0 ? "Empty" : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.group ? event.group.childCount + (event.group.childCount === 1 ? " event" : " events") : null, event.kind === "shell" && event.processId != null ? "PID: " + event.processId : null, event.kind === "shell" && event.exitCode != null ? "Exit code: " + event.exitCode : null].filter(Boolean).join(" · ");
+            const attributes = [event.durationMs != null ? "◷ " + (0, execution_format_mjs_1.duration)(event.durationMs) : null, event.kind === "turn" && event.ttftMs != null ? "TTFT: " + (0, execution_format_mjs_1.duration)(event.ttftMs) : null, event.outputChars == null ? null : event.outputChars === 0 ? "Empty" : event.outputChars.toLocaleString("en-US") + (event.outputFormat === "json" ? " JSON chars" : " chars"), event.group ? event.group.childCount + (event.group.childCount === 1 ? " event" : " events") : null, event.kind === "shell" && event.processId != null ? "PID: " + event.processId : null, event.kind === "shell" && event.exitCode != null ? "Exit code: " + event.exitCode : null].filter(Boolean);
+            for (const value of attributes) {
+                const attribute = document.createElement("span");
+                attribute.className = "execution-attribute";
+                attribute.textContent = value;
+                meta.append(attribute);
+            }
             if (["unlinked", "ambiguous"].includes(event.relation))
                 heading.className += " execution-unlinked";
             if (event.status === "failed")
@@ -1412,53 +1435,184 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
                 sort.onclick = e => { e?.preventDefault?.(); e?.stopPropagation?.(); const next = !childNewest(event); childOrders.set(event.id, next); try {
                     localStorage.setItem("codexUsage.executionOrder." + (event.kind === "turn" ? "turn" : "cell"), next ? "newest" : "oldest");
                 }
-                catch { } render(); };
+                catch { } sort.textContent = next ? "↓ Newest first" : "↑ Oldest first"; childReorders.get(event.id)?.(); };
                 sorting.append(sort);
             }
             row.append(summary);
+            const expansionKey = scriptLeaf ? "script:" + event.id : event.id;
             if (empty) {
                 container.append(row);
                 return;
             }
-            if (!event.group)
-                renderEventDetail(event, row);
+            if (!event.group) {
+                const update = () => { while (row.children.length > 1) {
+                    const last = row.children[row.children.length - 1];
+                    if (last.remove)
+                        last.remove();
+                    else
+                        row.children.pop();
+                } renderEventDetail(event, row); };
+                detailRenderers.set(event.id, update);
+                if (expanded.has(expansionKey))
+                    update();
+            }
             if (event.group) {
                 const children = document.createElement("div");
                 children.className = "execution-children";
-                if (event.kind !== "turn")
-                    renderEvent({ ...event, group: undefined }, children, true, true);
-                const page = childPages.get(event.id);
-                const newest = childNewest(event);
-                const more = event.group.childCount && (!page || page.before != null) ? document.createElement("button") : null;
-                if (more) {
-                    more.textContent = "Load older events";
-                    more.onclick = () => loadChildren(event.id, page?.before);
-                }
-                if (more && !newest)
-                    children.append(more);
-                const events = page?.events ?? [];
-                for (const child of newest ? [...events].reverse() : events)
-                    renderEvent(child, children, true);
-                if (more && newest)
-                    children.append(more);
+                const update = () => {
+                    const previous = Array.from(children.children);
+                    const existing = new Map(previous.filter(node => node.dataset?.eventId).map(node => [node.dataset.eventId, node]));
+                    const script = previous.find(node => node.dataset?.scriptId);
+                    const desired = document.createDocumentFragment?.();
+                    const destination = desired ?? children;
+                    if (!desired)
+                        children.replaceChildren();
+                    if (event.kind !== "turn") {
+                        if (script)
+                            destination.append(script);
+                        else
+                            renderEvent({ ...event, group: undefined }, destination, true, true);
+                    }
+                    const page = childPages.get(event.id);
+                    const newest = childNewest(event);
+                    const more = event.group.childCount && (!page || page.before != null) ? document.createElement("button") : null;
+                    if (more) {
+                        more.textContent = "Load older events";
+                        more.onclick = () => loadChildren(event.id, page?.before);
+                    }
+                    if (more && !newest)
+                        destination.append(more);
+                    const events = page?.events ?? [];
+                    for (const child of newest ? [...events].reverse() : events) {
+                        const node = existing.get(child.id);
+                        if (node)
+                            destination.append(node);
+                        else
+                            renderEvent(child, destination, true);
+                    }
+                    if (more && newest)
+                        destination.append(more);
+                    if (desired) {
+                        children.replaceChildren();
+                        children.append(desired);
+                    }
+                };
+                childRenderers.set(event.id, update);
+                update();
+                childReorders.set(event.id, () => {
+                    if (!children.insertBefore) {
+                        update();
+                        return;
+                    }
+                    const nodes = Array.from(children.children);
+                    const script = nodes.find(node => node.dataset?.scriptId);
+                    const more = nodes.find(node => node.textContent === "Load older events" && !node.dataset?.eventId);
+                    const byId = new Map(nodes.filter(node => node.dataset?.eventId).map(node => [node.dataset.eventId, node]));
+                    const newest = childNewest(event);
+                    const events = childPages.get(event.id)?.events ?? [];
+                    if (script)
+                        children.insertBefore(script, null);
+                    if (more && !newest)
+                        children.insertBefore(more, null);
+                    for (const child of newest ? [...events].reverse() : events) {
+                        const node = byId.get(child.id);
+                        if (node)
+                            children.insertBefore(node, null);
+                    }
+                    if (more && newest)
+                        children.insertBefore(more, null);
+                });
                 row.append(children);
             }
-            const expansionKey = scriptLeaf ? "script:" + event.id : event.id;
             row.open = expanded.has(expansionKey);
             row.ontoggle = () => {
+                if (row.open === expanded.has(expansionKey))
+                    return;
                 if (row.open)
                     expanded.add(expansionKey);
                 else
                     expanded.delete(expansionKey);
                 if (row.open && event.group?.childCount && !childPages.has(event.id))
                     loadChildren(event.id);
-                if (row.open && !event.group)
+                if (row.open && !event.group) {
+                    detailRenderers.get(event.id)?.();
                     loadDetail(event.id);
+                }
             };
             container.append(row);
         }
         for (const event of newestFirst ? [...rows].reverse() : rows)
             renderEvent(event, list);
+        appendRootPage = events => {
+            const fragment = document.createDocumentFragment?.();
+            if (!fragment || (!newestFirst && !list.insertBefore)) {
+                render();
+                return;
+            }
+            const anchor = Array.from(list.children).find(el => el.dataset.eventId);
+            const top = anchor?.getBoundingClientRect?.().top;
+            for (const event of newestFirst ? [...events].reverse() : events)
+                renderEvent(event, fragment);
+            if (newestFirst)
+                list.append(fragment);
+            else
+                list.insertBefore(fragment, anchor ?? null);
+            if (!newestFirst && top != null && anchor)
+                window.scrollBy?.(0, anchor.getBoundingClientRect().top - top);
+            (0, dom_mjs_1.$)("executionOlder").hidden = before == null || newestFirst;
+            (0, dom_mjs_1.$)("executionOlderBottom").hidden = before == null || !newestFirst;
+        };
+        reconcileRoot = (previous) => {
+            const old = new Map(previous.map(event => [event.id, event]));
+            const nodes = new Map(Array.from(list.children).filter(node => node.dataset?.eventId).map(node => [node.dataset.eventId, node]));
+            const fragment = document.createDocumentFragment?.();
+            if (!fragment || !list.insertBefore) {
+                render();
+                return;
+            }
+            const wanted = new Set(rows.map(event => event.id));
+            for (const [id, node] of nodes)
+                if (!wanted.has(id)) {
+                    if (node.remove)
+                        node.remove();
+                    else
+                        list.children.splice(list.children.indexOf(node), 1);
+                }
+            for (const event of newestFirst ? [...rows].reverse() : rows) {
+                let node = nodes.get(event.id);
+                if (node && JSON.stringify(old.get(event.id)) !== JSON.stringify(event)) {
+                    if (node.remove)
+                        node.remove();
+                    else
+                        list.children.splice(list.children.indexOf(node), 1);
+                    node = undefined;
+                }
+                if (!node) {
+                    const staging = document.createDocumentFragment();
+                    renderEvent(event, staging);
+                    node = staging.children[0];
+                }
+                if (node)
+                    list.insertBefore(node, null);
+            }
+            (0, dom_mjs_1.$)("executionOlder").hidden = before == null || newestFirst;
+            (0, dom_mjs_1.$)("executionOlderBottom").hidden = before == null || !newestFirst;
+        };
+        reorderRoot = () => {
+            const nodes = Array.from(list.children).filter(node => node.dataset.eventId);
+            if (!list.insertBefore) {
+                render();
+                return;
+            }
+            const byId = new Map(nodes.map(node => [node.dataset.eventId, node]));
+            for (const event of newestFirst ? [...rows].reverse() : rows) {
+                const node = byId.get(event.id);
+                if (node)
+                    list.insertBefore(node, null);
+            }
+            (0, dom_mjs_1.$)("executionOlder").hidden = before == null || newestFirst;
+            (0, dom_mjs_1.$)("executionOlderBottom").hidden = before == null || !newestFirst;
+        };
         (0, dom_mjs_1.$)("executionMode").value = mode;
         list.scrollTop = scrollTop;
         (0, dom_mjs_1.$)("executionOlder").hidden = before == null || newestFirst;
@@ -1514,7 +1668,10 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
     (0, dom_mjs_1.$)("executionOrder").onchange = () => { newestFirst = (0, dom_mjs_1.$)("executionOrder").value === "newest"; try {
         localStorage.setItem("codexUsage.executionOrder", newestFirst ? "newest" : "oldest");
     }
-    catch { } render(); };
+    catch { } if (reorderRoot)
+        reorderRoot();
+    else
+        render(); };
     (0, dom_mjs_1.$)("executionOlderBottom").onclick = (0, dom_mjs_1.$)("executionOlder").onclick = () => { if (before == null || pendingRootBefore === before)
         return; pendingRootBefore = before; request = { kind: "events", before }; refresh(); };
     (0, dom_mjs_1.$)("executionRefresh").onclick = () => { request = { kind: "events" }; refresh(); };
@@ -1579,7 +1736,11 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
                 }
                 else if (req.kind === "detail") {
                     failed.set(req.args.eventId, req.args.offset ?? 0);
-                    render();
+                    const update = detailRenderers.get(req.args.eventId);
+                    if (update)
+                        update();
+                    else
+                        render();
                     if (queue.length)
                         refresh();
                 }
@@ -1681,7 +1842,11 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
                         loadChildren(req.args.parentId, page.before);
                     else
                         restoreChildCounts.delete(req.args.parentId);
-                    render();
+                    const update = childRenderers.get(req.args.parentId);
+                    if (update)
+                        update();
+                    else
+                        render();
                     restoreExpanded(page.events);
                     if (req.jumpSerial === jumpSerial && req.locateTarget && req.locateTarget === jumpTarget) {
                         request = { kind: "events", parentId: req.args.parentId, targetId: jumpTarget };
@@ -1718,12 +1883,16 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
                     pendingDetails.clear();
                     queue.length = 0;
                 }
-                else if (!req.locateTarget && generation === data.generation && req.args.before == null && rows.length && rows.at(-1)?.id === data.events.at(-1)?.id) {
-                    if (queue.length)
+                else if (!req.locateTarget && generation === data.generation && req.args.before == null && rows.length && sameEvents(data.events, rows) && !observedSessions.length) {
+                    if (request || queue.length)
                         refresh();
                     return;
                 }
                 const sameLineage = lineage && lineage === data.lineage;
+                const previousRows = rows;
+                const canReconcile = !!sameLineage && generation === data.generation && req.args.before == null && !req.locateTarget && !observedSessions.length && terminalOmitted == null && terminalPollingUnavailable == null;
+                const incremental = req.args.before != null && generation === data.generation && appendRootPage;
+                const previousIds = incremental ? new Set(rows.map(event => event.id)) : null;
                 generation = data.generation;
                 lineage = data.lineage;
                 if (req.args.before != null)
@@ -1746,7 +1915,12 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
                 }
                 else
                     restoreRootCount = 0;
-                render();
+                if (incremental)
+                    appendRootPage(rows.filter(event => !previousIds.has(event.id)));
+                else if (canReconcile && reconcileRoot)
+                    reconcileRoot(previousRows);
+                else
+                    render();
                 restoreExpanded(rows);
                 if (req.jumpSerial === jumpSerial && req.locateTarget === jumpTarget && jumpTarget)
                     request = { kind: "events", targetId: jumpTarget };
@@ -1759,7 +1933,13 @@ function createExecutionView(refresh, setStatus = (message) => { (0, dom_mjs_1.$
             const previous = details.get(event.id);
             const prefix = req.args.offset ? previous?.text ?? "" : "";
             details.set(event.id, { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset });
-            render();
+            const update = detailRenderers.get(event.id);
+            if (update) {
+                if (expanded.has(event.id) || expanded.has("script:" + event.id))
+                    update();
+            }
+            else
+                render();
             if (queue.length)
                 refresh();
         }
