@@ -33,3 +33,17 @@ test("ownership uses explicit IDs and only unique same-thread call pairs",()=>{
   assert.equal(turnOwnership([call,{...call,id:"6"},output],index).has("5"),false);
   assert.equal(turnOwnership([{id:"7",threadId:"a",kind:"shell",turnId:"t",timestamp:"2099-01-01"}],index).get("7"),"t");
 });
+
+test("terminal error and optional observed metrics are independent of duration",()=>{
+  const start=boundary("task_started",1,"a",{model_context_window:262144});
+  const end=boundary("task_complete",2,"a",{error:{message:"private error"},time_to_first_token_ms:0});
+  const turn=lookup([start,end]);
+  assert.equal(turn.status,"failed");
+  assert.equal(turn.durationMs,null);
+  assert.equal(turn.ttftMs,0);
+  assert.equal(turn.modelContextWindow,262144);
+  assert.equal(JSON.stringify(turn).includes("private error"),false);
+  assert.equal(lookup([start,boundary("turn_aborted",2,"a",{error:{}})]).status,"aborted");
+  assert.equal(lookup([boundary("task_started",1,"a",{model_context_window:-1}),boundary("task_complete",2,"a",{error:null,time_to_first_token_ms:-1})]).modelContextWindow,null);
+  assert.equal(lookup([start,boundary("task_complete",2,"a",{error:null,time_to_first_token_ms:-1})]).ttftMs,null);
+});
