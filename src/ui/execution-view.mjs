@@ -255,7 +255,13 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           request={kind:"events"};refresh();
         }
         else if(req.kind==="detail"){failed.set(req.args.eventId,req.args.offset??0);render();if(queue.length)refresh();}
+        else if(request||queue.length)refresh();
         return;
+      }
+      if(req.kind==="events" && req.args.before!=null && data.nextBefore!=null && data.nextBefore>=req.args.before){
+        if(req.locateTarget===jumpTarget)jumpTarget=undefined;
+        setStatus("History cursor did not advance","error");
+        if(request||queue.length)refresh();return;
       }
       setStatus(data.gaps?"Partial history":"Local history");
       if(req.kind==="agents"){
@@ -267,7 +273,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
         agentId=data.agents[0]?.id;request={kind:"events"};refresh();return;
       }
       if(req.kind==="events"){
-        if(!req.args.parentId){observedSessions=data.observedSessions??[];terminalOmitted=data.terminalOmitted??null;terminalPollingUnavailable=data.terminalPollingUnavailable??null;}
+        if(!req.args.parentId&&!req.args.targetId){observedSessions=data.observedSessions??[];terminalOmitted=data.terminalOmitted??null;terminalPollingUnavailable=data.terminalPollingUnavailable??null;}
         if(req.args.targetId){
           if(req.jumpSerial!==jumpSerial||req.args.targetId!==jumpTarget){if(request||queue.length)refresh();return;}
           // Target pages locate the ancestor; extend the loaded suffix without gaps.
