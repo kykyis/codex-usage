@@ -4,7 +4,7 @@ import { mkdtemp,mkdir,writeFile,symlink,rm,realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { discoverSessions } from "../src/collector/session-discovery.mjs";
-import { readSession } from "../src/collector/session-reader.mjs";
+import { readSession, readSessionLines } from "../src/collector/session-reader.mjs";
 import { createTokenParser, parseResponseUsage } from "../dist/src/core/token-parser.js";
 test("discovers only rollout files and extracts allowed fields",async()=>{
  const home=await realpath(await mkdtemp(join(tmpdir(),"usage-test-")));
@@ -74,5 +74,21 @@ test("inherited ordinal prefix is not counted and compaction invalidates context
   await writeFile(path,[{ordinal:0,type:"session_meta",payload:{id:"a",subagent_history_start_ordinal:3}},count(1,100),count(3,20),{ordinal:4,type:"compacted"}].map(JSON.stringify).join("\n")+"\n");
   const events=[];const result=await readSession({root,path},createTokenParser,e=>events.push(e),parseResponseUsage);
   assert.equal(events.reduce((n,e)=>n+e.tokens.total,0),20);assert.equal(result.context,null);
+ }finally{await rm(root,{recursive:true,force:true})}
+});
+
+test("header-only read ignores a large incomplete tail and respects its byte budget",async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),"usage-header-")));
+ try{
+  const path=join(root,"rollout-test.jsonl");
+  const header=JSON.stringify({type:"session_meta",payload:{id:"a"}});
+  await writeFile(path,header+"\n"+"x".repeat(1024*1024));
+  let bytes=0;
+  const lines=[];
+  await readSessionLines({root,path},line=>lines.push(line),undefined,n=>bytes+=n,{firstLineOnly:true,maxDecodedBytes:1024});
+  assert.deepEqual(lines,[header]);
+  assert.ok(bytes<=1024);
+  await writeFile(path,"x".repeat(2048));
+  await assert.rejects(readSessionLines({root,path},()=>assert.fail("Incomplete header"),undefined,()=>{},{firstLineOnly:true,maxDecodedBytes:1024}),/limit exceeded/);
  }finally{await rm(root,{recursive:true,force:true})}
 });

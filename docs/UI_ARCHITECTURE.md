@@ -13,3 +13,7 @@ Charts use SVG and exact tooltip counts; compact labels use K/M/B/T. Pinned tool
 npm run build compiles core TypeScript and generates self-contained dist/ui/index.html. The package ships generated HTML, compiled core, server, collector and shared modules, not browser source modules. No external runtime assets or npm dependencies.
 
 Generated UI tests use controlled DOM/host fixtures. Real geometry, themes and lifecycle require desktop acceptance.
+
+## Execution
+
+Usage remains the default tab. Execution shares the single polling coordinator and reads only the selected host thread or related agent. Events are paged in chronological order by the service; the UI reverses them by default and persists the sort preference. Minute grouping uses local time. No inferred nested call tree. Details are fetched on expansion in chunks, split by explicit offsets, rendered as text and reused across unchanged refreshes. Raw copy preserves saved content; simple script layout and JSON formatting are display-only. Real scroll anchoring, clipboard and narrow-panel layout require Desktop acceptance.

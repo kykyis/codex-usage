@@ -18,4 +18,4 @@
 - Run `npm run check`, `npm test` and `npm run build` for completed changes; report any skipped checks.
 - Add focused regression tests for parsing, accounting, validation and package integration.
 - Keep release evidence in `docs/REGRESSION.md`. Test the packaged MCP entrypoint, not only development sources.
-- Publish only after desktop acceptance. Keep package, lockfile and plugin manifest versions aligned.
+- Publish only after desktop acceptance. Source manifests stay at 0.0.0-local; release tags supply the generated package, plugin and UI version. RC tags publish preview; stable tags publish release only from main history.

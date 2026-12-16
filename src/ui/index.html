@@ -4,9 +4,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="./styles.css">
 <div class="row header">
-<h1>Usage</h1>
+<nav class="execution-tabs"><button id="usageTab" aria-pressed="true">Usage</button><button id="executionTab" aria-pressed="false">Execution</button></nav>
 <select id="refreshRate" aria-label="Refresh interval" style="width:auto"><!-- REFRESH_OPTIONS --></select></div>
-<div class="filters">
+
+<div id="usageView"><div class="filters">
 <label>Scope<select id="scope"><!-- SCOPE_OPTIONS --></select></label>
 <label>Period<select id="period"><!-- PERIOD_OPTIONS --></select></label></div>
 <section>
@@ -51,11 +52,13 @@
 <div id="models"></div>
 <div id="warning" class="warning"></div></section>
 <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+</div>
+<div id="executionView" hidden><div class="row"><select id="executionAgent" aria-label="Agent"></select><button id="executionRefresh" aria-label="Refresh execution" title="Refresh execution">↻</button></div><div class="row execution-controls"><select id="executionMode" aria-label="Execution presentation"><option value="grouped">Grouped</option><option value="timeline">Timeline</option><option value="turn">By turn</option></select><select id="executionFilter" aria-label="Event type"><option value="all">All events</option><option value="call">Tool calls</option><option value="shell">Shell</option><option value="mcp">MCP</option><option value="call_output">Tool outputs</option><option value="agent">Subagents</option><option value="agent_operation">Agent operations</option><option value="web">Web</option><option value="message">Messages</option><option value="file_change">File changes</option></select></div><div class="row execution-history-header"><p id="executionStatus" role="status">Loading…</p><select id="executionOrder" aria-label="Event order"><option value="newest">Newest first</option><option value="oldest">Oldest first</option></select></div><button id="executionOlder" hidden>Load older events</button><div id="executionRows"></div><button id="executionOlderBottom" hidden>Load older events</button></div>
 <footer class="row muted">
 <span>
 <span id="status" role="status" aria-live="polite">Connecting…</span>
 <br>
-<small id="version" data-version="__VERSION__">v__VERSION__</small></span>
+<small id="version" data-version="__VERSION__">__DISPLAY_VERSION__</small></span>
 <span id="refreshLabel">30s refresh</span></footer>
 <script type="module" src="./app.mjs"></script>
 </html>

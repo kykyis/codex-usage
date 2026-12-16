@@ -72,3 +72,15 @@ node scripts/smoke-package.mjs
 
 See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md). Releases are published from matching stable `vX.Y.Z` tags after checks and desktop acceptance.
 
+
+## Execution view (in development)
+
+Choose **Grouped** (default), **Timeline**, or **By turn**. By turn nests Code Cells and standalone events under observed thread-local turns. Headers show recorded lifecycle status, duration, TTFT and model context window when available. Unresolved ownership stays unassigned; cross-turn cell associations remain navigable references rather than duplicate events. Completed describes the turn terminal record, not success of every operation. Missing duration is unknown; error content is not displayed.
+
+The Execution tab displays saved execution history of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. Newest events appear first by default; change the order or filter by event type. Select a related agent to inspect its own history. Details support original-text copying, wrapping, JSON formatting and bounded syntax highlighting. Simple single-line scripts may receive display-only line breaks; complex syntax is left unchanged. Grouped mode uses exact call links and inferred CodeCell membership where supported by recorded lifecycle evidence; ambiguous and unlinked events remain visible. Inferred membership is not a verified runtime call tree. Script details load independently from group children. Refresh restores previously loaded page depth on a compatible source where possible, not an identical event set or scroll position. Process references are static literal references, not recorded polling calls. Observed terminal sessions describe historical snapshots, not live processes. Web and agent operations display saved events; agent navigation requires an allowed thread ID or a unique recorded path. Separate call and activity records are retained when identity is unproven. No script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
+
+## Preview channel
+
+Release candidates use tags such as `v1.3.0-rc.1` and publish to the packaged `preview` branch after CI. Stable tags publish to `release` from main history only. To test a candidate, change the marketplace `ref` from `release` to `preview` and refresh the plugin. Switch back to `release` for stable builds.
+
+Source manifests retain `0.0.0-local`. Release tags supply the actual version at build time; generated UI, package and plugin metadata use that version. No manual version bump is required.

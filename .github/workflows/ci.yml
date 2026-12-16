@@ -29,3 +29,34 @@ jobs:
           node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/collector-baseline/tsconfig.json"
           node scripts/compare-collector.mjs "$RUNNER_TEMP/collector-baseline"
           node scripts/benchmark-collector.mjs "$RUNNER_TEMP/collector-baseline" 100 100
+      - name: Benchmark execution reader
+        run: |
+          set -o pipefail
+          echo '## Execution reader benchmark' >> "$GITHUB_STEP_SUMMARY"
+          echo '~~~json' >> "$GITHUB_STEP_SUMMARY"
+          for count in 1000 10000 50000; do
+            node --expose-gc scripts/benchmark-execution.mjs "$count" | tee -a "$GITHUB_STEP_SUMMARY"
+          done
+          echo '~~~' >> "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark execution service
+        run: |
+          set -o pipefail
+          echo '## Execution service benchmark' >> "$GITHUB_STEP_SUMMARY"
+          node --expose-gc scripts/benchmark-execution-service.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark execution grouping
+        run: |
+          set -o pipefail
+          echo '## Execution grouping benchmark' >> "$GITHUB_STEP_SUMMARY"
+          node scripts/benchmark-execution-grouping.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark execution turns
+        run: |
+          set -o pipefail
+          echo '## Execution turn projection benchmark' >> "$GITHUB_STEP_SUMMARY"
+          node --expose-gc scripts/benchmark-execution-turns.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark execution turn service
+        run: |
+          set -o pipefail
+          echo '## Execution turn service benchmark' >> "$GITHUB_STEP_SUMMARY"
+          for count in 1000 10000 50000; do
+            node --expose-gc scripts/benchmark-execution-service.mjs "$count" --turn | tee -a "$GITHUB_STEP_SUMMARY"
+          done

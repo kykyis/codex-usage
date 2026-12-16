@@ -1,17 +1,18 @@
 import { readFile, writeFile, mkdir } from "node:fs/promises";
 import ts from "typescript";
+import { buildVersion } from "./release-version.mjs";
 import { generatePalette } from "./palette.mjs";
 import { scopes, periods, refreshOptions, defaults } from "../src/shared/usage-config.mjs";
 
 const root = new URL("../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
-const { version } = JSON.parse(await read("package.json"));
-if (!/^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/.test(version)) throw Error("Invalid package version");
+const version = buildVersion(JSON.parse(await read("package.json")).version);
 
 const paths = [
+  "src/shared/tool-catalog.mjs",
   "src/ui/dom.mjs", "src/ui/chart.mjs", "src/ui/renderer.mjs",
   "src/ui/preferences.mjs", "src/ui/format.mjs",
-  "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/app.mjs"
+  "src/ui/polling.mjs", "src/ui/usage-state.mjs", "src/ui/execution-format.mjs", "src/ui/execution-view.mjs", "src/ui/app.mjs"
 ];
 
 const modules = [JSON.stringify("src/ui/palette.mjs") + ": function(module) { module.exports.palette = " + JSON.stringify(generatePalette()) + "; }"];
@@ -53,7 +54,8 @@ const html = template
   .replace("<!-- REFRESH_OPTIONS -->", refreshOptions.map(r => option(r.value, r.label, r.value === defaults.refresh)).join(""))
   .replace('<link rel="stylesheet" href="./styles.css">', () => "<style>\n" + css + "</style>")
   .replace('<script type="module" src="./app.mjs"></script>', () => "<script>\n" + script + "</script>")
-  .replaceAll("__VERSION__", version);
+  .replaceAll("__VERSION__", version)
+  .replaceAll("__DISPLAY_VERSION__", version==="0.0.0-local"?"local":"v"+version);
 
 await mkdir(new URL("dist/ui/", root), { recursive: true });
 await writeFile(new URL("dist/ui/index.html", root), html);

@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { createExecutionService } from "./execution-service.mjs";
 import { createUsageService } from "./usage-service.mjs";
 import { createUiResource } from "./ui-resource.mjs";
 import { createDispatcher } from "./mcp-dispatcher.mjs";
@@ -12,10 +13,12 @@ export async function main() {
 
   const ui = createUiResource();
   const usage = createUsageService();
+  const execution = createExecutionService();
 
   try {
-    await serve(createDispatcher({ version, usage, ui }));
+    await serve(createDispatcher({ version, usage, ui, execution }));
   } finally {
     usage.dispose();
+    execution.dispose();
   }
 }

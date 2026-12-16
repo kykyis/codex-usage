@@ -26,9 +26,12 @@ jobs:
           cache: npm
       - name: Validate source and tag
         run: |
-          git merge-base --is-ancestor HEAD origin/main
-          if [ "$GITHUB_REF_TYPE" != tag ]; then exit 0; fi
-          node --input-type=module -e 'import fs from "node:fs"; const v=JSON.parse(fs.readFileSync("package.json")).version; if(process.env.GITHUB_REF_NAME!=="v"+v) throw Error("Tag/version mismatch")'
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            VERSION="${GITHUB_REF_NAME#v}"
+            CHANNEL=$(RELEASE_VERSION="$VERSION" node --input-type=module -e 'import {parseVersion} from "./scripts/release-version.mjs"; console.log(parseVersion(process.env.RELEASE_VERSION).channel)')
+            if [ "$CHANNEL" = release ]; then git merge-base --is-ancestor HEAD origin/main; fi
+            echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+          fi
       - run: npm ci --ignore-scripts
       - run: npm run package
       - run: node scripts/smoke-package.mjs
@@ -48,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: release
+          fetch-depth: 0
       - uses: actions/download-artifact@v7
         with:
           name: release-package
@@ -57,19 +60,31 @@ jobs:
         env:
           PACKAGE_DIR: ${{ runner.temp }}/release-package
         run: |
-          node --input-type=module -e '
+          CHANNEL=$(node --input-type=module -e '
             import fs from "node:fs";
+            import {parseVersion} from "./scripts/release-version.mjs";
             const next=JSON.parse(fs.readFileSync(process.env.PACKAGE_DIR+"/release-metadata.json"));
-            const old=JSON.parse(fs.readFileSync("plugins/codex-usage/package.json"));
             if ("v"+next.version!==process.env.GITHUB_REF_NAME || next.sourceSha!==process.env.GITHUB_SHA) throw Error("Artifact provenance mismatch");
-            const parse=v=>{if(!/^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(v)) throw Error("Invalid version");return v.split(".").map(BigInt)};
-            const a=parse(next.version),b=parse(old.version),i=a.findIndex((x,i)=>x!==b[i]);
-            if(i<0||a[i]<b[i])throw Error("Version must increase");
-          '
+            console.log(parseVersion(next.version).channel);
+          ')
+          cp scripts/release-version.mjs "$RUNNER_TEMP/release-version.mjs"
+          if git show-ref --verify --quiet "refs/remotes/origin/$CHANNEL"; then
+            git switch --detach "origin/$CHANNEL"
+            node --input-type=module -e '
+              import fs from "node:fs";
+              const {assertIncrease}=await import("file://"+process.env.RUNNER_TEMP+"/release-version.mjs");
+              const next=JSON.parse(fs.readFileSync(process.env.PACKAGE_DIR+"/release-metadata.json"));
+              const old=JSON.parse(fs.readFileSync("plugins/codex-usage/package.json"));
+              assertIncrease(next.version,old.version);
+            '
+          else
+            test "$CHANNEL" = preview
+            git switch --orphan preview
+          fi
           git rm -r --ignore-unmatch .
           cp -a "$PACKAGE_DIR"/. .
           git add -A
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Publish v$(node -p 'require("./plugins/codex-usage/package.json").version')"
-          git push origin HEAD:release
+          git push origin "HEAD:refs/heads/$CHANNEL"
