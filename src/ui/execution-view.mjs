@@ -1,4 +1,4 @@
-import { isAgentOperation } from "../collector/tool-catalog.mjs";
+import { isAgentOperation } from "../shared/tool-catalog.mjs";
 import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
