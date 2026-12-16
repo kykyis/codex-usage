@@ -595,3 +595,39 @@ test("container ordering is independent and does not request history",()=>{
  assert.match(sort("a").textContent,/Newest/);assert.match(sort("b").textContent,/Oldest/);
  assert.equal(ui.messages.length,count);
 });
+
+
+test("By turn locates unloaded cell through contiguous root and child pages",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const page=(events,nextBefore=null,extra={})=>({available:true,generation:"g",lineage:"l",events,nextBefore,...extra});
+ reply(page([]));const mode=ui.nodes.get("executionMode");mode.value="turn";mode.onchange();
+ const turn=id=>({id,kind:"turn",turnId:id,group:{childCount:3}});
+ const cell={id:"cell",kind:"call",group:{childCount:1}};
+ const shell={id:"shell",kind:"shell",cellReference:"cell"};
+ reply(page([turn("recent"),shell],4));
+ const root=id=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId===id);
+ root("shell").children[0].children[2].children[0].onclick();
+ reply(page([turn("old")],null,{targetParent:"old"}));
+ assert.equal(ui.messages.at(-1).params.arguments.before,4);
+ reply(page([turn("middle")],2));
+ reply(page([turn("old")],null,{targetParent:"old"}));
+ assert.equal(ui.messages.at(-1).params.arguments.before,2);
+ reply(page([turn("old")]));
+ reply(page([turn("old")],null,{targetParent:"old"}));
+ assert.equal(ui.messages.at(-1).params.arguments.parentId,"old");
+ reply(page([cell],null,{targetParent:"old"}));
+ assert.equal(ui.messages.at(-1).params.arguments.parentId,"old");
+ assert.equal(ui.messages.at(-1).params.arguments.targetId,undefined);
+ reply(page([{id:"child-new",kind:"shell"}],1));
+ reply(page([cell],null,{targetParent:"old"}));
+ assert.equal(ui.messages.at(-1).params.arguments.before,1);
+ reply(page([cell]));
+ reply(page([cell],null,{targetParent:"old"}));
+ assert.ok(root("recent"));assert.ok(root("middle"));assert.ok(root("shell"));assert.ok(root("old").open);
+ const children=root("old").children.at(-1).children;
+ assert.deepEqual(Array.from(children.filter(e=>e.dataset.eventId),e=>e.dataset.eventId),["cell","child-new"]);
+ assert.equal(ui.scrollTargets.at(-1).dataset.eventId,"cell");
+ assert.equal(ui.scrollTargets.at(-1).highlighted,true);
+ assert.equal(ui.messages.filter(m=>m.params?.name==="execution_detail").length,0);
+});
