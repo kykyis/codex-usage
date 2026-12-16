@@ -1,3 +1,4 @@
+import { isAgentOperation } from "../collector/tool-catalog.mjs";
 import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
@@ -120,7 +121,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
     }
     function renderEvent(event,container,nested=false,scriptLeaf=false) {
       const filter=$("executionFilter").value;
-      if(!scriptLeaf && filter && filter!=="all" && event.kind!==filter && !(filter==="agent_operation"&&event.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(event.toolName?.split(".").at(-1))) && !event.group?.childKinds?.includes(filter))return;
+      if(!scriptLeaf && filter && filter!=="all" && event.kind!==filter && !(filter==="agent_operation"&&isAgentOperation(event)) && !event.group?.childKinds?.includes(filter))return;
       const time=eventTime(event.timestamp);
       if(!nested&&time.minute!==lastMinute){const divider=document.createElement("div");divider.className="execution-time";divider.textContent=time.minute;list.append(divider);lastMinute=time.minute;}
       const empty=!scriptLeaf && !event.group && event.outputChars===0 && event.hasArguments===false && !event.processNotes?.length && !event.lateCompletion && !event.relation && !(event.kind==="shell"&&event.processId!=null);
