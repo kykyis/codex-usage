@@ -6,7 +6,11 @@ import { createPolling } from "./polling.mjs";
 import { createUsageState } from "./usage-state.mjs";
 
 let executionActive=false;
-const executionView=createExecutionView(()=>refresh());
+const executionView=createExecutionView(()=>refresh(),setExecutionStatus);
+function setExecutionStatus(message,kind="ready"){
+  $("executionStatus").textContent=message;
+  if(executionActive){$("status").textContent=message;$("status").dataset.state=kind;}
+}
 let debug = false;
 let forceReload = false;
 let lastDebug = null;
@@ -52,12 +56,13 @@ const polling = createPolling({
     return args;
   },
   send({ id, filterRevision, ...args }) {
-    if(args.execution){window.parent.postMessage({jsonrpc:"2.0",id,method:"tools/call",params:{name:"execution_"+args.kind,arguments:args.args}},"*");return;}
+    if(args.execution){setExecutionStatus(args.kind==="agents"?"Loading…":"Refreshing…","loading");window.parent.postMessage({jsonrpc:"2.0",id,method:"tools/call",params:{name:"execution_"+args.kind,arguments:args.args}},"*");return;}
     applyState(usageState.start());
     window.parent.postMessage({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "usage_stats", arguments: args } }, "*");
   },
-  onTimeout() {
-    if(executionActive){$("executionStatus").textContent="Request timed out";return;}
+  onTimeout(request) {
+    if(Boolean(request?.execution)!==executionActive)return;
+    if(executionActive){setExecutionStatus("Request timed out","error");return;}
     applyState(usageState.fail("Request timed out · reopen panel if needed"));
   },
   onResult(request, message) {
@@ -77,7 +82,8 @@ function switchView(active){
   $("usageView").hidden=active;$("executionView").hidden=!active;
   $("usageTab").setAttribute("aria-pressed",String(!active));$("executionTab").setAttribute("aria-pressed",String(active));
   filterRevision++;
-  if(active)executionView.activate();else executionView.deactivate();
+  if(active){executionView.activate();setExecutionStatus("Loading…","loading");}
+  else {executionView.deactivate();applyState(usageState.start());}
   refresh();
 }
 $("usageTab").onclick=()=>switchView(false);
