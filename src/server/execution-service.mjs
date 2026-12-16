@@ -1,4 +1,4 @@
-import { classifyTool, isAgentOperation } from "../collector/tool-catalog.mjs";
+import { classifyTool, isAgentOperation } from "../shared/tool-catalog.mjs";
 import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
 import { processNavigation } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
