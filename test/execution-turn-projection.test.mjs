@@ -18,3 +18,10 @@ test("cross-turn cell membership becomes a reference without moving or duplicati
   const placed=[...projection.roots,...[...projection.children.values()].flat()].filter(e=>e.kind!=="turn");
   assert.deepEqual(placed.map(e=>e.id).sort(),events.map(e=>e.id).sort());
 });
+
+test("unknown root timestamps retain ordinal slots among turns and standalone events",()=>{
+ const events=[{...event(1),timestamp:"2026-01-01T00:00:03Z"},event(3),{...event(5),timestamp:"2026-01-01T00:00:01Z"}];
+ const boundaries=[{...boundary("first",2),timestamp:"2026-01-01T00:00:02Z"},boundary("second",4)];
+ const result=projectTurns(events,boundaries,new Map());
+ assert.deepEqual(result.roots.map(e=>e.id),["5",'turn:["a","first"]',"3",'turn:["a","second"]',"1"]);
+});
