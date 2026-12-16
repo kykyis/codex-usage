@@ -258,3 +258,36 @@ test("many-to-many references survive both projections and bounded cell pages",a
   assert.equal(grouped.events.find(e=>e.id===calls[1].id).group.referenceCount,1);
  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("turn projection pages and navigates both ancestor levels",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-turn-service-"));
+ const id="00000000-0000-0000-0000-000000000001";
+ const path=join(root,"rollout-"+id+".jsonl");
+ const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ const ts=n=>new Date(n).toISOString();
+ const meta={turn_id:"t"};
+ try{
+  await writeFile(path,[{type:"session_meta",payload:{id}},
+   {type:"event_msg",timestamp:ts(0),payload:{type:"task_started",turn_id:"t"}},
+   {type:"response_item",timestamp:ts(1),payload:{type:"custom_tool_call",name:"exec",call_id:"c",input:"text('ok')",internal_chat_message_metadata_passthrough:meta}},
+   {type:"event_msg",timestamp:ts(20),payload:{type:"item_completed",turn_id:"t",started_at_ms:10,completed_at_ms:20,item:{type:"CommandExecution",id:"exec-1",aggregated_output:"ok"}}},
+   {type:"response_item",timestamp:ts(30),payload:{type:"custom_tool_call_output",call_id:"c",output:"Script completed",internal_chat_message_metadata_passthrough:meta}},
+   {type:"event_msg",timestamp:ts(40),payload:{type:"task_complete",turn_id:"t",duration_ms:40}}].map(JSON.stringify).join("\n")+"\n");
+  const timeline=await service.read("events",{},id);
+  assert.equal(timeline.total,3);
+  const shell=timeline.events.find(e=>e.kind==="shell");
+  const page=await service.read("events",{view:"turn",targetId:shell.id,limit:1},id);
+  assert.equal(page.total,1);
+  assert.equal(page.events[0].kind,"turn");
+  assert.equal(page.events[0].status,"completed");
+  assert.equal(page.targetParent,page.events[0].id);
+  const cell=await service.read("events",{view:"turn",parentId:page.targetParent,targetId:shell.id,limit:1,generation:page.generation},id);
+  assert.equal(cell.events[0].kind,"call");
+  assert.equal(cell.targetParent,cell.events[0].id);
+  const child=await service.read("events",{view:"turn",parentId:cell.targetParent,targetId:shell.id,limit:1,generation:page.generation},id);
+  assert.equal(child.events[0].id,shell.id);
+  assert.equal(child.targetParent,undefined);
+  assert.equal(child.total,2);
+  assert.equal((await service.read("events",{view:"grouped"},id)).total,1);
+ }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
