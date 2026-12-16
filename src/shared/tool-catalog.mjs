@@ -40,11 +40,11 @@ export function classifyTool(event) {
     return {category:"agent_operation",label:agents.get(legacy),identity:legacy};
   const entry=codeModeOperation(event)?builtins.get(codeModeOperation(event)):ns==null?builtins.get(name):ns==="clock"&&name==="sleep"?["call","Sleep"]:ns==="web"&&name==="run"?["web","Web tool"]:null;
   if(entry)return {category:entry[0],label:entry[1],identity:name};
-  return {category:"unknown",label:name??event.title??"Tool call",identity:name};
+  return {category:"unknown",label:ns&&name?ns+"."+name:name??event.title??"Tool call",identity:name};
 }
 export function isAgentOperation(event){return classifyTool(event).category==="agent_operation";}
 
-// Code Mode uses unqualified exec/wait in observed records. External namespaces never qualify.
+// Observed unqualified and explicit legacy functions.* names only. External namespaces never qualify.
 export function codeModeOperation(event){
   if(event.kind!=="call"||event.toolNamespace!=null)return null;
   const name=event.toolName==="functions.wait"?"wait":event.toolName==="functions.exec"?"exec":event.toolName;
