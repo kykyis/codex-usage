@@ -1,6 +1,7 @@
 # Development rules
 
 ## Implementation
+- Follow [CODE_STYLE.md](CODE_STYLE.md) for formatting, readability and decomposition.
 - Keep modules focused and dependencies directional: UI, server, core, collector and shared contracts.
 - Use strict TypeScript and built-in Node/browser APIs; avoid unnecessary runtime dependencies or frameworks.
 - Keep filesystem IO, usage aggregation and UI formatting separate.
