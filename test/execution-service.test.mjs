@@ -229,3 +229,32 @@ test("saved web and agent operations remain accessible in both projections",asyn
   }
  }finally{service.dispose();await rm(root,{recursive:true,force:true});}
 });
+
+test("many-to-many references survive both projections and bounded cell pages",async()=>{
+ const root=await mkdtemp(join(tmpdir(),"execution-many-"));
+ const id="00000000-0000-0000-0000-000000000001";
+ const path=join(root,"rollout-"+id+".jsonl");
+ const service=createExecutionService({discover:async function*(){yield {root,path};},state:async()=>({parents:new Map(),threads:new Map()})});
+ const ts=n=>new Date(n).toISOString();
+ const script=(call_id,input,n)=>({type:"response_item",timestamp:ts(n),payload:{type:"custom_tool_call",name:"exec",call_id,input}});
+ const output=(call_id,n)=>({type:"response_item",timestamp:ts(n),payload:{type:"custom_tool_call_output",call_id,output:"ok"}});
+ const shell=(process_id,n)=>({type:"event_msg",timestamp:ts(n),payload:{type:"item_completed",started_at_ms:n-1,completed_at_ms:n,item:{type:"CommandExecution",id:"exec-"+process_id,process_id,aggregated_output:"ok"}}});
+ try{
+  await writeFile(path,[{type:"session_meta",payload:{id}},script("a","tools.write_stdin({session_id:123}); tools.write_stdin({session_id:456}); tools.write_stdin({session_id:123})",1),shell(123,2),shell(456,3),output("a",4),script("b","tools.write_stdin({session_id:123})",5),output("b",6)].map(JSON.stringify).join("\n")+"\n");
+  const timeline=await service.read("events",{},id);
+  const calls=timeline.events.filter(e=>e.kind==="call");
+  const shells=timeline.events.filter(e=>e.kind==="shell");
+  assert.deepEqual(calls.map(e=>e.processReferences.length),[2,1]);
+  assert.deepEqual(shells.map(e=>e.processBackReferences.length),[2,1]);
+  const grouped=await service.read("events",{view:"grouped"},id);
+  for(const event of [...calls,...shells]){
+   const target=await service.read("events",{view:"grouped",targetId:event.id,limit:1,generation:grouped.generation},id);
+   const page=target.targetParent?await service.read("events",{view:"grouped",parentId:target.targetParent,targetId:event.id,limit:1,generation:grouped.generation},id):target;
+   assert.equal(page.events[0].id,event.id);
+   assert.deepEqual(page.events[0].processReferences,event.processReferences);
+   assert.deepEqual(page.events[0].processBackReferences,event.processBackReferences);
+  }
+  assert.equal(grouped.events.find(e=>e.id===calls[0].id).group.referenceCount,3);
+  assert.equal(grouped.events.find(e=>e.id===calls[1].id).group.referenceCount,1);
+ }finally{service.dispose();await rm(root,{recursive:true,force:true});}
+});
