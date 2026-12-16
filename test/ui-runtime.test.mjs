@@ -534,7 +534,8 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
  assert.equal(ui.messages.at(-1).params.arguments.parentId,"turn-1");
  reply(page([cell]));
  assert.equal(row("turn-1").open,true);
- reply(page([cell]));
+ assert.equal(ui.messages.at(-1).params.arguments.targetId,"cell");
+ reply(page([cell],{targetParent:"turn-1"}));
  assert.equal(ui.messages.filter(m=>m.params?.arguments?.eventId==="cell").length,0);
  assert.equal(ui.scrollTargets.at(-1).dataset.eventId,"cell");
 });
