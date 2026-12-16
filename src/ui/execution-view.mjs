@@ -47,7 +47,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   }
   const detailRenderers=new Map();
   const childRenderers=new Map();
-  let appendRootPage;
+  let appendRootPage, reorderRoot;
   function render() {
     detailRenderers.clear();childRenderers.clear();
     const list=$("executionRows");
@@ -216,6 +216,14 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       $("executionOlder").hidden=before==null||newestFirst;
       $("executionOlderBottom").hidden=before==null||!newestFirst;
     };
+    reorderRoot=()=>{
+      const nodes=Array.from(list.children).filter(node=>node.dataset.eventId);
+      if(!list.insertBefore){render();return;}
+      const byId=new Map(nodes.map(node=>[node.dataset.eventId,node]));
+      for(const event of newestFirst?[...rows].reverse():rows){const node=byId.get(event.id);if(node)list.insertBefore(node,null);}
+      $("executionOlder").hidden=before==null||newestFirst;
+      $("executionOlderBottom").hidden=before==null||!newestFirst;
+    };
     $("executionMode").value=mode;
     list.scrollTop=scrollTop;
     $("executionOlder").hidden=before==null||newestFirst;
@@ -247,7 +255,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   $("executionAgent").onchange=()=>{
     selectAgent($("executionAgent").value);
   };
-  $("executionOrder").onchange=()=>{newestFirst=$("executionOrder").value==="newest";try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}render();};
+  $("executionOrder").onchange=()=>{newestFirst=$("executionOrder").value==="newest";try{localStorage.setItem("codexUsage.executionOrder",newestFirst?"newest":"oldest");}catch{}if(reorderRoot)reorderRoot();else render();};
   $("executionOlderBottom").onclick=$("executionOlder").onclick=()=>{if(before==null||pendingRootBefore===before)return;pendingRootBefore=before;request={kind:"events",before};refresh();};
   $("executionRefresh").onclick=()=>{request={kind:"events"};refresh();};
   return {
