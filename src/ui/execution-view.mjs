@@ -52,25 +52,44 @@ export function createExecutionView(refresh) {
     let lastMinute;
     function renderNavigation(event,summary) {
       const navigation=document.createElement("span");
-      navigation.className="execution-meta";
-      function processJump(label,id){
-        const jump=document.createElement("button");
-        jump.textContent=label;
-        jump.onclick=e=>{
-          e?.preventDefault?.();e?.stopPropagation?.();
-          jumpTarget=id;
-          $("executionFilter").value="all";
-          request={kind:"events",targetId:id};refresh();
-        };
-        navigation.append(jump);
+      navigation.className="execution-navigation";
+      function dropdown(label,links,format){
+        if(!links.length)return;
+        const wrapper=document.createElement("span");wrapper.className="execution-reference-menu";
+        const toggle=document.createElement("button");toggle.type="button";toggle.className="execution-reference-toggle";
+        toggle.textContent=label+" ("+links.length+") ▾";toggle.setAttribute("aria-expanded","false");
+        const menu=document.createElement("span");menu.className="execution-reference-popup";menu.hidden=true;
+        const close=()=>{menu.hidden=true;toggle.setAttribute("aria-expanded","false");};
+        toggle.onclick=e=>{e?.preventDefault?.();e?.stopPropagation?.();menu.hidden=!menu.hidden;toggle.setAttribute("aria-expanded",String(!menu.hidden));};
+        wrapper.onkeydown=e=>{if(e.key==="Escape"){close();toggle.focus?.();e.stopPropagation?.();}};
+        wrapper.onfocusout=e=>{if(!wrapper.contains?.(e.relatedTarget))close();};
+        for(const reference of links){
+          const jump=document.createElement("button");jump.type="button";jump.textContent=format(reference);
+          jump.onclick=e=>{
+            e?.preventDefault?.();e?.stopPropagation?.();close();
+            jumpTarget=reference.eventId;$("executionFilter").value="all";
+            request={kind:"events",targetId:reference.eventId};refresh();
+          };
+          menu.append(jump);
+        }
+        wrapper.append(toggle,menu);navigation.append(wrapper);
       }
-      for(const reference of event.processReferences??[])processJump("References process #"+reference.processId,reference.eventId);
-      for(const reference of event.processBackReferences??[])processJump("Referenced by "+(reference.timestamp??"script"),reference.eventId);
-      const notes=[...(event.processNotes??[])];
-      if(event.kind==="shell"&&event.lateCompletion==="after_terminal")notes.push("Completion cell not established");
-      if(event.kind==="shell"&&event.lateCompletion&&event.processId==null)notes.push("Process ID unavailable");
-      if(notes.length){const note=document.createElement("span");note.textContent=notes.join(" · ");navigation.append(note);}
+      dropdown("↗ Outgoing",event.processReferences??[],ref=>"Process #"+ref.processId);
+      dropdown("↙ Incoming",event.processBackReferences??[],ref=>{
+        const time=eventTime(ref.timestamp);return "Script · "+[time.minute,time.second].filter(Boolean).join(" · ");
+      });
       if(navigation.children.length)summary.append(navigation);
+    }
+    function renderDiagnostics(event,row){
+      const notes=[...(event.processNotes??[])];
+      if(event.relation&&!["direct"].includes(event.relation))notes.push("Relation: "+event.relation);
+      if(event.lateCompletion==="after_terminal")notes.push("Completed after cell · Completion cell not established");
+      if(event.lateCompletion==="after_observation")notes.push("Completed after last observation");
+      if(event.kind==="shell"&&event.lateCompletion&&event.processId==null)notes.push("Process ID unavailable");
+      if(event.kind==="shell"&&event.processId!=null&&!event.processBackReferences?.length)notes.push("No referencing cell found");
+      if(!notes.length)return;
+      const block=document.createElement("div");block.className="execution-diagnostics";
+      block.textContent="Diagnostics · "+notes.join(" · ");row.append(block);
     }
     function renderEvent(event,container,nested=false) {
       const filter=$("executionFilter").value;
@@ -85,7 +104,7 @@ export function createExecutionView(refresh) {
       const icon=eventIcon(event);if(icon)heading.append(icon);
       const title=document.createElement("span");title.textContent=event.group?"Code cell":eventTitle(event);heading.append(title);
       const meta=document.createElement("span");meta.className="execution-meta";
-      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.group?.cellId?"Cell ID: "+event.group.cellId:null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null,event.relation&&!["direct","unlinked","ambiguous"].includes(event.relation)?"Relation: "+event.relation:null,["unlinked","ambiguous"].includes(event.relation)?event.relation:null,event.lateCompletion==="after_terminal"?"Completed after cell":event.lateCompletion==="after_observation"?"Completed after last observation":null].filter(Boolean).join(" · ");
+      meta.textContent=[time.second,duration(event.durationMs),event.outputChars==null?null:event.outputChars===0?"Empty":event.outputChars.toLocaleString("en-US")+(event.outputFormat==="json"?" JSON chars":" chars"),event.group?event.group.state:event.status,event.group?event.group.childCount+(event.group.childCount===1?" event":" events"):null,event.group?.cellId?"Cell ID: "+event.group.cellId:null,event.kind==="shell"&&event.processId!=null?"Process ID: "+event.processId:null,event.kind==="shell"&&event.exitCode!=null?"Exit code: "+event.exitCode:null].filter(Boolean).join(" · ");
       if(["unlinked","ambiguous"].includes(event.relation))heading.className+=" execution-unlinked";
       if(event.status==="failed")heading.className+=" execution-failed";
       summary.append(heading,meta);
@@ -103,6 +122,7 @@ export function createExecutionView(refresh) {
         detailRow.open=expanded.has("script:"+event.id);
         detailRow.ontoggle=()=>{if(detailRow.open){expanded.add("script:"+event.id);loadDetail(event.id);}else expanded.delete("script:"+event.id);};
       }
+      renderDiagnostics(event,detailRow);
       const detail=details.get(event.id);
       const cached=renderedDetails.get(event.id);
       if(detail&&cached?.detail===detail)detailRow.append(cached.node);
