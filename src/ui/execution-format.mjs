@@ -1,4 +1,30 @@
 import { classifyTool } from "../collector/tool-catalog.mjs";
+const providerIcons=new Map(Object.entries({
+  "GitHub":"M9 19v-3c-4 1-4-2-6-2 M15 19v-3c0-1-.3-2-1-2 4-.5 5-2 5-5 0-1-.4-2-1-3 .2-1 .2-2 0-3-2 0-3 1-4 1a12 12 0 0 0-4 0C9 4 8 3 6 3c-.2 1-.2 2 0 3-1 1-1 2-1 3 0 3 1 4.5 5 5-.7 0-1 1-1 2",
+  "Codex App":"M4 5h16v14H4z M4 9h16 M8 13l2 2-2 2 M13 17h4",
+  "Computer Use":"M3 4h18v13H3z M8 21h8 M12 17v4 M9 7l5 4-3 1-1 3z",
+  "Context7":"M4 5h6l2 2 2-2h6v14h-6l-2 2-2-2H4z M12 7v14",
+  "JetBrains":"M4 4h16v16H4z M7 16h6 M8 7h3v5c0 2-3 2-3 0 M14 7h3v6h-3z",
+  "Usage":"M4 20V4 M4 20h16 M8 16v-4 M12 16V8 M16 16V5",
+  "Writing Style":"M4 20l4-1L20 7l-4-4L4 15z M13 6l4 4",
+  "Plugin Management":"M4 4h6v4h4V4h6v6h-4v4h4v6h-6v-4h-4v4H4v-6h4v-4H4z"
+}));
+const operationIcons=new Map(Object.entries({
+  spawn_agent:"M5 7h12v12H5z M11 3v4 M8 12h1 M13 12h1 M8 16h6 M20 3v6 M17 6h6",
+  send_message:"M3 4h18v13H9l-6 4z M7 8h10 M7 12h7",
+  followup_task:"M4 5h10v6H4z M10 15h10v6H10z M9 11v4h1 M17 4v7l-3-3 M17 11l3-3",
+  wait_agent:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2",
+  wait:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2",
+  list_agents:"M4 5h4v4H4z M4 11h4v4H4z M4 17h4v4H4z M11 7h9 M11 13h9 M11 19h9",
+  list_agent_models:"M4 5h16v4H4z M4 10h16v4H4z M4 15h16v4H4z",
+  interrupt_agent:"M5 5h14v14H5z M9 9h6v6H9z",
+  close_agent:"M5 5h14v14H5z M9 9l6 6 M15 9l-6 6",
+  resume_agent:"M5 5h14v14H5z M10 8l5 4-5 4z",
+  send_input:"M4 5h16v14H4z M7 9l4 3-4 3 M13 15h4",
+  view_image:"M3 4h18v16H3z M7 8h.01 M3 17l6-6 4 4 3-3 5 5",
+  update_plan:"M5 4h14v16H5z M8 8l1 1 2-2 M13 8h3 M8 14l1 1 2-2 M13 14h3",
+  sleep:"M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 7v5l3 2"
+}));
 const paths={
   unknown:"M9 8a3 3 0 1 1 5 2c-2 1-2 2-2 4 M12 18h.01",
   call:"M8 6l-6 6 6 6 M16 6l6 6-6 6",
@@ -15,13 +41,15 @@ const paths={
 };
 const colors={unknown:"var(--muted)",web:"#60a5fa",agent_operation:"#a78bfa",script:"#a78bfa",script_response:"#60a5fa",call:"#a78bfa",shell:"#34d399",mcp:"#0891b2",call_output:"var(--muted)",agent:"#a78bfa",message:"#60a5fa",file_change:"#b7791f"};
 export function eventIcon(event){
-  if(event.kind==="call"||event.kind==="mcp")event={...event,kind:classifyTool(event).category};
+  const tool=classifyTool(event);
+  if(event.kind==="call"||event.kind==="mcp")event={...event,kind:tool.category};
+  const customPath=tool.category==="mcp"?providerIcons.get(tool.provider):["agent_operation","call"].includes(tool.category)?operationIcons.get(tool.identity):null;
   if(event.title==="Group output")event={...event,kind:"script_response"};
   if(!Object.hasOwn(paths,event.kind)||!document.createElementNS)return null;
   const span=document.createElement("span");span.className="execution-icon";span.style.color=colors[event.kind];
   const ns="http://www.w3.org/2000/svg";
   const svg=document.createElementNS(ns,"svg");svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true");
-  const path=document.createElementNS(ns,"path");for(const [k,v] of Object.entries({d:paths[event.kind],fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round"}))path.setAttribute(k,v);
+  const path=document.createElementNS(ns,"path");for(const [k,v] of Object.entries({d:customPath??paths[event.kind],fill:"none",stroke:"currentColor","stroke-width":"1.8","stroke-linecap":"round","stroke-linejoin":"round"}))path.setAttribute(k,v);
   svg.append(path);span.append(svg);return span;
 }
 export function eventTitle(event){
