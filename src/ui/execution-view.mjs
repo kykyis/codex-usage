@@ -18,6 +18,10 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
   const pendingChildren=new Set();
   let restoreRootCount=0;
   let pendingRootBefore;
+  function sameEvents(incoming,current){
+    const byId=new Map(current.map(event=>[event.id,event]));
+    return incoming.every(event=>JSON.stringify(byId.get(event.id))===JSON.stringify(event));
+  }
   function mergePages(older,newer){
     const seen=new Set();
     return [...older,...newer].filter(event=>{if(seen.has(event.id))return false;seen.add(event.id);return true;});
@@ -246,7 +250,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
       for(const event of newestFirst?[...rows].reverse():rows){
         let node=nodes.get(event.id);
         if(node&&JSON.stringify(old.get(event.id))!==JSON.stringify(event)){if(node.remove)node.remove();else list.children.splice(list.children.indexOf(node),1);node=undefined;}
-        if(!node){renderEvent(event,fragment);node=fragment.children[0];}
+        if(!node){const staging=document.createDocumentFragment();renderEvent(event,staging);node=staging.children[0];}
         if(node)list.insertBefore(node,null);
       }
       $("executionOlder").hidden=before==null||newestFirst;
@@ -398,7 +402,7 @@ export function createExecutionView(refresh,setStatus=(message)=>{$("executionSt
           childPages.clear();pendingChildren.clear();sourceLineage=data.sourceLineage;
         }
         if(generation!==data.generation && (!lineage || lineage!==data.lineage)){details.clear();failed.clear();blockPreferences.clear();renderedDetails.clear();if(!grouped)expanded.clear();pendingDetails.clear();queue.length=0;}
-        else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && data.events.every(event=>rows.some(old=>old.id===event.id&&JSON.stringify(old)===JSON.stringify(event)))&&!observedSessions.length){if(request||queue.length)refresh();return;}
+        else if(!req.locateTarget && generation===data.generation && req.args.before==null && rows.length && sameEvents(data.events,rows)&&!observedSessions.length){if(request||queue.length)refresh();return;}
         const sameLineage=lineage && lineage===data.lineage;
         const previousRows=rows;
         const canReconcile=!!sameLineage&&generation===data.generation&&req.args.before==null&&!req.locateTarget&&!observedSessions.length&&terminalOmitted==null&&terminalPollingUnavailable==null;
