@@ -1,7 +1,7 @@
 import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
 
-export function createExecutionView(refresh) {
+export function createExecutionView(refresh,setStatus=(message)=>{$("executionStatus").textContent=message;}) {
   let grouped=true;
   try { grouped=localStorage.getItem("codexUsage.executionMode")!=="timeline"; } catch {}
   const childPages=new Map();
@@ -214,8 +214,8 @@ export function createExecutionView(refresh) {
       if(req.args.parentId)pendingChildren.delete(req.args.parentId);
       const data=message.result?.structuredContent;
       if(!data?.available){
-        if(req.args.targetId){jumpTarget=undefined;$("executionStatus").textContent="Target unavailable · refresh history";return;}
-        $("executionStatus").textContent=data?.stale?"History changed · refresh":"Execution unavailable";
+        if(req.args.targetId){jumpTarget=undefined;setStatus("Target unavailable · refresh history","error");return;}
+        setStatus(data?.stale?"History changed · refresh":"Execution unavailable","error");
         if(data?.stale){
           if(!grouped)reset();
           else {queue.length=0;pendingChildren.clear();pendingDetails.clear();}
@@ -224,7 +224,7 @@ export function createExecutionView(refresh) {
         else if(req.kind==="detail"){failed.set(req.args.eventId,req.args.offset??0);render();if(queue.length)refresh();}
         return;
       }
-      $("executionStatus").textContent=data.gaps?"Partial history":"Local history";
+      setStatus(data.gaps?"Partial history":"Local history");
       if(req.kind==="agents"){
         const select=$("executionAgent");select.replaceChildren();
         agents=data.agents;
