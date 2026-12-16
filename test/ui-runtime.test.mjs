@@ -430,7 +430,7 @@ test("Grouped refresh restores child depth and discards stale child projection",
  reply(root("g1"));
  const cell=()=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="1");
  cell().open=true;cell().ontoggle();reply(page("g1","3",1));
- cell().children.at(-1).children.find(e=>e.textContent==="Load older events").onclick();reply(page("g1","2",null));
+ cell().children[1].children[0].children[0].onclick();reply(page("g1","2",null));
  ui.nodes.get("executionRefresh").onclick();reply(root("g2"));
  assert.equal(ui.messages.at(-1).params.arguments.parentId,"1");
  reply(page("g2","4",2));
@@ -599,9 +599,15 @@ test("container ordering is independent and does not request history",()=>{
  ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
  const cell=id=>({id,kind:"call",group:{childCount:2}});
  reply({available:true,generation:"g",events:[cell("a"),cell("b")],nextBefore:null});
- const sort=id=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId===id).children[0].children[4].children[0];
+ const sort=id=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId===id).children[1].children.find(node=>node.className==="execution-child-order");
  assert.match(sort("a").textContent,/Oldest/);assert.match(sort("b").textContent,/Oldest/);
+ const row=ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId==="a");
+ const toolbar=row.children[1];const more=toolbar.children[0].children[0];
+ assert.equal(more.textContent,"Load older events");
  const count=ui.messages.length;sort("a").onclick();
+ assert.equal(row.children.at(-1).children.at(-1),more);
+ sort("a").onclick();assert.equal(toolbar.children[0].children[0],more);
+ sort("a").onclick();
  assert.match(sort("a").textContent,/Newest/);assert.match(sort("b").textContent,/Oldest/);
  assert.equal(ui.messages.length,count);
 });
@@ -685,7 +691,7 @@ test("loading child history preserves unrelated root DOM nodes",()=>{
  a.open=true;a.ontoggle();reply(page([{id:"child",kind:"shell"}]));
  assert.equal(root("a"),a);assert.equal(root("b"),b);assert.equal(a.children[0],summary);
  const child=a.children.at(-1).children.find(e=>e.dataset.eventId==="child");
- const sort=summary.children[4].children[0];sort.onclick();
+ const sort=a.children[1].children.find(node=>node.className==="execution-child-order");sort.onclick();
  assert.equal(a.children.at(-1).children.find(e=>e.dataset.eventId==="child"),child);
  assert.equal(root("a"),a);assert.equal(root("b"),b);
  assert.equal(a.children[0],summary);
