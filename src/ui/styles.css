@@ -207,7 +207,7 @@ details[open] .execution-heading::before { content:"⌄"; }
 
 /* Adapt to the actual card width, including nested execution containers. */
 #executionRows details, #executionRows .execution-empty { container-type:inline-size; box-sizing:border-box; max-width:100%; }
-#executionRows .execution-card-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto auto; gap:6px 10px; }
+#executionRows .execution-card-grid { grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr) auto auto; grid-template-areas:"heading meta refs sort status"; gap:6px 10px; }
 #executionRows .execution-card-grid > * { min-width:0; }
 #executionRows .execution-children { margin:8px 0 0 8px; padding:0; display:flex; flex-direction:column; gap:8px; min-width:0; }
 #executionRows .execution-children > details, #executionRows .execution-children > .execution-empty { margin:0; }
@@ -216,6 +216,11 @@ details[open] .execution-heading::before { content:"⌄"; }
 #executionRows .execution-navigation, #executionRows .execution-reference-menu { max-width:100%; min-width:0; }
 #executionView .execution-reference-toggle { white-space:normal; overflow-wrap:anywhere; max-width:100%; }
 #executionRows .execution-timestamp { overflow-wrap:normal; }
+#executionRows .execution-card-grid .execution-heading { grid-area:heading; }
+#executionRows .execution-card-grid .execution-meta { grid-area:meta; }
+#executionRows .execution-card-references { grid-area:refs; }
+#executionRows .execution-card-status { grid-area:status; }
+#executionRows .execution-card-sort { grid-area:sort; }
 @container (max-width:779px) {
   #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto; grid-template-areas:"heading heading status" "meta refs sort"; align-items:center; }
   #executionRows .execution-card-grid .execution-heading { grid-area:heading; }
@@ -225,9 +230,9 @@ details[open] .execution-heading::before { content:"⌄"; }
   #executionRows .execution-card-sort { grid-area:sort; }
 }
 @container (max-width:419px) {
-  #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"heading heading" "meta meta" "refs status" "sort sort"; gap:4px 8px; }
+  #executionRows .execution-card-grid { grid-template-columns:minmax(0,1fr) auto; grid-template-areas:"heading heading" "meta meta" "refs refs" "sort status"; gap:4px 8px; }
   #executionRows .execution-card-references { justify-content:flex-start; }
-  #executionRows .execution-card-sort { justify-content:flex-end; }
+  #executionRows .execution-card-sort { justify-content:flex-start; }
   #executionRows .execution-children { margin-left:3px; }
   #executionRows .execution-attribute { white-space:normal; overflow-wrap:anywhere; }
 }
