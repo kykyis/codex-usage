@@ -690,3 +690,21 @@ test("loading child history preserves unrelated root DOM nodes",()=>{
  assert.equal(root("a"),a);assert.equal(root("b"),b);
  assert.equal(a.children[0],summary);
 });
+
+test("same-generation refresh preserves unchanged cards and updates changed metadata",()=>{
+ const ui=fixture();const reply=structuredContent=>ui.receive({id:ui.messages.at(-1).id,result:{structuredContent}});
+ ui.receive({id:1,result:{}});reply(data);ui.nodes.get("executionTab").onclick();reply({available:true,agents:[{id:"root",role:"Root"}]});
+ const page=events=>({available:true,generation:"g",lineage:"l",events,nextBefore:null});
+ const a={id:"a",kind:"shell",outputChars:3},b={id:"b",kind:"shell",exitCode:0};
+ reply(page([a,b]));
+ const root=id=>ui.nodes.get("executionRows").children.find(e=>e.dataset.eventId===id);
+ const first=root("a"),second=root("b");
+ ui.nodes.get("executionRefresh").onclick();reply(page([a,b]));
+ assert.equal(root("a"),first);assert.equal(root("b"),second);
+ ui.nodes.get("executionRefresh").onclick();reply(page([a,{...b,exitCode:1},{id:"c",kind:"shell"}]));
+ assert.equal(root("a"),first);
+ assert.notEqual(root("b"),second);
+ assert.ok(root("c"));
+ assert.match(root("b").children[0].children[1].children.map(node=>node.textContent).join(" "),/Exit code: 1/);
+ assert.deepEqual(Array.from(ui.nodes.get("executionRows").children,node=>node.dataset.eventId),["c","b","a"]);
+});
