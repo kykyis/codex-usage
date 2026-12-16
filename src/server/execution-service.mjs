@@ -119,11 +119,13 @@ function eventSummary(record,projection,navigation){
 function projectionPage(projection,args,navigation){
   const parent=projection.grouped?args.parentId:undefined;
   if(parent&&!projection.groups.has(parent))return {available:false};
-  const targetParent=args.targetId?projection.relations.get(args.targetId)?.parentId:undefined;
+  let targetParent=args.targetId?projection.relations.get(args.targetId)?.parentId:undefined;
   const source=parent?(projection.children.get(parent)??[]):projection.roots;
   let target=args.targetId?(parent?args.targetId:targetParent??args.targetId):undefined;
-  if(projection.byTurn&&target){
+  if(projection.byTurn&&args.targetId){
+    target=args.targetId;
     while(projection.relations.get(target)?.parentId&&projection.relations.get(target).parentId!==parent)target=projection.relations.get(target).parentId;
+    targetParent=target===args.targetId?undefined:target;
   }
   const targetIndex=target?source.findIndex(event=>event.id===target):-1;
   if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
