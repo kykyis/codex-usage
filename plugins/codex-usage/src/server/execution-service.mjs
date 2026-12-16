@@ -1,5 +1,5 @@
 import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
-import { processReferences, processNavigation } from "../collector/execution-process-references.mjs";
+import { processNavigation } from "../collector/execution-process-references.mjs";
 import { groupExecution } from "../collector/execution-grouping.mjs";
 import { discoverSessions } from "../collector/session-discovery.mjs";
 import { readSessionLines } from "../collector/session-reader.mjs";
@@ -50,6 +50,64 @@ export function resolveAgentTarget(target,allowed,files,agentPaths){
   const matches=[...allowed].filter(id=>files.has(id)&&agentPaths.has(id)&&
     (target.startsWith("/")?agentPaths.get(id)===target:agentPaths.get(id).split("/").at(-1)===target));
   return matches.length===1?matches[0]:null;
+}
+
+const hasArguments=value=>value!=null && (typeof value!=="string" || value.length>0);
+
+function childKinds(events){
+  return [...new Set(events.flatMap(child=>child.kind==="call"&&
+    ["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))
+    ?["call","agent_operation"]:[child.kind]))];
+}
+
+function referenceCount(events,navigation){
+  const edges=new Set();
+  for(const event of events){
+    const links=navigation.get(event.id);
+    for(const ref of links?.processReferences??[])edges.add(JSON.stringify([event.id,ref.eventId]));
+    for(const ref of links?.processBackReferences??[])edges.add(JSON.stringify([ref.eventId,event.id]));
+  }
+  return edges.size;
+}
+
+function executionProjection(snapshot,grouped){
+  if(!grouped)return snapshot.timeline??={roots:snapshot.events,children:new Map(),relations:new Map(),groups:new Map(),grouped:false};
+  if(snapshot.grouped)return snapshot.grouped;
+  const {groups,relations}=groupExecution(snapshot.events);
+  const children=new Map(),roots=[];
+  for(const event of snapshot.events){
+    const parent=relations.get(event.id)?.parentId;
+    if(!parent){roots.push(event);continue;}
+    if(!children.has(parent))children.set(parent,[]);
+    children.get(parent).push(event);
+  }
+  const byId=new Map(snapshot.events.map(event=>[event.id,event]));
+  const containers=new Map(groups.map(group=>{
+    const members=children.get(group.id)??[];
+    return [group.id,{cellId:group.cellId,state:group.state,childCount:members.length,childKinds:childKinds(members),referenceCount:referenceCount([byId.get(group.id),...members].filter(Boolean),snapshot.processNavigation)}];
+  }));
+  return snapshot.grouped={roots,children,relations,groups:containers,grouped:true};
+}
+
+function eventSummary(record,projection,navigation){
+  const {output,arguments:details,...event}=record;
+  const group=projection.groups.get(event.id);
+  return {...event,hasArguments:hasArguments(details),...navigation.get(event.id),
+    ...projection.relations.get(event.id),...(group?{group}:{})};
+}
+
+function projectionPage(projection,args,navigation){
+  const parent=projection.grouped?args.parentId:undefined;
+  if(parent&&!projection.groups.has(parent))return {available:false};
+  const targetParent=args.targetId?projection.relations.get(args.targetId)?.parentId:undefined;
+  const source=parent?(projection.children.get(parent)??[]):projection.roots;
+  const target=args.targetId?(parent?args.targetId:targetParent??args.targetId):undefined;
+  const targetIndex=target?source.findIndex(event=>event.id===target):-1;
+  if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
+  const end=Math.min(args.targetId?targetIndex+1:args.before??source.length,source.length);
+  const start=Math.max(0,end-(args.limit??100));
+  return {available:true,events:source.slice(start,end).map(event=>eventSummary(event,projection,navigation)),
+    nextBefore:start||null,total:source.length,...(projection.grouped&&args.targetId?{targetParent}:{})};
 }
 
 export function createExecutionService({home, discover = discoverSessions, state = readStateMetadata, read = readExecutionSession} = {}) {
@@ -186,8 +244,8 @@ export function createExecutionService({home, discover = discoverSessions, state
         if (kind === "detail") {
           const event = snapshot.events.find(e=>e.id===args.eventId);
           if (!event) return {available:false};
-          snapshot.processReferences ??= processReferences(snapshot.events);
-          const references=snapshot.processReferences.get(event.id);
+          snapshot.processNavigation ??= processNavigation(snapshot.events);
+          const references=snapshot.processNavigation.get(event.id)?.processReferences;
           const output = event.output;
           const argumentText = typeof event.arguments === "string" ? event.arguments : event.arguments == null ? "" : JSON.stringify(event.arguments,null,2);
           const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
@@ -202,42 +260,12 @@ export function createExecutionService({home, discover = discoverSessions, state
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
         const terminalMetadata=args.parentId?{}:{observedSessions:snapshot.observedSessions,terminalOmitted:snapshot.terminalSessions?.omitted??null,terminalPollingUnavailable:snapshot.terminalSessions?.pollingUnavailable??null};
         snapshot.processNavigation ??= processNavigation(snapshot.events);
-        const hasArguments=value=>value!=null && (typeof value!=="string" || value.length>0);
-        if(args.view==="grouped") {
-          if(!snapshot.grouped) {
-            const {groups,relations}=groupExecution(snapshot.events);
-            const groupMap=new Map(groups.map(g=>[g.id,g]));
-            const children=new Map();
-            const roots=[];
-            for(const event of snapshot.events) {
-              const relation=relations.get(event.id);
-              if(relation?.parentId) {
-                if(!children.has(relation.parentId))children.set(relation.parentId,[]);
-                children.get(relation.parentId).push(event);
-              } else roots.push(event);
-            }
-            snapshot.grouped={groupMap,relations,children,roots};
-          }
-          const {groupMap,relations,children,roots}=snapshot.grouped;
-          if(args.parentId&&!groupMap.has(args.parentId))return {available:false};
-          const targetParent=args.targetId?relations.get(args.targetId)?.parentId:undefined;
-          const source=args.parentId?(children.get(args.parentId)??[]):roots;
-          const targetIndex=args.targetId?source.findIndex(e=>e.id===(args.parentId?args.targetId:targetParent??args.targetId)):-1;
-          if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
-          const end=Math.min(args.targetId?targetIndex+1:args.before??source.length,source.length);
-          const start=Math.max(0,end-(args.limit??100));
-          const events=source.slice(start,end).map(({output,arguments:details,...event})=>{
-            const group=groupMap.get(event.id);
-            return {...event,hasArguments:hasArguments(details),...snapshot.processNavigation.get(event.id),...relations.get(event.id),...(group?{group:{cellId:group.cellId,state:group.state,childCount:children.get(event.id)?.length??0,childKinds:[...new Set((children.get(event.id)??[]).flatMap(child=>child.kind==="call"&&["spawn_agent","followup_task","send_message","list_agent_models"].includes(child.toolName?.split(".").at(-1))?["call","agent_operation"]:[child.kind]))]}}:{})};
-          });
-          return {available:true,generation:snapshot.generation,lineage:snapshot.generation,sourceLineage:snapshot.lineage,events,nextBefore:start||null,total:source.length,...terminalMetadata,gaps:snapshot.gaps,...(args.targetId?{targetParent}: {})};
-        }
-        const targetIndex=args.targetId?snapshot.events.findIndex(e=>e.id===args.targetId):-1;
-        if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
-        const end = Math.min(args.targetId?targetIndex+1:args.before ?? snapshot.events.length,snapshot.events.length);
-        const start = Math.max(0,end-(args.limit ?? 100));
-        const events = snapshot.events.slice(start,end).map(({output,arguments:details,...event})=>({...event,hasArguments:hasArguments(details),...snapshot.processNavigation.get(event.id)}));
-        return {available:true,generation:snapshot.generation,lineage:snapshot.lineage,events,nextBefore:start||null,total:snapshot.events.length,...terminalMetadata,gaps:snapshot.gaps};
+        const grouped=args.view==="grouped";
+        const projection=executionProjection(snapshot,grouped);
+        const page=projectionPage(projection,args,snapshot.processNavigation);
+        if(!page.available)return page;
+        return {...page,generation:snapshot.generation,lineage:grouped?snapshot.generation:snapshot.lineage,
+          ...(grouped?{sourceLineage:snapshot.lineage}:{}),...terminalMetadata,gaps:snapshot.gaps};
       });
     },
     dispose() { cache.dispose(); }
