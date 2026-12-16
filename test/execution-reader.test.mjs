@@ -64,3 +64,24 @@ test("append matches cold read including late timestamps and ambiguous call IDs"
     assert.equal(incremental.events[2].relatedEventId,undefined);
   }finally{await rm(root,{recursive:true,force:true});}
 });
+
+test("lifecycle-only append preserves execution events and matches cold read",async()=>{
+  const root=await mkdtemp(join(tmpdir(),"execution-turn-"));
+  const path=join(root,"rollout-test.jsonl");
+  const line=(type,payload)=>JSON.stringify({type,payload})+"\n";
+  try{
+    await writeFile(path,line("session_meta",{id:"root"})+
+      line("event_msg",{type:"task_started",turn_id:"t"})+
+      line("response_item",{type:"message",role:"user",content:[{type:"input_text",text:"hello"}]}));
+    const first=await readExecutionSession({root,path},"root");
+    await appendFile(path,line("event_msg",{type:"task_complete",turn_id:"t",duration_ms:25,last_agent_message:"not retained"}));
+    const incremental=await readExecutionSession({root,path},"root",first);
+    const cold=await readExecutionSession({root,path},"root");
+    assert.equal(first.turnBoundaries.length,1);
+    assert.equal(incremental.turnBoundaries.length,2);
+    assert.equal(incremental.events,first.events);
+    assert.deepEqual(incremental.turnBoundaries,cold.turnBoundaries);
+    assert.deepEqual(incremental.events,cold.events);
+    assert.ok(!JSON.stringify(incremental.turnBoundaries).includes("not retained"));
+  }finally{await rm(root,{recursive:true,force:true});}
+});
