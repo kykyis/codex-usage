@@ -33,3 +33,25 @@ export function indexTurns(boundaries){
   }
   return index;
 }
+
+// Explicit ownership wins. Only unique call/output pairs can supply missing ownership.
+export function turnOwnership(events,index){
+  const owners=new Map(),calls=new Map(),outputs=new Map();
+  const unique=(map,k,event)=>map.set(k,map.has(k)?null:event);
+  for(const event of events){
+    const owner=id(event.turnId);
+    if(owner&&index.has(key(event.threadId,owner))&&!index.get(key(event.threadId,owner)).conflict)
+      owners.set(event.id,owner);
+    if(!event.callId)continue;
+    const k=key(event.threadId,event.callId);
+    if(event.kind==="call")unique(calls,k,event);
+    if(event.kind==="call_output")unique(outputs,k,event);
+  }
+  for(const [k,call] of calls){
+    const output=outputs.get(k);
+    if(!call||!output)continue;
+    if(call.turnId==null&&owners.has(output.id))owners.set(call.id,owners.get(output.id));
+    if(output.turnId==null&&owners.has(call.id))owners.set(output.id,owners.get(call.id));
+  }
+  return owners;
+}
