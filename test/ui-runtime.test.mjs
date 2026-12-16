@@ -684,7 +684,9 @@ test("loading child history preserves unrelated root DOM nodes",()=>{
  const a=root("a"),b=root("b"),summary=a.children[0];
  a.open=true;a.ontoggle();reply(page([{id:"child",kind:"shell"}]));
  assert.equal(root("a"),a);assert.equal(root("b"),b);assert.equal(a.children[0],summary);
+ const child=a.children.at(-1).children.find(e=>e.dataset.eventId==="child");
  const sort=summary.children[4].children[0];sort.onclick();
+ assert.equal(a.children.at(-1).children.find(e=>e.dataset.eventId==="child"),child);
  assert.equal(root("a"),a);assert.equal(root("b"),b);
  assert.equal(a.children[0],summary);
 });
