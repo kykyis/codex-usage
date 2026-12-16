@@ -1,3 +1,4 @@
+import { projectTurns } from "../collector/execution-turn-projection.mjs";
 import { classifyTool, isAgentOperation } from "../shared/tool-catalog.mjs";
 import { unmatchedTerminalSessions } from "../collector/execution-terminal-sessions.mjs";
 import { processNavigation } from "../collector/execution-process-references.mjs";
@@ -90,6 +91,25 @@ function executionProjection(snapshot,grouped){
   return snapshot.grouped={roots,children,relations,groups:containers,grouped:true};
 }
 
+function turnProjection(snapshot){
+  if(snapshot.byTurn)return snapshot.byTurn;
+  const grouped=executionProjection(snapshot,true);
+  const projected=projectTurns(snapshot.events,snapshot.turnBoundaries??[],grouped.relations);
+  const groups=new Map(),relations=new Map();
+  const byId=new Map(snapshot.events.map(event=>[event.id,event]));
+  for(const [id,parentId] of projected.parents)relations.set(id,{...grouped.relations.get(id),parentId});
+  for(const [id,cellReference] of projected.cellReferences)relations.set(id,{...relations.get(id),cellReference});
+  for(const [id,group] of grouped.groups){
+    const members=projected.children.get(id)??[];
+    groups.set(id,{...group,childCount:members.length,childKinds:childKinds(members),referenceCount:referenceCount([byId.get(id),...members].filter(Boolean),snapshot.processNavigation)});
+  }
+  for(const [id] of projected.turns){
+    const members=projected.children.get(id)??[];
+    groups.set(id,{childCount:members.length,childKinds:childKinds(members.flatMap(event=>[event,...(projected.children.get(event.id)??[])]))});
+  }
+  return snapshot.byTurn={roots:projected.roots,children:projected.children,relations,groups,grouped:true,byTurn:true};
+}
+
 function eventSummary(record,projection,navigation){
   const {output,arguments:details,...event}=record;
   const group=projection.groups.get(event.id);
@@ -100,9 +120,14 @@ function eventSummary(record,projection,navigation){
 function projectionPage(projection,args,navigation){
   const parent=projection.grouped?args.parentId:undefined;
   if(parent&&!projection.groups.has(parent))return {available:false};
-  const targetParent=args.targetId?projection.relations.get(args.targetId)?.parentId:undefined;
+  let targetParent=args.targetId?projection.relations.get(args.targetId)?.parentId:undefined;
   const source=parent?(projection.children.get(parent)??[]):projection.roots;
-  const target=args.targetId?(parent?args.targetId:targetParent??args.targetId):undefined;
+  let target=args.targetId?(parent?args.targetId:targetParent??args.targetId):undefined;
+  if(projection.byTurn&&args.targetId){
+    target=args.targetId;
+    while(projection.relations.get(target)?.parentId&&projection.relations.get(target).parentId!==parent)target=projection.relations.get(target).parentId;
+    targetParent=target===args.targetId?undefined:target;
+  }
   const targetIndex=target?source.findIndex(event=>event.id===target):-1;
   if(args.targetId&&targetIndex<0)return {available:false,reason:"Target unavailable"};
   const end=Math.min(args.targetId?targetIndex+1:args.before??source.length,source.length);
@@ -261,8 +286,8 @@ export function createExecutionService({home, discover = discoverSessions, state
         snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions,snapshot.events);
         const terminalMetadata=args.parentId?{}:{observedSessions:snapshot.observedSessions,terminalOmitted:snapshot.terminalSessions?.omitted??null,terminalPollingUnavailable:snapshot.terminalSessions?.pollingUnavailable??null};
         snapshot.processNavigation ??= processNavigation(snapshot.events);
-        const grouped=args.view==="grouped";
-        const projection=executionProjection(snapshot,grouped);
+        const grouped=args.view==="grouped"||args.view==="turn";
+        const projection=args.view==="turn"?turnProjection(snapshot):executionProjection(snapshot,grouped);
         const page=projectionPage(projection,args,snapshot.processNavigation);
         if(!page.available)return page;
         return {...page,generation:snapshot.generation,lineage:grouped?snapshot.generation:snapshot.lineage,
