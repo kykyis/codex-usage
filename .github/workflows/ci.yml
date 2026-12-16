@@ -53,3 +53,10 @@ jobs:
           set -o pipefail
           echo '## Execution turn projection benchmark' >> "$GITHUB_STEP_SUMMARY"
           node --expose-gc scripts/benchmark-execution-turns.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Benchmark execution turn service
+        run: |
+          set -o pipefail
+          echo '## Execution turn service benchmark' >> "$GITHUB_STEP_SUMMARY"
+          for count in 1000 10000 50000; do
+            node --expose-gc scripts/benchmark-execution-service.mjs "$count" --turn | tee -a "$GITHUB_STEP_SUMMARY"
+          done
