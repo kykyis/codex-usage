@@ -40,15 +40,10 @@ if (requestedBefore != null) {
   rows = data.events;
 }
 
-before =
-  requestedBefore != null
-    ? data.nextBefore
-    : sameLineage
-      ? Math.max(0, data.total - rows.length) || null
-      : data.nextBefore;
+before = data.nextBefore;
 
-if (data.total == null) {
-  before = data.nextBefore;
+if (requestedBefore == null && sameLineage && data.total != null) {
+  before = Math.max(0, data.total - rows.length) || null;
 }
 return { rows, before };
 }
