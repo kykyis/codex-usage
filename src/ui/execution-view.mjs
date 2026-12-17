@@ -1,3 +1,4 @@
+import { renderEventDetail } from "./execution-event-detail.mjs";
 import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
 import { createRootRenderer, updateRootPagination } from "./execution-root-renderer.mjs";
@@ -142,18 +143,14 @@ export function createExecutionView(
       setChildNewest,
       childReorders,
       detailRenderers,
-      details,
-      renderedDetails,
-      failed,
-      blockPreferences,
-      selectAgent,
-      requestDetail,
+      renderDetail: (event, row) => renderEventDetail(event, row, {
+        details, renderedDetails, failed, blockPreferences, agents, selectAgent, requestDetail
+      }),
       expanded,
       childPages,
       loadChildren,
       childRenderers,
-      loadDetail,
-      getAgents: () => agents
+      loadDetail
     });
 
     for (const event of orderedEvents(rows, newestFirst)) {

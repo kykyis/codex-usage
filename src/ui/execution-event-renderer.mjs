@@ -1,6 +1,5 @@
 import { attachExecutionChildren } from "./execution-child-renderer.mjs";
 import { createExecutionCard } from "./execution-card.mjs";
-import { renderEventDetail } from "./execution-event-detail.mjs";
 import { matchesFilter } from "./execution-filter.mjs";
 import { $ } from "./dom.mjs";
 
@@ -11,18 +10,12 @@ export function createEventRenderer({
   setChildNewest,
   childReorders,
   detailRenderers,
-  details,
-  renderedDetails,
-  failed,
-  blockPreferences,
-  selectAgent,
-  requestDetail,
+  renderDetail,
   expanded,
   childPages,
   loadChildren,
   childRenderers,
-  loadDetail,
-  getAgents
+  loadDetail
 }) {
   function renderEvent(event, container, nested = false, scriptLeaf = false) {
     if (!matchesFilter(event, $("executionFilter").value, scriptLeaf)) {
@@ -72,15 +65,7 @@ export function createEventRenderer({
           last.remove();
         }
 
-        renderEventDetail(event, row, {
-          details,
-          renderedDetails,
-          failed,
-          blockPreferences,
-          agents: getAgents(),
-          selectAgent,
-          requestDetail
-        });
+        renderDetail(event, row);
       };
 
       detailRenderers.set(event.id, update);
