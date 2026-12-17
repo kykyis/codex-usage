@@ -74,15 +74,7 @@ export function classifyTool(event) {
     return { category: "agent_operation", label: agents.get(legacy), identity: legacy };
   }
 
-  const entry = codeModeOperation(event)
-    ? builtins.get(codeModeOperation(event))
-    : ns == null
-      ? builtins.get(name)
-      : ns === "clock" && name === "sleep"
-        ? ["call", "Sleep"]
-        : ns === "web" && name === "run"
-          ? ["web", "Web tool"]
-          : null;
+  const entry = builtinEntry(event, name, ns);
 
   if (entry) {
     return { category: entry[0], label: entry[1], identity: name };
@@ -121,4 +113,26 @@ function classifyExternal(event, name, ns) {
     provider: providers.get(wrapped ? prefix : server) ?? server ?? null,
     identity: name
   };
+}
+
+function builtinEntry(event, name, ns) {
+  const operation = codeModeOperation(event);
+
+  if (operation) {
+    return builtins.get(operation);
+  }
+
+  if (ns == null) {
+    return builtins.get(name);
+  }
+
+  if (ns === "clock" && name === "sleep") {
+    return ["call", "Sleep"];
+  }
+
+  if (ns === "web" && name === "run") {
+    return ["web", "Web tool"];
+  }
+
+  return null;
 }
