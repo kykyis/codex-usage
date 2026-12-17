@@ -31,26 +31,41 @@ function fixture() {
       getBoundingClientRect() {
         return { left: 20, right: 170, top: 200, bottom: 220, width: 150, height: 50 };
       },
+      parentNode: null,
+      remove() {
+        if (this.parentNode) {
+          const siblings = this.parentNode.children;
+          siblings.splice(siblings.indexOf(this), 1);
+          this.parentNode = null;
+        }
+      },
       append(...children) {
-        this.children.push(...children.flatMap((child) => (child.fragment ? child.children : [child])));
+        for (const child of children) {
+          this.insertBefore(child, null);
+        }
       },
       insertBefore(child, anchor) {
         if (child === anchor) {
           return;
         }
-
-        const previous = this.children.indexOf(child);
-
-        if (previous >= 0) {
-          this.children.splice(previous, 1);
+        if (child.fragment) {
+          for (const node of [...child.children]) {
+            this.insertBefore(node, anchor);
+          }
+          return;
         }
-
-        const index = anchor ? this.children.indexOf(anchor) : this.children.length;
-
-        this.children.splice(index, 0, ...(child.fragment ? child.children : [child]));
+        child.remove?.();
+        const index = anchor == null ? this.children.length : this.children.indexOf(anchor);
+        assert.ok(index >= 0, "Anchor must belong to parent");
+        this.children.splice(index, 0, child);
+        child.parentNode = this;
       },
-      replaceChildren() {
+      replaceChildren(...children) {
+        for (const child of this.children) {
+          child.parentNode = null;
+        }
         this.children = [];
+        this.append(...children);
       },
       cloneNode() {
         return element();
@@ -129,7 +144,7 @@ function fixture() {
     createElement: element,
     createDocumentFragment: () => ({ ...element(), fragment: true }),
     createElementNS: element,
-    createTextNode: (text) => ({ textContent: text }),
+    createTextNode: (text) => ({ ...element(), textContent: text }),
     addEventListener(name, fn) {
       const previous = listeners.get(name);
 
