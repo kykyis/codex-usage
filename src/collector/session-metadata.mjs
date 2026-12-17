@@ -67,18 +67,7 @@ export function reconcileSessions(streams) {
   for (const group of groups.values()) {
     group.sort((a, b) => b.events.length - a.events.length || a.gaps - b.gaps);
     const chosen = group[0];
-    const compatible = group.every(
-      (s) =>
-        ["cwd", "parentId", "role"].every(
-          (k) => !s.metadata[k] || !chosen.metadata[k] || s.metadata[k] === chosen.metadata[k]
-        ) && s.events.every((e, i) => same(e, chosen.events[i]))
-    );
-
-    // Also reject conflicting values when the chosen stream lacks metadata.
-    if (
-      !compatible ||
-      ["cwd", "parentId", "role"].some((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size > 1)
-    ) {
+    if (!compatibleCopies(group, chosen, same)) {
       conflicts++;
       continue;
     }
@@ -129,4 +118,17 @@ export function reconcileSessions(streams) {
   }
 
   return { sessions, edges, events, contexts, coverage: { missing, conflicts, gaps, complete: false } };
+}
+
+function compatibleCopies(group, chosen, same) {
+  const compatible = group.every(
+    (s) =>
+      ["cwd", "parentId", "role"].every(
+        (k) => !s.metadata[k] || !chosen.metadata[k] || s.metadata[k] === chosen.metadata[k]
+      ) && s.events.every((e, i) => same(e, chosen.events[i]))
+  );
+
+  // Also reject conflicting values when the chosen stream lacks metadata.
+  return !(!compatible ||
+      ["cwd", "parentId", "role"].some((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size > 1));
 }
