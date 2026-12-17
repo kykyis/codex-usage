@@ -26,6 +26,35 @@ function listAgents(activeId, files, allowed, metadata, labels) {
   };
 }
 
+function readHistoryPage(snapshot, args) {
+  snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions, snapshot.events);
+  const terminalMetadata = args.parentId
+    ? {}
+    : {
+        observedSessions: snapshot.observedSessions,
+        terminalOmitted: snapshot.terminalSessions?.omitted ?? null,
+        terminalPollingUnavailable: snapshot.terminalSessions?.pollingUnavailable ?? null
+      };
+
+  snapshot.processNavigation ??= processNavigation(snapshot.events);
+  const grouped = args.view === "grouped" || args.view === "turn";
+  const projection = args.view === "turn" ? turnProjection(snapshot) : executionProjection(snapshot, grouped);
+  const page = projectionPage(projection, args, snapshot.processNavigation);
+
+  if (!page.available) {
+    return page;
+  }
+
+  return {
+    ...page,
+    generation: snapshot.generation,
+    lineage: grouped ? snapshot.generation : snapshot.lineage,
+    ...(grouped ? { sourceLineage: snapshot.lineage } : {}),
+    ...terminalMetadata,
+    gaps: snapshot.gaps
+  };
+}
+
 export function createExecutionService({
   home,
   discover = discoverSessions,
@@ -85,32 +114,7 @@ export function createExecutionService({
           return executionDetail(snapshot, args, allowed, files, agentPaths, resolveAgentTarget);
         }
 
-        snapshot.observedSessions ??= unmatchedTerminalSessions(snapshot.terminalSessions, snapshot.events);
-        const terminalMetadata = args.parentId
-          ? {}
-          : {
-              observedSessions: snapshot.observedSessions,
-              terminalOmitted: snapshot.terminalSessions?.omitted ?? null,
-              terminalPollingUnavailable: snapshot.terminalSessions?.pollingUnavailable ?? null
-            };
-
-        snapshot.processNavigation ??= processNavigation(snapshot.events);
-        const grouped = args.view === "grouped" || args.view === "turn";
-        const projection = args.view === "turn" ? turnProjection(snapshot) : executionProjection(snapshot, grouped);
-        const page = projectionPage(projection, args, snapshot.processNavigation);
-
-        if (!page.available) {
-          return page;
-        }
-
-        return {
-          ...page,
-          generation: snapshot.generation,
-          lineage: grouped ? snapshot.generation : snapshot.lineage,
-          ...(grouped ? { sourceLineage: snapshot.lineage } : {}),
-          ...terminalMetadata,
-          gaps: snapshot.gaps
-        };
+        return readHistoryPage(snapshot, args);
       });
     },
     dispose() {
