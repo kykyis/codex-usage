@@ -89,3 +89,23 @@ export function cellHeader(value: unknown): CellHeader | null {
 
   return cellId ? { state: "running", cellId } : terminalHeader(line);
 }
+
+/** Redact encrypted fields recursively before exposing arguments. */
+export function safeArguments(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(safeArguments);
+  }
+
+  const record = recordValue(value);
+
+  if (!record) {
+    return value ?? null;
+  }
+
+  return Object.fromEntries(
+    Object.entries(record).map(([key, item]) => [
+      key,
+      key === "encrypted_content" || key === "ciphertext" ? "[encrypted]" : safeArguments(item)
+    ])
+  );
+}
