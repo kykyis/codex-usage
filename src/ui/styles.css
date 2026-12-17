@@ -756,13 +756,24 @@ details[open] .execution-heading::before {
     grid-template-areas: "heading status" "meta refs";
     gap: 4px 8px;
   }
+  #executionRows .execution-card-grid .execution-meta {
+    padding-inline-start: 37px;
+  }
 }
 @container execution-history (max-width:379px) {
   #executionRows .execution-card-grid {
+    grid-template-columns: minmax(0, 1fr) 76px;
     grid-template-areas: "heading status" "meta meta" "refs refs";
   }
   #executionRows .execution-card-references {
     justify-content: flex-start;
+    padding-inline-start: 37px;
+  }
+  #executionRows .execution-navigation {
+    justify-content: flex-start;
+  }
+  #executionView .execution-children > button {
+    height: 36px;
   }
   #executionRows .execution-children,
   #executionRows .execution-container-toolbar {
@@ -783,24 +794,11 @@ details[open] .execution-heading::before {
 #executionRows .execution-meta:empty {
   visibility: hidden;
 }
-@container execution-history (max-width:559px) {
-  #executionRows .execution-card-grid .execution-meta {
-    padding-inline-start: 37px;
-  }
-}
 #executionRows .execution-card-status {
   white-space: nowrap;
 }
 #executionRows .execution-children > button {
   flex-shrink: 0;
-}
-@container execution-history (max-width:379px) {
-  #executionView .execution-children > button {
-    height: 36px;
-  }
-  #executionRows .execution-card-references {
-    padding-inline-start: 37px;
-  }
 }
 
 #executionRows .execution-event-title {
@@ -817,12 +815,4 @@ details[open] .execution-heading::before {
 }
 #executionRows .execution-navigation {
   flex-wrap: wrap;
-}
-@container execution-history (max-width:379px) {
-  #executionRows .execution-card-grid {
-    grid-template-columns: minmax(0, 1fr) 76px;
-  }
-  #executionRows .execution-navigation {
-    justify-content: flex-start;
-  }
 }
