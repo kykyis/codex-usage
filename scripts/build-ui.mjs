@@ -42,6 +42,16 @@ const modules = [
 
 for (const path of paths) {
   const source = await read(path);
+  const dependencies = ts.preProcessFile(source, true, true).importedFiles;
+  for (const dependency of dependencies) {
+    const target = new URL(dependency.fileName, "https://local.invalid/" + path);
+    const id = target.pathname.slice(1);
+    if (!dependency.fileName.startsWith(".") || target.origin !== "https://local.invalid" ||
+        (!paths.includes(id) && id !== "src/ui/palette.mjs")) {
+      throw Error("Unbundled UI dependency: " + path + " -> " + dependency.fileName);
+    }
+  }
+
   const compiled = ts.transpileModule(source, {
     fileName: path.replace(/\.mjs$/, ".js"),
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
