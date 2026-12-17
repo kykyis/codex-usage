@@ -1,7 +1,7 @@
 import { constants } from "node:fs";
 import { stat, open, realpath } from "node:fs/promises";
 import { randomUUID, createHash } from "node:crypto";
-import { fileSignature } from "./execution-catalog.mjs";
+import { fileSignature, exceedsExecutionReadLimit } from "./execution-catalog.mjs";
 
 // Check a bounded prefix and the previous complete-record boundary before append reuse.
 async function fingerprint(file, offset) {
@@ -57,7 +57,7 @@ if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
     snapshot.fingerprint === (await fingerprint(file, snapshot.offset));
 
   // Avoid retaining arbitrarily large selected histories in the panel process.
-  if (info.size > 128 * 1024 * 1024 || (file.path.endsWith(".zst") && info.size > 16 * 1024 * 1024)) {
+  if (exceedsExecutionReadLimit(file, info)) {
     resource.snapshot = null;
 
     return { available: false, reason: "Session exceeds execution read limit" };

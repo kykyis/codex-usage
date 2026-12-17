@@ -1,5 +1,5 @@
 import { stat } from "node:fs/promises";
-import { fileSignature } from "./execution-catalog.mjs";
+import { fileSignature, exceedsExecutionReadLimit } from "./execution-catalog.mjs";
 
 export async function selectExecutionSource(candidates, id, resource, read) {
 let file = candidates[0];
@@ -20,7 +20,7 @@ if (candidates.length > 1) {
     for (const candidate of candidates) {
       const info = await stat(candidate.path);
 
-      if (info.size > 128 * 1024 * 1024 || (candidate.path.endsWith(".zst") && info.size > 16 * 1024 * 1024)) {
+      if (exceedsExecutionReadLimit(candidate, info)) {
         return { available: false, reason: "Duplicate source exceeds read limit" };
       }
 
