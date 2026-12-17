@@ -18,7 +18,8 @@
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "fix": "npm run lint:fix && npm run format",
-    "verify": "npm run format:check && npm run lint && npm run check && npm test && npm run package && node scripts/smoke-package.mjs"
+    "verify": "npm run format:check && npm run lint && npm run check && npm test && npm run package && node scripts/smoke-package.mjs",
+    "check:ui": "tsc -p tsconfig.ui.json"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "5.10.0",
