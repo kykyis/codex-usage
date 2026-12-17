@@ -1,3 +1,4 @@
+import { createRootRenderer } from "./execution-root-renderer.mjs";
 import { createExecutionCard } from "./execution-card.mjs";
 import { renderEventDetail } from "./execution-event-detail.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
@@ -391,112 +392,7 @@ export function createExecutionView(
       renderEvent(event, list);
     }
 
-    appendRootPage = (events) => {
-      const fragment = document.createDocumentFragment?.();
-
-      if (!fragment || (!newestFirst && !list.insertBefore)) {
-        render();
-
-        return;
-      }
-
-      const anchor = Array.from(list.children).find((el) => el.dataset.eventId);
-      const top = anchor?.getBoundingClientRect?.().top;
-
-      for (const event of newestFirst ? [...events].reverse() : events) {
-        renderEvent(event, fragment);
-      }
-
-      if (newestFirst) {
-        list.append(fragment);
-      } else {
-        list.insertBefore(fragment, anchor ?? null);
-      }
-
-      if (!newestFirst && top != null && anchor) {
-        window.scrollBy?.(0, anchor.getBoundingClientRect().top - top);
-      }
-
-      $("executionOlder").hidden = before == null || newestFirst;
-      $("executionOlderBottom").hidden = before == null || !newestFirst;
-    };
-    reconcileRoot = (previous) => {
-      const old = new Map(previous.map((event) => [event.id, event]));
-      const nodes = new Map(
-        Array.from(list.children)
-          .filter((node) => node.dataset?.eventId)
-          .map((node) => [node.dataset.eventId, node])
-      );
-      const fragment = document.createDocumentFragment?.();
-
-      if (!fragment || !list.insertBefore) {
-        render();
-
-        return;
-      }
-
-      const wanted = new Set(rows.map((event) => event.id));
-
-      for (const [id, node] of nodes) {
-        if (!wanted.has(id)) {
-          if (node.remove) {
-            node.remove();
-          } else {
-            list.children.splice(list.children.indexOf(node), 1);
-          }
-        }
-      }
-
-      for (const event of newestFirst ? [...rows].reverse() : rows) {
-        let node = nodes.get(event.id);
-
-        if (node && JSON.stringify(old.get(event.id)) !== JSON.stringify(event)) {
-          if (node.remove) {
-            node.remove();
-          } else {
-            list.children.splice(list.children.indexOf(node), 1);
-          }
-
-          node = undefined;
-        }
-
-        if (!node) {
-          const staging = document.createDocumentFragment();
-
-          renderEvent(event, staging);
-          node = staging.children[0];
-        }
-
-        if (node) {
-          list.insertBefore(node, null);
-        }
-      }
-
-      $("executionOlder").hidden = before == null || newestFirst;
-      $("executionOlderBottom").hidden = before == null || !newestFirst;
-    };
-    reorderRoot = () => {
-      const nodes = Array.from(list.children).filter((node) => node.dataset.eventId);
-
-      if (!list.insertBefore) {
-        render();
-
-        return;
-      }
-
-      const byId = new Map(nodes.map((node) => [node.dataset.eventId, node]));
-
-      for (const event of newestFirst ? [...rows].reverse() : rows) {
-        const node = byId.get(event.id);
-
-        if (node) {
-          list.insertBefore(node, null);
-        }
-      }
-
-      $("executionOlder").hidden = before == null || newestFirst;
-      $("executionOlderBottom").hidden = before == null || !newestFirst;
-    };
+    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, render, () => ({ rows, newestFirst, before })));
     $("executionMode").value = mode;
     list.scrollTop = scrollTop;
     $("executionOlder").hidden = before == null || newestFirst;
