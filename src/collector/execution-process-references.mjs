@@ -7,35 +7,10 @@ export function staticProcessIds(source) {
     return [];
   }
 
-  // Replace quoted strings with opaque tokens before matching executable syntax.
-  const tokens = [];
-  const lexer =
-    /"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_$][\w$]*|[0-9]+|\s+|[^\s]/gy;
+  const tokens = tokenizeVerifiedPrefix(source);
 
-  while (lexer.lastIndex < source.length) {
-    const match = lexer.exec(source);
-
-    if (!match) {
-      return [];
-    }
-
-    const token = match[0];
-
-    if (/^\s|^\/\/|^\/\*/.test(token)) {
-      continue;
-    }
-
-    // Keep only the lexically verified prefix before unsupported syntax.
-    // Never scan template contents or interpolation as executable calls.
-    if (token === "\x60") {
-      break;
-    }
-
-    if (token === "'" || token === '"' || token === "/" || token === "\\") {
-      return [];
-    }
-
-    tokens.push(token);
+  if (!tokens) {
+    return [];
   }
 
   const ids = new Set();
@@ -49,41 +24,9 @@ export function staticProcessIds(source) {
       continue;
     }
 
-    let j = i + 3,
-      id = null,
-      valid = true;
-    // Accept only flat literal argument objects, with no spreads or duplicate keys.
-    const keys = new Set();
+    const id = literalProcessId(tokens, i);
 
-    while (j < tokens.length && tokens[j] !== "}") {
-      const key = tokens[j++].replace(/^["']|["']$/g, "");
-
-      if (!/^[A-Za-z_$][\w$]*$/.test(key) || keys.has(key) || tokens[j++] !== ":") {
-        valid = false;
-        break;
-      }
-
-      keys.add(key);
-      const value = tokens[j++];
-
-      if (!value || !/^(?:[0-9]+|true|false|null|"[^"]*"|'[^']*')$/.test(value)) {
-        valid = false;
-        break;
-      }
-
-      if (key === "session_id") {
-        id = processId(/^[0-9]+$/.test(value) ? Number(value) : value.replace(/^["']|["']$/g, ""));
-      }
-
-      if (tokens[j] === ",") {
-        j++;
-      } else if (tokens[j] !== "}") {
-        valid = false;
-        break;
-      }
-    }
-
-    if (valid && id !== null && tokens[j] === "}" && tokens[j + 1] === ")") {
+    if (id !== null) {
       ids.add(id);
     }
   }
@@ -177,4 +120,81 @@ export function processNavigation(events) {
   }
 
   return summaries;
+}
+
+function tokenizeVerifiedPrefix(source) {
+  // Replace quoted strings with opaque tokens before matching executable syntax.
+  const tokens = [];
+  const lexer =
+    /"(?:\\[^\r\n]|[^"\\\r\n])*"|'(?:\\[^\r\n]|[^'\\\r\n])*'|\/\/[^\r\n]*|\/\*[\s\S]*?\*\/|[A-Za-z_$][\w$]*|[0-9]+|\s+|[^\s]/gy;
+
+  while (lexer.lastIndex < source.length) {
+    const match = lexer.exec(source);
+
+    if (!match) {
+      return null;
+    }
+
+    const token = match[0];
+
+    if (/^\s|^\/\/|^\/\*/.test(token)) {
+      continue;
+    }
+
+    // Keep only the lexically verified prefix before unsupported syntax.
+    // Never scan template contents or interpolation as executable calls.
+    if (token === "\x60") {
+      break;
+    }
+
+    if (token === "'" || token === '"' || token === "/" || token === "\\") {
+      return null;
+    }
+
+    tokens.push(token);
+  }
+
+  return tokens;
+}
+
+function literalProcessId(tokens, i) {
+  let j = i + 3,
+    id = null,
+    valid = true;
+  // Accept only flat literal argument objects, with no spreads or duplicate keys.
+  const keys = new Set();
+
+  while (j < tokens.length && tokens[j] !== "}") {
+    const key = tokens[j++].replace(/^["']|["']$/g, "");
+
+    if (!/^[A-Za-z_$][\w$]*$/.test(key) || keys.has(key) || tokens[j++] !== ":") {
+      valid = false;
+      break;
+    }
+
+    keys.add(key);
+    const value = tokens[j++];
+
+    if (!value || !/^(?:[0-9]+|true|false|null|"[^"]*"|'[^']*')$/.test(value)) {
+      valid = false;
+      break;
+    }
+
+    if (key === "session_id") {
+      id = processId(/^[0-9]+$/.test(value) ? Number(value) : value.replace(/^["']|["']$/g, ""));
+    }
+
+    if (tokens[j] === ",") {
+      j++;
+    } else if (tokens[j] !== "}") {
+      valid = false;
+      break;
+    }
+  }
+
+  if (valid && id !== null && tokens[j] === "}" && tokens[j + 1] === ")") {
+    return id;
+  }
+
+  return null;
 }
