@@ -62,7 +62,7 @@ Reads Codex rollout files in `$CODEX_HOME/sessions` and `archived_sessions` (def
 
 ## Contributing
 
-See the [contribution guide](docs/CONTRIBUTING.md) and [code style](docs/CODE_STYLE.md) before submitting changes.
+See the [contribution guide](docs/CONTRIBUTING.md) and [code style](docs/CODE_STYLE.md) before submitting changes. See the [architecture direction and extension guide](docs/ARCHITECTURE.md) for the target design.
 
 ## Development
 

@@ -1,6 +1,6 @@
 # Contributing
 
-Read the [code style](CODE_STYLE.md) and [development rules](../AGENTS.md) before making changes.
+Read the [code style](CODE_STYLE.md) and [development rules](../AGENTS.md) before making changes. Review the [architecture direction and extension guide](ARCHITECTURE.md) before introducing or extending components.
 
 ## Workflow
 
