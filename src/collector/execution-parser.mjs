@@ -1,5 +1,5 @@
 export { linkExecutionCalls } from "../../dist/src/collector/execution-call-links.js";
-import { processId, outputText, characterCount, cellHeader } from "../../dist/src/collector/execution-values.js";
+import { processId, outputText, characterCount, cellHeader, safeArguments } from "../../dist/src/collector/execution-values.js";
 export { processId, outputText, characterCount, cellHeader };
 import { codeModeOperation } from "../shared/tool-catalog.mjs";
 // Normalize observable rollout events; grouping is a separate projection.
@@ -8,27 +8,6 @@ const turnId = (value) => (typeof value === "string" && value.trim() === value &
 const number = (value) => (Number.isFinite(value) ? value : null);
 
 const object = (value) => value !== null && typeof value === "object";
-
-function safeArguments(value) {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    return value.map(safeArguments);
-  }
-
-  if (!object(value)) {
-    return value ?? null;
-  }
-
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      ["encrypted_content", "ciphertext"].includes(key) ? "[encrypted]" : safeArguments(item)
-    ])
-  );
-}
 
 export function parseExecutionRecord(record, ordinal, threadId) {
   const p = record?.payload;
