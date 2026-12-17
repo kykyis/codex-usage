@@ -1,7 +1,7 @@
 import { scopes, periods } from "../shared/usage-config.mjs";
 import { ProtocolError } from "./mcp-transport.mjs";
 import { uri } from "./ui-resource.mjs";
-import { executionTools, validateExecution } from "../../dist/src/shared/execution-schema.js";
+import { executionTools, decodeExecutionRequest } from "../../dist/src/shared/execution-schema.js";
 
 const tool = {
   name: "usage_probe",
@@ -90,11 +90,13 @@ export function createDispatcher({ version, usage, ui, execution }) {
         const executionTool = execution && executionTools.find((t) => t.name === params?.name);
 
         if (executionTool) {
-          if (!validateExecution(executionTool, args)) {
+          const request = decodeExecutionRequest(executionTool.name, args);
+
+          if (!request) {
             throw invalid("Invalid arguments");
           }
 
-          return response("Local execution", await execution.read(executionTool.name.slice(10), args, activeId));
+          return response("Local execution", await execution.read(request.kind, request.args, activeId));
         }
 
         if (params?.name === statsTool.name) {
