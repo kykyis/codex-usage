@@ -124,5 +124,10 @@ export function decodeExecutionRequest(name: unknown, args: unknown): ExecutionR
       return { kind: "events", args: args as ExecutionArgs<"events"> };
     case "execution_detail":
       return { kind: "detail", args: args as ExecutionArgs<"detail"> };
+    default: {
+      const exhaustive: never = tool.name;
+
+      return exhaustive;
+    }
   }
 }
