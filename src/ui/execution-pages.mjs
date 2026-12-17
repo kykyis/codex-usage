@@ -52,3 +52,26 @@ if (data.total == null) {
 }
 return { rows, before };
 }
+
+export function executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation }) {
+  const { kind, locateTarget, ...args } = next;
+
+  return {
+    execution: true,
+    revision,
+    kind,
+    locateTarget,
+    jumpSerial,
+    args:
+      kind === "agents"
+        ? {}
+        : {
+            ...args,
+            ...(agentId ? { agentId } : {}),
+            ...(kind === "events" && grouped ? { view: mode } : {}),
+            ...(generation && (kind === "detail" || args.before != null || args.parentId || args.targetId)
+              ? { generation }
+              : {})
+          }
+  };
+}

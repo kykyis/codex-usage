@@ -2,7 +2,7 @@ import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
 import { createRootRenderer } from "./execution-root-renderer.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
-import { sameEvents, mergePages, mergeRootPage } from "./execution-pages.mjs";
+import { sameEvents, mergePages, mergeRootPage, executionRequest } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 
@@ -542,28 +542,8 @@ export function createExecutionView(
     },
     snapshot() {
       const next = request ?? queue.shift() ?? { kind: "events" };
-
       request = undefined;
-      const { kind, locateTarget, ...args } = next;
-
-      return {
-        execution: true,
-        revision,
-        kind,
-        locateTarget,
-        jumpSerial,
-        args:
-          kind === "agents"
-            ? {}
-            : {
-                ...args,
-                ...(agentId ? { agentId } : {}),
-                ...(kind === "events" && grouped ? { view: mode } : {}),
-                ...(generation && (kind === "detail" || args.before != null || args.parentId || args.targetId)
-                  ? { generation }
-                  : {})
-              }
-      };
+      return executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation });
     },
     receive(req, message) {
       if (req.revision !== revision) {
