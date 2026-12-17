@@ -6,11 +6,7 @@ children.className = "execution-children";
 const pagination = document.createElement("span");
 
 pagination.className = "execution-toolbar-pagination";
-sorting.insertBefore?.(pagination, sorting.children[0] ?? null);
-
-if (!sorting.insertBefore) {
-  sorting.append(pagination);
-}
+sorting.insertBefore(pagination, sorting.children[0] ?? null);
 
 row.append(sorting);
 const update = () => {
@@ -19,12 +15,7 @@ const update = () => {
     previous.filter((node) => node.dataset?.eventId).map((node) => [node.dataset.eventId, node])
   );
   const script = previous.find((node) => node.dataset?.scriptId);
-  const desired = document.createDocumentFragment?.();
-  const destination = desired ?? children;
-
-  if (!desired) {
-    children.replaceChildren();
-  }
+  const destination = document.createDocumentFragment();
 
   if (event.kind !== "turn") {
     if (script) {
@@ -66,21 +57,12 @@ const update = () => {
     destination.append(more);
   }
 
-  if (desired) {
-    children.replaceChildren();
-    children.append(desired);
-  }
+  children.replaceChildren(destination);
 };
 
 childRenderers.set(event.id, update);
 update();
 childReorders.set(event.id, () => {
-  if (!children.insertBefore) {
-    update();
-
-    return;
-  }
-
   const nodes = Array.from(children.children);
   const script = nodes.find((node) => node.dataset?.scriptId);
   const more =

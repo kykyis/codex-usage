@@ -140,7 +140,7 @@ export function createExecutionView(
       renderEvent(event, list);
     }
 
-    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, render, () => ({ rows, newestFirst, before })));
+    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, () => ({ rows, newestFirst, before })));
     $("executionMode").value = mode;
     list.scrollTop = scrollTop;
     updateRootPagination(before, newestFirst);

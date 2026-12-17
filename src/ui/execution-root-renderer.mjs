@@ -1,16 +1,10 @@
 import { orderedEvents } from "./execution-pages.mjs";
 import { $ } from "./dom.mjs";
 
-export function createRootRenderer(list, renderEvent, render, getState) {
+export function createRootRenderer(list, renderEvent, getState) {
 const appendRootPage = (events) => {
 const { newestFirst, before } = getState();
-  const fragment = document.createDocumentFragment?.();
-
-  if (!fragment || (!newestFirst && !list.insertBefore)) {
-    render();
-
-    return;
-  }
+  const fragment = document.createDocumentFragment();
 
   const anchor = Array.from(list.children).find((el) => el.dataset.eventId);
   const top = anchor?.getBoundingClientRect?.().top;
@@ -39,13 +33,6 @@ const { rows, newestFirst, before } = getState();
       .filter((node) => node.dataset?.eventId)
       .map((node) => [node.dataset.eventId, node])
   );
-  const fragment = document.createDocumentFragment?.();
-
-  if (!fragment || !list.insertBefore) {
-    render();
-
-    return;
-  }
 
   const wanted = new Set(rows.map((event) => event.id));
 
@@ -82,11 +69,6 @@ const reorderRoot = () => {
 const { rows, newestFirst, before } = getState();
   const nodes = Array.from(list.children).filter((node) => node.dataset.eventId);
 
-  if (!list.insertBefore) {
-    render();
-
-    return;
-  }
 
   const byId = new Map(nodes.map((node) => [node.dataset.eventId, node]));
 
