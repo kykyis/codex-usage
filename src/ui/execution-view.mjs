@@ -57,15 +57,16 @@ export function createExecutionView(
     jumpToCell = false,
     jumpSerial = 0,
     jumpRecovery = 0;
-  const navigation = createExecutionNavigation((target) => {
+  function jumpTo(target, cell = false) {
     jumpSerial++;
     jumpRecovery = 0;
-    jumpToCell = false;
+    jumpToCell = cell;
     jumpTarget = target;
     $("executionFilter").value = "all";
     request = { kind: "events", targetId: target };
     refresh();
-  });
+  }
+  const navigation = createExecutionNavigation(jumpTo);
   let agents = [];
   const blockPreferences = new Map();
   const renderedDetails = new Map();
@@ -146,15 +147,7 @@ export function createExecutionView(
         return;
       }
 
-      const { row, summary, sorting, empty } = createExecutionCard(event, scriptLeaf, navigation.renderNavigation, (target) => {
-        jumpSerial++;
-        jumpRecovery = 0;
-        jumpToCell = true;
-        jumpTarget = target;
-        $("executionFilter").value = "all";
-        request = { kind: "events", targetId: jumpTarget };
-        refresh();
-      });
+      const { row, summary, sorting, empty } = createExecutionCard(event, scriptLeaf, navigation.renderNavigation, (target) => jumpTo(target, true));
 
       if (event.group) {
         const sort = document.createElement("button");
