@@ -1,4 +1,10 @@
 // Sort known timestamps without moving unknown timestamp slots.
+/**
+ * @template {{ id: string, timestamp: string | null }} T
+ * @param {readonly T[]} events
+ * @param {(event: T) => number} ordinal
+ * @returns {T[]}
+ */
 export function orderExecutionEvents(events, ordinal = (event) => Number(event.id)) {
   const known = events.filter((event) => Number.isFinite(Date.parse(event.timestamp)));
 
