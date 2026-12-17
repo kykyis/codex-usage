@@ -75,6 +75,18 @@ if (/<\/script/i.test(script) || /<\/style/i.test(css)) {
 }
 
 const option = (value, label, selected) => `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
+const stylesheet = /<link rel="stylesheet" href="\.\/styles\.css"\s*\/?>/;
+const application = '<script type="module" src="./app.mjs"></script>';
+
+for (const placeholder of ["<!-- SCOPE_OPTIONS -->", "<!-- PERIOD_OPTIONS -->", "<!-- REFRESH_OPTIONS -->", application]) {
+  if (!template.includes(placeholder)) {
+    throw Error("Missing UI template placeholder: " + placeholder);
+  }
+}
+if (!stylesheet.test(template)) {
+  throw Error("Missing UI stylesheet placeholder");
+}
+
 const html = template
   .replace("<!-- SCOPE_OPTIONS -->", scopes.map((s) => option(s, s, s === defaults.scope)).join(""))
   .replace(
@@ -85,8 +97,8 @@ const html = template
     "<!-- REFRESH_OPTIONS -->",
     refreshOptions.map((r) => option(r.value, r.label, r.value === defaults.refresh)).join("")
   )
-  .replace(/<link rel="stylesheet" href="\.\/styles\.css"\s*\/?>/, () => "<style>\n" + css + "</style>")
-  .replace('<script type="module" src="./app.mjs"></script>', () => "<script>\n" + script + "</script>")
+  .replace(stylesheet, () => "<style>\n" + css + "</style>")
+  .replace(application, () => "<script>\n" + script + "</script>")
   .replaceAll("__VERSION__", version)
   .replaceAll("__DISPLAY_VERSION__", version === "0.0.0-local" ? "local" : "v" + version);
 
