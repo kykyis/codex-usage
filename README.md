@@ -60,6 +60,10 @@ Model breakdown highlights outdated models when applicable (Session scope only, 
 
 Reads Codex rollout files in `$CODEX_HOME/sessions` and `archived_sessions` (default `~/.codex`), plus optional read-only `state_5.sqlite` metadata and `models_cache.json`. It does not read credentials, modify Codex files or store conversation text. See [security details](docs/SECURITY.md) for limitations.
 
+## Contributing
+
+See the [contribution guide](docs/CONTRIBUTING.md) and [code style](docs/CODE_STYLE.md) before submitting changes.
+
 ## Development
 
 ```bash
