@@ -581,12 +581,10 @@ details[open] .execution-heading::before {
   overflow-wrap: anywhere;
 }
 
-/* RC11: stable trailing columns, independent of nesting and missing values. */
+/* Stable history card columns and metadata. */
 #executionRows .execution-card-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 112px 86px 114px;
   align-items: center;
-  gap: 6px;
   min-width: 0;
 }
 #executionRows .execution-card-grid .execution-heading {
@@ -600,7 +598,8 @@ details[open] .execution-heading::before {
   font-weight: 400;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
+  text-align: start;
+  overflow-wrap: normal;
 }
 #executionRows .execution-card-grid .execution-meta {
   margin: 0;
@@ -642,9 +641,6 @@ details[open] .execution-heading::before {
 #executionRows .execution-navigation {
   margin: 0;
 }
-#executionRows .execution-children {
-  margin-right: -9px;
-}
 #executionRows .execution-attribute {
   white-space: nowrap;
   overflow-wrap: normal;
@@ -652,9 +648,6 @@ details[open] .execution-heading::before {
 }
 #executionRows details:not([open]) > summary .execution-child-order {
   visibility: hidden;
-}
-#executionRows .execution-timestamp {
-  text-align: start;
 }
 #executionRows .execution-navigation {
   justify-content: flex-end;
@@ -722,9 +715,6 @@ details[open] .execution-heading::before {
   word-break: normal;
   max-width: none;
   flex-shrink: 0;
-}
-#executionRows .execution-timestamp {
-  overflow-wrap: normal;
 }
 #executionRows .execution-container-toolbar {
   display: flex;
