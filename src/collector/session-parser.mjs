@@ -54,13 +54,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
       }
     }
 
-    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
-      context = null;
-    }
-
-    if (record.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
-      context = contextUsage(record, payload);
-    }
+    updateContext(record, payload);
 
     if (record?.type === "turn_context") {
       model = typeof payload?.model === "string" ? payload.model : undefined;
@@ -74,7 +68,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
       acceptResponse(record, payload);
     }
 
-    if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
+    if (isLegacyUsage(record, payload)) {
       hasLegacy = true;
     }
 
@@ -97,6 +91,16 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
         tokens: result.tokens,
         ...(model ? { model } : {})
       });
+    }
+  }
+
+  function updateContext(record, payload) {
+    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
+      context = null;
+    }
+
+    if (isLegacyUsage(record, payload)) {
+      context = contextUsage(record, payload);
     }
   }
 
@@ -183,4 +187,8 @@ function contextUsage(record, payload) {
               )
       }
     : null;
+}
+
+function isLegacyUsage(record, payload) {
+  return record.type === "event_msg" && payload?.type === "token_count" && payload.info != null;
 }
