@@ -232,77 +232,15 @@ export function createExecutionView(
     refresh();
   };
 
-  function receiveUnavailable(req, data) {
-    if (!data?.available) {
-      if (req.args.targetId || req.locateTarget) {
-        if (req.jumpSerial !== jumpSerial || (req.args.targetId ?? req.locateTarget) !== jumpTarget) {
-          if (request || queue.length) {
-            refresh();
-          }
-
-          return;
-        }
-
-        if (data?.stale && jumpRecovery++ === 0) {
-          queue.length = 0;
-          pendingChildren.clear();
-          pendingDetails.clear();
-          request = { kind: "events", locateTarget: jumpTarget };
-          refresh();
-
-          return;
-        }
-
-        jumpTarget = undefined;
-        setStatus("Target unavailable · refresh history", "error");
-
-        if (data?.stale) {
-          request = { kind: "events" };
-          refresh();
-        } else if (queue.length) {
-          refresh();
-        }
-
-        return;
-      }
-
-      setStatus(data?.stale ? "History changed · refresh" : "Execution unavailable", "error");
-
-      if (data?.stale) {
-        if (!grouped) {
-          reset();
-        } else {
-          queue.length = 0;
-          pendingChildren.clear();
-          pendingDetails.clear();
-        }
-
-        request = { kind: "events" };
-        refresh();
-      } else if (req.kind === "detail") {
-        failed.set(req.args.eventId, req.args.offset ?? 0);
-        const update = detailRenderers.get(req.args.eventId);
-
-        if (update) {
-          update();
-        } else {
-          render();
-        }
-
-        if (queue.length) {
-          refresh();
-        }
-      } else if (request || queue.length) {
-        refresh();
-      }
-
-      return;
-    }
+  function clearPendingRequests() {
+    queue.length = 0;
+    pendingChildren.clear();
+    pendingDetails.clear();
   }
 
-  function receiveTarget(req, data) {
-    if (req.args.targetId) {
-      if (req.jumpSerial !== jumpSerial || req.args.targetId !== jumpTarget) {
+  function receiveUnavailable(req, data) {
+    if (req.args.targetId || req.locateTarget) {
+      if (req.jumpSerial !== jumpSerial || (req.args.targetId ?? req.locateTarget) !== jumpTarget) {
         if (request || queue.length) {
           refresh();
         }
@@ -310,88 +248,41 @@ export function createExecutionView(
         return;
       }
 
-      // Target pages locate the ancestor; extend the loaded suffix without gaps.
-      const parent = req.args.parentId;
-      const page = parent ? childPages.get(parent) : { events: rows, before };
-      const wanted = data.targetParent && data.targetParent !== parent ? data.targetParent : jumpTarget;
-
-      if (!page?.events.some((event) => event.id === wanted)) {
-        if (page && page.before === null) {
-          jumpTarget = undefined;
-          setStatus("Target unavailable in loaded history", "error");
-
-          return;
-        }
-
-        request = {
-          kind: "events",
-          ...(parent ? { parentId: parent } : {}),
-          ...(page?.before != null ? { before: page.before } : {}),
-          locateTarget: jumpTarget
-        };
+      if (data?.stale && jumpRecovery++ === 0) {
+        clearPendingRequests();
+        request = { kind: "events", locateTarget: jumpTarget };
         refresh();
 
         return;
       }
-
-      if (data.targetParent && data.targetParent !== req.args.parentId) {
-        expanded.add(data.targetParent);
-        request = { kind: "events", parentId: data.targetParent, targetId: jumpTarget };
-        render();
-        refresh();
-
-        return;
-      }
-
-      expanded.add(jumpTarget);
-      const targetEvent = page?.events.find((event) => event.id === jumpTarget);
-
-      if (targetEvent?.group && !jumpToCell) {
-        expanded.add("script:" + jumpTarget);
-      }
-
-      const target = jumpTarget,
-        serial = jumpSerial,
-        cell = jumpToCell;
 
       jumpTarget = undefined;
-      render();
-      revealExecutionTarget(target, cell, () => serial === jumpSerial);
+      setStatus("Target unavailable · refresh history", "error");
 
-      if (!cell && targetEvent?.kind !== "turn") {
-        loadDetail(target);
-      }
-
-      if (queue.length) {
+      if (data?.stale) {
+        request = { kind: "events" };
+        refresh();
+      } else if (queue.length) {
         refresh();
       }
 
       return;
     }
-  }
 
-  function receiveChildPage(req, data) {
-    if (req.args.parentId) {
-      if (data.generation !== generation) {
-        return;
-      }
+    setStatus(data?.stale ? "History changed · refresh" : "Execution unavailable", "error");
 
-      const old = childPages.get(req.args.parentId);
-
-      childPages.set(req.args.parentId, {
-        events: mergePages(data.events, req.args.before != null ? (old?.events ?? []) : []),
-        before: data.nextBefore
-      });
-      const page = childPages.get(req.args.parentId);
-      const target = restoreChildCounts.get(req.args.parentId) ?? 0;
-
-      if (page.before != null && page.events.length < target) {
-        loadChildren(req.args.parentId, page.before);
+    if (data?.stale) {
+      if (!grouped) {
+        reset();
       } else {
-        restoreChildCounts.delete(req.args.parentId);
+        clearPendingRequests();
       }
 
-      const update = childRenderers.get(req.args.parentId);
+      request = { kind: "events" };
+      refresh();
+    } else if (req.kind === "detail") {
+      failed.set(req.args.eventId, req.args.offset ?? 0);
+      const update = detailRenderers.get(req.args.eventId);
 
       if (update) {
         update();
@@ -399,21 +290,126 @@ export function createExecutionView(
         render();
       }
 
-      restoreExpanded(page.events);
-
-      if (req.jumpSerial === jumpSerial && req.locateTarget && req.locateTarget === jumpTarget) {
-        request = { kind: "events", parentId: req.args.parentId, targetId: jumpTarget };
-        refresh();
-
-        return;
-      }
-
       if (queue.length) {
+        refresh();
+      }
+    } else if (request || queue.length) {
+      refresh();
+    }
+
+    return;
+  }
+
+  function receiveTarget(req, data) {
+    if (req.jumpSerial !== jumpSerial || req.args.targetId !== jumpTarget) {
+      if (request || queue.length) {
         refresh();
       }
 
       return;
     }
+
+    // Target pages locate the ancestor; extend the loaded suffix without gaps.
+    const parent = req.args.parentId;
+    const page = parent ? childPages.get(parent) : { events: rows, before };
+    const wanted = data.targetParent && data.targetParent !== parent ? data.targetParent : jumpTarget;
+
+    if (!page?.events.some((event) => event.id === wanted)) {
+      if (page && page.before === null) {
+        jumpTarget = undefined;
+        setStatus("Target unavailable in loaded history", "error");
+
+        return;
+      }
+
+      request = {
+        kind: "events",
+        ...(parent ? { parentId: parent } : {}),
+        ...(page?.before != null ? { before: page.before } : {}),
+        locateTarget: jumpTarget
+      };
+      refresh();
+
+      return;
+    }
+
+    if (data.targetParent && data.targetParent !== req.args.parentId) {
+      expanded.add(data.targetParent);
+      request = { kind: "events", parentId: data.targetParent, targetId: jumpTarget };
+      render();
+      refresh();
+
+      return;
+    }
+
+    expanded.add(jumpTarget);
+    const targetEvent = page?.events.find((event) => event.id === jumpTarget);
+
+    if (targetEvent?.group && !jumpToCell) {
+      expanded.add("script:" + jumpTarget);
+    }
+
+    const target = jumpTarget,
+      serial = jumpSerial,
+      cell = jumpToCell;
+
+    jumpTarget = undefined;
+    render();
+    revealExecutionTarget(target, cell, () => serial === jumpSerial);
+
+    if (!cell && targetEvent?.kind !== "turn") {
+      loadDetail(target);
+    }
+
+    if (queue.length) {
+      refresh();
+    }
+
+    return;
+  }
+
+  function receiveChildPage(req, data) {
+    if (data.generation !== generation) {
+      return;
+    }
+
+    const old = childPages.get(req.args.parentId);
+
+    childPages.set(req.args.parentId, {
+      events: mergePages(data.events, req.args.before != null ? (old?.events ?? []) : []),
+      before: data.nextBefore
+    });
+    const page = childPages.get(req.args.parentId);
+    const target = restoreChildCounts.get(req.args.parentId) ?? 0;
+
+    if (page.before != null && page.events.length < target) {
+      loadChildren(req.args.parentId, page.before);
+    } else {
+      restoreChildCounts.delete(req.args.parentId);
+    }
+
+    const update = childRenderers.get(req.args.parentId);
+
+    if (update) {
+      update();
+    } else {
+      render();
+    }
+
+    restoreExpanded(page.events);
+
+    if (req.jumpSerial === jumpSerial && req.locateTarget && req.locateTarget === jumpTarget) {
+      request = { kind: "events", parentId: req.args.parentId, targetId: jumpTarget };
+      refresh();
+
+      return;
+    }
+
+    if (queue.length) {
+      refresh();
+    }
+
+    return;
   }
 
   function receiveRootPage(req, data) {
