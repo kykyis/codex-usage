@@ -1,8 +1,10 @@
+/** @template {{id: string}} T @param {T[]} incoming @param {T[]} current */
 export function sameEvents(incoming, current) {
   const byId = new Map(current.map((event) => [event.id, event]));
 
   return incoming.every((event) => JSON.stringify(byId.get(event.id)) === JSON.stringify(event));
 }
+/** @template {{id: string}} T @param {T[]} older @param {T[]} newer */
 export function mergePages(older, newer) {
   const seen = new Set();
 
@@ -17,6 +19,13 @@ export function mergePages(older, newer) {
   });
 }
 
+/**
+ * @template {{id: string, timestamp: string}} T
+ * @param {T[]} rows
+ * @param {{events: T[], nextBefore: number | null, total?: number}} data
+ * @param {number | null | undefined} requestedBefore
+ * @param {boolean | string | undefined} sameLineage
+ */
 export function mergeRootPage(rows, data, requestedBefore, sameLineage) {
   let before;
 
@@ -73,6 +82,7 @@ export function executionRequest(next, { revision, jumpSerial, agentId, grouped,
   };
 }
 
+/** @template T @param {T[]} events @param {boolean} newestFirst */
 export function orderedEvents(events, newestFirst) {
   return newestFirst ? [...events].reverse() : events;
 }
