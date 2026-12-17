@@ -129,6 +129,5 @@ function compatibleCopies(group, chosen, same) {
   );
 
   // Also reject conflicting values when the chosen stream lacks metadata.
-  return !(!compatible ||
-      ["cwd", "parentId", "role"].some((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size > 1));
+  return compatible && ["cwd", "parentId", "role"].every((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size <= 1);
 }
