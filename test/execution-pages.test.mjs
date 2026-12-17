@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergePages, mergeRootPage, sameEvents } from "../src/ui/execution-pages.mjs";
+import { mergePages, mergeRootPage, sameEvents, executionRequest } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
 
@@ -37,4 +37,32 @@ test("root pagination uses the server cursor and preserves the loaded suffix", (
 test("root refresh without total uses the server cursor", () => {
   const data = { events: [event(2), event(3)], nextBefore: 1 };
   assert.deepEqual(mergeRootPage([event(1), event(2)], data, undefined, true), { rows: [event(1), event(2), event(3)], before: 1 });
+});
+
+const context = { revision: 3, jumpSerial: 5, agentId: "agent", grouped: true, mode: "turn", generation: "g1" };
+
+test("agent discovery excludes selected agent and generation", () => {
+  assert.deepEqual(executionRequest({ kind: "agents" }, context).args, {});
+});
+
+test("root refresh omits generation while preserving view", () => {
+  assert.deepEqual(executionRequest({ kind: "events" }, context).args, { agentId: "agent", view: "turn" });
+});
+
+test("pagination and navigation preserve generation", () => {
+  for (const args of [{ before: 0 }, { parentId: "cell" }, { targetId: "event" }]) {
+    assert.deepEqual(executionRequest({ kind: "events", ...args }, context).args, { ...args, agentId: "agent", view: "turn", generation: "g1" });
+  }
+});
+
+test("detail request excludes view and preserves generation", () => {
+  assert.deepEqual(executionRequest({ kind: "detail", eventId: "event", offset: 0 }, context).args, { eventId: "event", offset: 0, agentId: "agent", generation: "g1" });
+});
+
+test("timeline navigation keeps locate target outside transport arguments", () => {
+  const request = executionRequest({ kind: "events", locateTarget: "event" }, { ...context, grouped: false });
+  assert.equal(request.locateTarget, "event");
+  assert.equal(request.revision, 3);
+  assert.equal(request.jumpSerial, 5);
+  assert.deepEqual(request.args, { agentId: "agent" });
 });
