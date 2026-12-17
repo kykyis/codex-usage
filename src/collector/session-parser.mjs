@@ -59,30 +59,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
 
     if (record.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
-      const used = payload.info.last_token_usage?.total_tokens,
-        capacity = payload.info.model_context_window;
-      const timestamp = Date.parse(record.timestamp);
-
-      context =
-        Number.isSafeInteger(used) &&
-        used >= 0 &&
-        Number.isSafeInteger(capacity) &&
-        capacity > 0 &&
-        Number.isFinite(timestamp)
-          ? {
-              used,
-              capacity,
-              timestamp,
-              percent:
-                capacity <= CONTEXT_BASELINE_TOKENS
-                  ? 100
-                  : 100 -
-                    Math.round(
-                      (100 * Math.max(0, capacity - Math.max(CONTEXT_BASELINE_TOKENS, used))) /
-                        (capacity - CONTEXT_BASELINE_TOKENS)
-                    )
-            }
-          : null;
+      context = contextUsage(record, payload);
     }
 
     if (record?.type === "turn_context") {
@@ -94,35 +71,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
 
     if (parseResponseUsage && record?.type === "token_usage_record") {
-      const response = parseResponseUsage(record);
-
-      if (
-        response.kind !== "usage" ||
-        !metadata ||
-        payload.thread_id !== metadata.id ||
-        typeof payload.response_id !== "string" ||
-        !payload.response_id
-      ) {
-        gaps++;
-      } else {
-        const explicit =
-          typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
-        const event = {
-          sessionId: metadata.id,
-          timestamp: response.timestamp,
-          tokens: response.tokens,
-          ...(explicit ? { model: explicit } : {})
-        };
-        const previous = seen.get(payload.response_id);
-
-        if (!previous) {
-          seen.set(payload.response_id, event);
-          responses.push({ id: payload.response_id, event });
-        } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
-          conflicts.add(payload.response_id);
-          gaps++;
-        }
-      }
+      acceptResponse(record, payload);
     }
 
     if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
@@ -151,6 +100,38 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
   }
 
+  function acceptResponse(record, payload) {
+    const response = parseResponseUsage(record);
+
+    if (
+      response.kind !== "usage" ||
+      !metadata ||
+      payload.thread_id !== metadata.id ||
+      typeof payload.response_id !== "string" ||
+      !payload.response_id
+    ) {
+      gaps++;
+    } else {
+      const explicit =
+        typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
+      const event = {
+        sessionId: metadata.id,
+        timestamp: response.timestamp,
+        tokens: response.tokens,
+        ...(explicit ? { model: explicit } : {})
+      };
+      const previous = seen.get(payload.response_id);
+
+      if (!previous) {
+        seen.set(payload.response_id, event);
+        responses.push({ id: payload.response_id, event });
+      } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
+        conflicts.add(payload.response_id);
+        gaps++;
+      }
+    }
+  }
+
   function finish(offset) {
     if (checkpoint !== undefined) {
       Object.assign(checkpoint, {
@@ -176,4 +157,31 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
   }
 
   return { accept, finish };
+}
+
+function contextUsage(record, payload) {
+  const used = payload.info.last_token_usage?.total_tokens,
+    capacity = payload.info.model_context_window;
+  const timestamp = Date.parse(record.timestamp);
+
+  return
+    Number.isSafeInteger(used) &&
+    used >= 0 &&
+    Number.isSafeInteger(capacity) &&
+    capacity > 0 &&
+    Number.isFinite(timestamp)
+      ? {
+          used,
+          capacity,
+          timestamp,
+          percent:
+            capacity <= CONTEXT_BASELINE_TOKENS
+              ? 100
+              : 100 -
+                Math.round(
+                  (100 * Math.max(0, capacity - Math.max(CONTEXT_BASELINE_TOKENS, used))) /
+                    (capacity - CONTEXT_BASELINE_TOKENS)
+                )
+        }
+      : null;
 }
