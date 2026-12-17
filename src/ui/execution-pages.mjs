@@ -1,10 +1,18 @@
-/** @template {{id: string}} T @param {T[]} incoming @param {T[]} current */
+/**
+ * @template {{id: string}} T
+ * @param {T[]} incoming
+ * @param {T[]} current
+ */
 export function sameEvents(incoming, current) {
   const byId = new Map(current.map((event) => [event.id, event]));
 
   return incoming.every((event) => JSON.stringify(byId.get(event.id)) === JSON.stringify(event));
 }
-/** @template {{id: string}} T @param {T[]} older @param {T[]} newer */
+/**
+ * @template {{id: string}} T
+ * @param {T[]} older
+ * @param {T[]} newer
+ */
 export function mergePages(older, newer) {
   const seen = new Set();
 
@@ -59,6 +67,15 @@ export function mergeRootPage(rows, data, requestedBefore, sameLineage) {
   return { rows, before };
 }
 
+/**
+ * @typedef {{kind: "agents" | "events" | "detail", locateTarget?: string, before?: number | null, parentId?: string, targetId?: string, eventId?: string, offset?: number}} ExecutionIntent
+ * @typedef {{revision: number, jumpSerial: number, agentId: string | undefined, grouped: boolean, mode: string, generation: string | undefined}} ExecutionContext
+ */
+
+/**
+ * @param {ExecutionIntent} next
+ * @param {ExecutionContext} context
+ */
 export function executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation }) {
   const { kind, locateTarget, ...args } = next;
 
@@ -82,7 +99,11 @@ export function executionRequest(next, { revision, jumpSerial, agentId, grouped,
   };
 }
 
-/** @template T @param {T[]} events @param {boolean} newestFirst */
+/**
+ * @template T
+ * @param {T[]} events
+ * @param {boolean} newestFirst
+ */
 export function orderedEvents(events, newestFirst) {
   return newestFirst ? [...events].reverse() : events;
 }
