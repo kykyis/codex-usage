@@ -1,3 +1,5 @@
+import { sameEvents, mergePages } from "./execution-pages.mjs";
+import { renderDiagnostics, renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { isAgentOperation } from "../shared/tool-catalog.mjs";
 import { $ } from "./dom.mjs";
 import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
@@ -42,24 +44,6 @@ export function createExecutionView(
   let restoreRootCount = 0;
   let pendingRootBefore;
 
-  function sameEvents(incoming, current) {
-    const byId = new Map(current.map((event) => [event.id, event]));
-
-    return incoming.every((event) => JSON.stringify(byId.get(event.id)) === JSON.stringify(event));
-  }
-  function mergePages(older, newer) {
-    const seen = new Set();
-
-    return [...older, ...newer].filter((event) => {
-      if (seen.has(event.id)) {
-        return false;
-      }
-
-      seen.add(event.id);
-
-      return true;
-    });
-  }
   const restoreChildCounts = new Map();
   let newestFirst = true;
 
@@ -149,41 +133,7 @@ export function createExecutionView(
     closeReferenceMenu = undefined;
     list.replaceChildren();
 
-    if (observedSessions.length || terminalOmitted > 0 || terminalPollingUnavailable === true) {
-      const block = document.createElement("details");
-      const heading = document.createElement("summary");
-
-      heading.textContent = "Observed terminal sessions · " + observedSessions.length;
-      block.append(heading);
-      const notes = [
-        terminalOmitted > 0 ? terminalOmitted + " omitted from snapshot" : null,
-        terminalPollingUnavailable === true ? "Polling unavailable at observation" : null
-      ].filter(Boolean);
-
-      if (notes.length) {
-        const note = document.createElement("div");
-
-        note.className = "execution-meta";
-        note.textContent = notes.join(" · ");
-        block.append(note);
-      }
-
-      for (const session of observedSessions) {
-        const line = document.createElement("div");
-
-        line.className = "execution-meta";
-        line.textContent = [
-          "#" + session.processId,
-          session.status ? "Last observed: " + session.status : "Status unknown",
-          session.timestamp
-        ]
-          .filter(Boolean)
-          .join(" · ");
-        block.append(line);
-      }
-
-      list.append(block);
-    }
+    renderTerminalSessions(list, observedSessions, terminalOmitted, terminalPollingUnavailable);
 
     function renderNavigation(event, summary) {
       const navigation = document.createElement("span");
@@ -277,39 +227,6 @@ export function createExecutionView(
       if (navigation.children.length) {
         summary.append(navigation);
       }
-    }
-    function renderDiagnostics(event, row) {
-      const notes = [...(event.processNotes ?? [])];
-
-      if (event.relation && !["direct"].includes(event.relation)) {
-        notes.push("Relation: " + event.relation);
-      }
-
-      if (event.lateCompletion === "after_terminal") {
-        notes.push("Completed after cell");
-      }
-
-      if (event.lateCompletion === "after_observation") {
-        notes.push("Completed after last observation");
-      }
-
-      if (event.kind === "shell" && event.lateCompletion && event.processId == null) {
-        notes.push("Process ID unavailable");
-      }
-
-      if (event.kind === "shell" && event.processId != null && !event.processBackReferences?.length) {
-        notes.push("No referencing cell found");
-      }
-
-      if (!notes.length) {
-        return;
-      }
-
-      const block = document.createElement("div");
-
-      block.className = "execution-diagnostics";
-      block.textContent = "Diagnostics · " + notes.join(" · ");
-      row.append(block);
     }
     function renderEventDetail(event, detailRow) {
       renderDiagnostics(event, detailRow);
@@ -1192,29 +1109,7 @@ export function createExecutionView(
 
           jumpTarget = undefined;
           render();
-          const reveal = () => {
-            if (serial !== jumpSerial) {
-              return;
-            }
-
-            const list = $("executionRows");
-            const find = (key) =>
-              Array.from(list.querySelectorAll?.("[data-" + key + "-id]") ?? []).find(
-                (node) => node.dataset[key + "Id"] === target
-              );
-            const node = (!cell ? find("script") : undefined) ?? find("event");
-
-            node?.scrollIntoView?.({ block: "center" });
-            node?.animate?.([{ outline: "2px solid #60a5fa" }, { outline: "2px solid transparent" }], {
-              duration: 1800
-            });
-          };
-
-          if (typeof window.requestAnimationFrame === "function") {
-            window.requestAnimationFrame(reveal);
-          } else {
-            reveal();
-          }
+          revealExecutionTarget(target, cell, () => serial === jumpSerial);
 
           if (!cell && targetEvent?.kind !== "turn") {
             loadDetail(target);
