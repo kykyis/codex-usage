@@ -6,10 +6,7 @@ export type ExecutionEventsArgs = ExecutionArgs<"events">;
 export type ExecutionDetailArgs = ExecutionArgs<"detail">;
 export type ExecutionView = NonNullable<ExecutionEventsArgs["view"]>;
 
-export type ExecutionRequest =
-  | { readonly kind: "agents"; readonly args: ExecutionAgentsArgs }
-  | { readonly kind: "events"; readonly args: ExecutionEventsArgs }
-  | { readonly kind: "detail"; readonly args: ExecutionDetailArgs };
+export type { ExecutionRequest } from "./execution-schema.js";
 
 export interface ExecutionUnavailable {
   readonly available: false;
