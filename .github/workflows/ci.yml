@@ -17,6 +17,10 @@ jobs:
           node-version: '22'
           cache: npm
       - run: npm ci --ignore-scripts
+      - name: Formatter pilot (diagnostic only)
+        run: |
+          npm exec --yes --package=prettier@3.6.2 -- prettier --check "src/**/*.{mjs,ts,css,html}" "test/**/*.mjs" "scripts/**/*.mjs"
+        continue-on-error: true
       - run: npm run check
       - run: npm test
       - run: npm run build
