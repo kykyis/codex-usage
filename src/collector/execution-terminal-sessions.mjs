@@ -30,20 +30,14 @@ export function observeTerminalSessions(previous, record, ordinal) {
 
   applySessionPatch(sessions, section, record, ordinal);
 
-  const omitted = Object.hasOwn(section, "omitted")
-    ? Number.isSafeInteger(section.omitted) && section.omitted >= 0
-      ? section.omitted
-      : null
-    : p.full
-      ? null
-      : (previous?.omitted ?? null);
-  const pollingUnavailable = Object.hasOwn(section, "polling_unavailable")
-    ? typeof section.polling_unavailable === "boolean"
-      ? section.polling_unavailable
-      : null
-    : p.full
-      ? null
-      : (previous?.pollingUnavailable ?? null);
+  const omitted = patchField(section, "omitted", p.full, previous?.omitted, validOmitted);
+  const pollingUnavailable = patchField(
+    section,
+    "polling_unavailable",
+    p.full,
+    previous?.pollingUnavailable,
+    (value) => typeof value === "boolean"
+  );
 
   return { sessions, omitted, pollingUnavailable };
 }
@@ -104,4 +98,16 @@ function applySessionPatch(sessions, section, record, ordinal) {
   } else if (Object.hasOwn(section, "sessions")) {
     sessions.clear();
   }
+}
+
+function validOmitted(value) {
+  return Number.isSafeInteger(value) && value >= 0;
+}
+
+function patchField(section, key, full, previous, validate) {
+  if (Object.hasOwn(section, key)) {
+    return validate(section[key]) ? section[key] : null;
+  }
+
+  return full ? null : (previous ?? null);
 }
