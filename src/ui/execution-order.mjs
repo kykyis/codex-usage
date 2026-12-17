@@ -1,3 +1,7 @@
+function preferenceKey(event) {
+  return "codexUsage.executionOrder." + (event.kind === "turn" ? "turn" : "cell");
+}
+
 export function createChildOrder(childOrders) {
   function childNewest(event) {
     if (childOrders.has(event.id)) {
@@ -8,7 +12,7 @@ export function createChildOrder(childOrders) {
 
     try {
       newest =
-        localStorage.getItem("codexUsage.executionOrder." + (event.kind === "turn" ? "turn" : "cell")) === "newest";
+        localStorage.getItem(preferenceKey(event)) === "newest";
     } catch {}
 
     childOrders.set(event.id, newest);
@@ -18,7 +22,7 @@ export function createChildOrder(childOrders) {
   function setChildNewest(event, newest) {
     childOrders.set(event.id, newest);
     try {
-      localStorage.setItem("codexUsage.executionOrder." + (event.kind === "turn" ? "turn" : "cell"), newest ? "newest" : "oldest");
+      localStorage.setItem(preferenceKey(event), newest ? "newest" : "oldest");
     } catch {}
   }
   return { childNewest, setChildNewest };
