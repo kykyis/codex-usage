@@ -2,15 +2,22 @@ type StringField = { readonly type: "string"; readonly enum?: readonly string[] 
 type IntegerField = { readonly type: "integer"; readonly minimum: number; readonly maximum?: number };
 type Field = StringField | IntegerField;
 
+function defineSchema<const P extends Record<string, Field>, const R extends readonly (keyof P & string)[]>(
+  properties: P,
+  required: R
+) {
+  return { properties, required };
+}
+
 const common = {
   agentId: { type: "string" },
   generation: { type: "string" }
 } as const;
 
 export const executionSchemas = {
-  agents: { properties: {}, required: [] },
-  events: {
-    properties: {
+  agents: defineSchema({}, []),
+  events: defineSchema(
+    {
       ...common,
       before: { type: "integer", minimum: 0 },
       limit: { type: "integer", minimum: 1, maximum: 200 },
@@ -18,16 +25,16 @@ export const executionSchemas = {
       parentId: { type: "string" },
       targetId: { type: "string" }
     },
-    required: []
-  },
-  detail: {
-    properties: {
+    []
+  ),
+  detail: defineSchema(
+    {
       ...common,
       eventId: { type: "string" },
       offset: { type: "integer", minimum: 0 }
     },
-    required: ["eventId", "generation"]
-  }
+    ["eventId", "generation"]
+  )
 } as const satisfies Record<string, { properties: Record<string, Field>; required: readonly string[] }>;
 
 export type ExecutionKind = keyof typeof executionSchemas;
