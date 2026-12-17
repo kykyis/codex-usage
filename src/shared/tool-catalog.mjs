@@ -53,16 +53,7 @@ export function classifyTool(event) {
   const external = event.kind === "mcp" || (event.kind === "call" && typeof ns === "string" && ns.startsWith("mcp__"));
 
   if (external) {
-    const server = event.toolServer ?? ns?.slice(5);
-    const prefix = server === "codex_apps" && typeof name === "string" ? name.split(".")[0] : null;
-    const wrapped = prefix && providers.has(prefix) && name.startsWith(prefix + ".");
-
-    return {
-      category: "mcp",
-      label: wrapped ? name.slice(prefix.length + 1) : (name ?? event.title ?? "MCP tool"),
-      provider: providers.get(wrapped ? prefix : server) ?? server ?? null,
-      identity: name
-    };
+    return classifyExternal(event, name, ns);
   }
 
   if (event.kind === "agent_operation") {
@@ -117,4 +108,17 @@ export function codeModeOperation(event) {
     event.toolName === "functions.wait" ? "wait" : event.toolName === "functions.exec" ? "exec" : event.toolName;
 
   return ["exec", "wait"].includes(name) ? name : null;
+}
+
+function classifyExternal(event, name, ns) {
+  const server = event.toolServer ?? ns?.slice(5);
+  const prefix = server === "codex_apps" && typeof name === "string" ? name.split(".")[0] : null;
+  const wrapped = prefix && providers.has(prefix) && name.startsWith(prefix + ".");
+
+  return {
+    category: "mcp",
+    label: wrapped ? name.slice(prefix.length + 1) : (name ?? event.title ?? "MCP tool"),
+    provider: providers.get(wrapped ? prefix : server) ?? server ?? null,
+    identity: name
+  };
 }
