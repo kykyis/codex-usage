@@ -1,3 +1,4 @@
+import { createExecutionNavigation } from "./execution-navigation.mjs";
 import { sameEvents, mergePages } from "./execution-pages.mjs";
 import { renderDiagnostics, renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { isAgentOperation } from "../shared/tool-catalog.mjs";
@@ -67,7 +68,15 @@ export function createExecutionView(
     jumpToCell = false,
     jumpSerial = 0,
     jumpRecovery = 0;
-  let closeReferenceMenu;
+  const navigation = createExecutionNavigation((target) => {
+    jumpSerial++;
+    jumpRecovery = 0;
+    jumpToCell = false;
+    jumpTarget = target;
+    $("executionFilter").value = "all";
+    request = { kind: "events", targetId: target };
+    refresh();
+  });
   let agents = [];
   const blockPreferences = new Map();
   const renderedDetails = new Map();
@@ -129,105 +138,11 @@ export function createExecutionView(
     const anchorTop = anchor?.getBoundingClientRect?.().top;
     const keepAnchor = anchorTop != null && (window.scrollY ?? 0) > 0;
 
-    closeReferenceMenu?.();
-    closeReferenceMenu = undefined;
+    navigation.close();
     list.replaceChildren();
 
     renderTerminalSessions(list, observedSessions, terminalOmitted, terminalPollingUnavailable);
 
-    function renderNavigation(event, summary) {
-      const navigation = document.createElement("span");
-
-      navigation.className = "execution-navigation";
-      function dropdown(label, links, format) {
-        if (!links.length) {
-          return;
-        }
-
-        const wrapper = document.createElement("span");
-
-        wrapper.className = "execution-reference-menu";
-        const toggle = document.createElement("button");
-
-        toggle.type = "button";
-        toggle.className = "execution-reference-toggle";
-        toggle.textContent = label + " (" + links.length + ") ▾";
-        toggle.setAttribute("aria-expanded", "false");
-        const menu = document.createElement("span");
-
-        menu.className = "execution-reference-popup";
-        menu.hidden = true;
-        const close = () => {
-          menu.hidden = true;
-          toggle.setAttribute("aria-expanded", "false");
-
-          if (closeReferenceMenu === close) {
-            closeReferenceMenu = undefined;
-          }
-        };
-
-        toggle.onclick = (e) => {
-          e?.preventDefault?.();
-          e?.stopPropagation?.();
-
-          if (!menu.hidden) {
-            close();
-
-            return;
-          }
-
-          closeReferenceMenu?.();
-          menu.hidden = false;
-          closeReferenceMenu = close;
-          toggle.setAttribute("aria-expanded", "true");
-        };
-        wrapper.onkeydown = (e) => {
-          if (e.key === "Escape") {
-            close();
-            toggle.focus?.();
-            e.stopPropagation?.();
-          }
-        };
-        wrapper.onfocusout = (e) => {
-          if (!wrapper.contains?.(e.relatedTarget)) {
-            close();
-          }
-        };
-
-        for (const reference of links) {
-          const jump = document.createElement("button");
-
-          jump.type = "button";
-          jump.textContent = format(reference);
-          jump.onclick = (e) => {
-            e?.preventDefault?.();
-            e?.stopPropagation?.();
-            close();
-            jumpSerial++;
-            jumpRecovery = 0;
-            jumpToCell = false;
-            jumpTarget = reference.eventId;
-            $("executionFilter").value = "all";
-            request = { kind: "events", targetId: reference.eventId };
-            refresh();
-          };
-          menu.append(jump);
-        }
-
-        wrapper.append(toggle, menu);
-        navigation.append(wrapper);
-      }
-      dropdown("↗ Outgoing", event.processReferences ?? [], (ref) => "Process #" + ref.processId);
-      dropdown("↙ Incoming", event.processBackReferences ?? [], (ref) => {
-        const time = eventTime(ref.timestamp);
-
-        return "Script · " + [time.minute, time.second].filter(Boolean).join(" · ");
-      });
-
-      if (navigation.children.length) {
-        summary.append(navigation);
-      }
-    }
     function renderEventDetail(event, detailRow) {
       renderDiagnostics(event, detailRow);
       const detail = details.get(event.id);
@@ -453,7 +368,7 @@ export function createExecutionView(
           references.append(count);
         }
       } else {
-        renderNavigation(event, references);
+        navigation.renderNavigation(event, references);
       }
 
       if (event.group) {
@@ -846,7 +761,7 @@ export function createExecutionView(
   };
   document.addEventListener("click", (event) => {
     if (!event.target?.closest?.(".execution-reference-menu")) {
-      closeReferenceMenu?.();
+      navigation.close();
     }
   });
   $("executionFilter").onchange = render;
