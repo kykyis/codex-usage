@@ -86,11 +86,7 @@ export async function readExecutionSession(
   }
 
   // Reuse immutable event objects; only linked outputs need a new object.
-  const known = events.filter((e) => Number.isFinite(Date.parse(e.timestamp)));
-
-  known.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
-  let index = 0;
-  const ordered = events.map((e) => (Number.isFinite(Date.parse(e.timestamp)) ? known[index++] : e));
+  const ordered = orderExecutionEvents(events);
 
   return {
     turnBoundaries,
@@ -102,4 +98,12 @@ export async function readExecutionSession(
     ordinal,
     decodedBytes
   };
+}
+
+function orderExecutionEvents(events) {
+  const known = events.filter((e) => Number.isFinite(Date.parse(e.timestamp)));
+
+  known.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
+  let index = 0;
+  return events.map((e) => (Number.isFinite(Date.parse(e.timestamp)) ? known[index++] : e));
 }
