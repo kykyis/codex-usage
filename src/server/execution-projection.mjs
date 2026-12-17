@@ -32,6 +32,29 @@ function referenceCount(events, navigation) {
   return edges.size;
 }
 
+function partitionEvents(events, relations) {
+  const children = new Map(),
+    roots = [];
+
+  for (const event of events) {
+    const parent = relations.get(event.id)?.parentId;
+
+    if (!parent) {
+      roots.push(event);
+      continue;
+    }
+
+    if (!children.has(parent)) {
+      children.set(parent, []);
+    }
+
+    children.get(parent).push(event);
+  }
+
+
+  return { children, roots };
+}
+
 export function executionProjection(snapshot, grouped) {
   if (!grouped) {
     return (snapshot.timeline ??= {
@@ -48,23 +71,7 @@ export function executionProjection(snapshot, grouped) {
   }
 
   const { groups, relations } = groupExecution(snapshot.events);
-  const children = new Map(),
-    roots = [];
-
-  for (const event of snapshot.events) {
-    const parent = relations.get(event.id)?.parentId;
-
-    if (!parent) {
-      roots.push(event);
-      continue;
-    }
-
-    if (!children.has(parent)) {
-      children.set(parent, []);
-    }
-
-    children.get(parent).push(event);
-  }
+  const { children, roots } = partitionEvents(snapshot.events, relations);
 
   const byId = new Map(snapshot.events.map((event) => [event.id, event]));
   const containers = new Map(
