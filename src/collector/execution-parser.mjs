@@ -1,51 +1,12 @@
+import { processId, outputText, characterCount, cellHeader } from "../../dist/src/collector/execution-values.js";
+export { processId, outputText, characterCount, cellHeader };
 import { codeModeOperation } from "../shared/tool-catalog.mjs";
 // Normalize observable rollout events; grouping is a separate projection.
 const str = (value) => (typeof value === "string" ? value : null);
 const turnId = (value) => (typeof value === "string" && value.trim() === value && value.length > 0 ? value : null);
 const number = (value) => (Number.isFinite(value) ? value : null);
 
-export function processId(value) {
-  if (typeof value === "number") {
-    return Number.isSafeInteger(value) && value >= 0 ? String(value) : null;
-  }
-
-  return typeof value === "string" && /^(0|[1-9][0-9]*)$/.test(value) && value.length <= 32 ? value : null;
-}
 const object = (value) => value !== null && typeof value === "object";
-
-export function outputText(value) {
-  if (typeof value === "string") {
-    return value;
-  }
-
-  if (Array.isArray(value)) {
-    const texts = value
-      .filter((block) => ["text", "input_text", "output_text"].includes(block?.type) && typeof block.text === "string")
-      .map((block) => block.text);
-
-    return texts.length ? texts.join("") : null;
-  }
-
-  if (object(value) && Array.isArray(value.content)) {
-    return outputText(value.content);
-  }
-
-  return null;
-}
-
-export function characterCount(text) {
-  if (typeof text !== "string") {
-    return null;
-  }
-
-  let count = 0;
-
-  for (const character of text) {
-    count++;
-  }
-
-  return count;
-}
 
 function safeArguments(value) {
   if (typeof value === "string") {
@@ -66,38 +27,6 @@ function safeArguments(value) {
       ["encrypted_content", "ciphertext"].includes(key) ? "[encrypted]" : safeArguments(item)
     ])
   );
-}
-
-// Inspect only the first saved text block and its first line.
-export function cellHeader(value) {
-  if (typeof value === "string") {
-    try {
-      const decoded = JSON.parse(value);
-
-      if (Array.isArray(decoded) || typeof decoded === "string") {
-        value = decoded;
-      }
-    } catch {
-      /* plain text */
-    }
-  }
-
-  const first = Array.isArray(value) ? value[0]?.text : value;
-
-  if (typeof first !== "string") {
-    return null;
-  }
-
-  const line = first.split(/\r?\n/, 1)[0].trim();
-  const running = /^Script running with cell ID (\S+)$/.exec(line);
-
-  if (running) {
-    return { state: "running", cellId: running[1] };
-  }
-
-  const terminal = /^Script (completed|failed|terminated|cancelled|timed out)$/i.exec(line);
-
-  return terminal ? { state: terminal[1].toLowerCase(), cellId: null } : null;
 }
 
 export function parseExecutionRecord(record, ordinal, threadId) {
