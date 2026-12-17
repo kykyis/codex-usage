@@ -1,3 +1,4 @@
+export { linkExecutionCalls } from "../../dist/src/collector/execution-call-links.js";
 import { processId, outputText, characterCount, cellHeader } from "../../dist/src/collector/execution-values.js";
 export { processId, outputText, characterCount, cellHeader };
 import { codeModeOperation } from "../shared/tool-catalog.mjs";
@@ -248,46 +249,6 @@ function parseWebItem(item, timing) {
   };
 
   return event;
-}
-
-// Pair only unique IDs in the selected thread. No temporal nesting.
-export function linkExecutionCalls(events) {
-  const calls = new Map();
-  const outputs = new Map();
-
-  for (const event of events) {
-    if (!event.callId) {
-      continue;
-    }
-
-    const map = event.kind === "call" ? calls : event.kind === "call_output" ? outputs : null;
-
-    if (!map) {
-      continue;
-    }
-
-    const key = JSON.stringify([event.threadId, event.callId]);
-
-    map.set(key, map.has(key) ? null : event);
-  }
-
-  return events.map((event) => {
-    if (event.kind !== "call_output" || !event.callId) {
-      return event;
-    }
-
-    const key = JSON.stringify([event.threadId, event.callId]);
-    const call = calls.get(key);
-    const linked = call && outputs.get(key) === event;
-    const title = linked && call.title === "Grouped tool call" ? "Group output" : "Tool call output";
-    const relatedEventId = linked ? call.id : undefined;
-
-    if (event.relatedEventId === relatedEventId && event.title === title) {
-      return event;
-    }
-
-    return { ...event, relatedEventId, title };
-  });
 }
 
 function parseMcpItem(item, timing) {
