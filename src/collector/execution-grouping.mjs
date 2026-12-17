@@ -13,9 +13,7 @@ export function groupExecution(events) {
   const calls = new Map(),
     outputs = new Map(),
     items = new Map();
-  const groups = [],
-    cells = new Map(),
-    relations = new Map();
+  const relations = new Map();
   const operations = events.filter((e) => ["shell", "mcp", "file_change"].includes(e.kind));
 
   for (const e of events) {
@@ -34,12 +32,21 @@ export function groupExecution(events) {
     }
   }
 
+  const groups = collectGroups(events, calls, outputs, relations);
+  linkOperations(operations, items, calls, groups, relations);
+
+  return { groups, relations };
+}
+
+function attach(relations, group, event, relation) {
+  relations.set(event.id, { parentId: group.id, relation });
+}
+
+function collectGroups(events, calls, outputs, relations) {
+  const groups = [];
+  const cells = new Map();
   const ordered = events.slice().sort((a, b) => Number(a.id) - Number(b.id));
   const pending = new Map();
-
-  function attach(group, event, relation) {
-    relations.set(event.id, { parentId: group.id, relation });
-  }
 
   for (const e of ordered) {
     if (!e.callId) {
@@ -70,7 +77,7 @@ export function groupExecution(events) {
           const group = running[0];
 
           pending.set(k, { group, call: e });
-          attach(group, e, candidates.length === 1 ? "exact_cell" : "inferred_lifecycle");
+          attach(relations, group, e, candidates.length === 1 ? "exact_cell" : "inferred_lifecycle");
         }
       }
     } else if (e.kind === "call_output" && outputs.get(k) === e) {
@@ -109,10 +116,14 @@ export function groupExecution(events) {
         cells.get(ck).push(group);
       }
 
-      attach(group, e, "exact_call");
+      attach(relations, group, e, "exact_call");
     }
   }
 
+  return groups;
+}
+
+function linkOperations(operations, items, calls, groups, relations) {
   const byThread = new Map();
 
   for (const g of groups) {
@@ -183,7 +194,7 @@ export function groupExecution(events) {
     if (matches.length === 1) {
       const g = matches[0];
 
-      attach(g, e, relation);
+      attach(relations, g, e, relation);
 
       if (valid(e.completedAt) && e.completedAt > g.end) {
         relations.get(e.id).lateCompletion = terminal(g.state) ? "after_terminal" : "after_observation";
@@ -193,5 +204,4 @@ export function groupExecution(events) {
     }
   }
 
-  return { groups, relations };
 }
