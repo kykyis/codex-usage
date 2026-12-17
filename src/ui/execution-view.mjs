@@ -1,8 +1,8 @@
 import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
-import { createRootRenderer } from "./execution-root-renderer.mjs";
+import { createRootRenderer, updateRootPagination } from "./execution-root-renderer.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
-import { sameEvents, mergePages, mergeRootPage, executionRequest } from "./execution-pages.mjs";
+import { sameEvents, mergePages, mergeRootPage, executionRequest, orderedEvents } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 
@@ -132,15 +132,14 @@ export function createExecutionView(
 
     const renderEvent = createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents: () => agents });
 
-    for (const event of newestFirst ? [...rows].reverse() : rows) {
+    for (const event of orderedEvents(rows, newestFirst)) {
       renderEvent(event, list);
     }
 
     ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, render, () => ({ rows, newestFirst, before })));
     $("executionMode").value = mode;
     list.scrollTop = scrollTop;
-    $("executionOlder").hidden = before == null || newestFirst;
-    $("executionOlderBottom").hidden = before == null || !newestFirst;
+    updateRootPagination(before, newestFirst);
     $("executionOrder").value = newestFirst ? "newest" : "oldest";
 
     if (keepAnchor) {

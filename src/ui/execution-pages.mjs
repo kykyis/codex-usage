@@ -75,3 +75,7 @@ export function executionRequest(next, { revision, jumpSerial, agentId, grouped,
           }
   };
 }
+
+export function orderedEvents(events, newestFirst) {
+  return newestFirst ? [...events].reverse() : events;
+}

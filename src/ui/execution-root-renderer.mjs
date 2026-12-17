@@ -1,3 +1,4 @@
+import { orderedEvents } from "./execution-pages.mjs";
 import { $ } from "./dom.mjs";
 
 export function createRootRenderer(list, renderEvent, render, getState) {
@@ -14,7 +15,7 @@ const { newestFirst, before } = getState();
   const anchor = Array.from(list.children).find((el) => el.dataset.eventId);
   const top = anchor?.getBoundingClientRect?.().top;
 
-  for (const event of newestFirst ? [...events].reverse() : events) {
+  for (const event of orderedEvents(events, newestFirst)) {
     renderEvent(event, fragment);
   }
 
@@ -28,8 +29,7 @@ const { newestFirst, before } = getState();
     window.scrollBy?.(0, anchor.getBoundingClientRect().top - top);
   }
 
-  $("executionOlder").hidden = before == null || newestFirst;
-  $("executionOlderBottom").hidden = before == null || !newestFirst;
+  updateRootPagination(before, newestFirst);
 };
 const reconcileRoot = (previous) => {
 const { rows, newestFirst, before } = getState();
@@ -59,7 +59,7 @@ const { rows, newestFirst, before } = getState();
     }
   }
 
-  for (const event of newestFirst ? [...rows].reverse() : rows) {
+  for (const event of orderedEvents(rows, newestFirst)) {
     let node = nodes.get(event.id);
 
     if (node && JSON.stringify(old.get(event.id)) !== JSON.stringify(event)) {
@@ -84,8 +84,7 @@ const { rows, newestFirst, before } = getState();
     }
   }
 
-  $("executionOlder").hidden = before == null || newestFirst;
-  $("executionOlderBottom").hidden = before == null || !newestFirst;
+  updateRootPagination(before, newestFirst);
 };
 const reorderRoot = () => {
 const { rows, newestFirst, before } = getState();
@@ -99,7 +98,7 @@ const { rows, newestFirst, before } = getState();
 
   const byId = new Map(nodes.map((node) => [node.dataset.eventId, node]));
 
-  for (const event of newestFirst ? [...rows].reverse() : rows) {
+  for (const event of orderedEvents(rows, newestFirst)) {
     const node = byId.get(event.id);
 
     if (node) {
@@ -107,8 +106,12 @@ const { rows, newestFirst, before } = getState();
     }
   }
 
-  $("executionOlder").hidden = before == null || newestFirst;
-  $("executionOlderBottom").hidden = before == null || !newestFirst;
+  updateRootPagination(before, newestFirst);
 };
 return { appendRootPage, reconcileRoot, reorderRoot };
+}
+
+export function updateRootPagination(before, newestFirst) {
+  $("executionOlder").hidden = before == null || newestFirst;
+  $("executionOlderBottom").hidden = before == null || !newestFirst;
 }

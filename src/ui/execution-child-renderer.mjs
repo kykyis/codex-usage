@@ -1,3 +1,4 @@
+import { orderedEvents } from "./execution-pages.mjs";
 export function attachExecutionChildren(event, row, sorting, { childPages, childNewest, loadChildren, renderEvent, childRenderers, childReorders }) {
 const children = document.createElement("div");
 
@@ -51,7 +52,7 @@ const update = () => {
 
   const events = page?.events ?? [];
 
-  for (const child of newest ? [...events].reverse() : events) {
+  for (const child of orderedEvents(events, newest)) {
     const node = existing.get(child.id);
 
     if (node) {
@@ -107,7 +108,7 @@ childReorders.set(event.id, () => {
     pagination.append(more);
   }
 
-  for (const child of newest ? [...events].reverse() : events) {
+  for (const child of orderedEvents(events, newest)) {
     const node = byId.get(child.id);
 
     if (node) {
