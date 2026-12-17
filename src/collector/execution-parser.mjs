@@ -363,6 +363,7 @@ export function linkExecutionCalls(events) {
 
 function parseMcpItem(item, timing) {
   let event;
+
   event = {
     ...timing,
     kind: "mcp",
@@ -384,6 +385,7 @@ function parseMcpItem(item, timing) {
 
 function parseCollaborationItem(item, timing) {
   let event;
+
   event = {
     ...timing,
     kind: "agent_operation",

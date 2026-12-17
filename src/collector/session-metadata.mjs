@@ -67,6 +67,7 @@ export function reconcileSessions(streams) {
   for (const group of groups.values()) {
     group.sort((a, b) => b.events.length - a.events.length || a.gaps - b.gaps);
     const chosen = group[0];
+
     if (!compatibleCopies(group, chosen, same)) {
       conflicts++;
       continue;
@@ -121,7 +122,10 @@ function compatibleCopies(group, chosen, same) {
   );
 
   // Also reject conflicting values when the chosen stream lacks metadata.
-  return compatible && ["cwd", "parentId", "role"].every((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size <= 1);
+  return (
+    compatible &&
+    ["cwd", "parentId", "role"].every((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size <= 1)
+  );
 }
 
 function mergeMetadata(group, chosen) {
