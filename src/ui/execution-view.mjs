@@ -1,9 +1,10 @@
+import { renderEventDetail } from "./execution-event-detail.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
 import { sameEvents, mergePages } from "./execution-pages.mjs";
-import { renderDiagnostics, renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
+import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { isAgentOperation } from "../shared/tool-catalog.mjs";
 import { $ } from "./dom.mjs";
-import { eventIcon, eventTitle, eventTime, duration, detailBlock } from "./execution-format.mjs";
+import { eventIcon, eventTitle, eventTime, duration } from "./execution-format.mjs";
 
 export function createExecutionView(
   refresh,
@@ -143,70 +144,6 @@ export function createExecutionView(
 
     renderTerminalSessions(list, observedSessions, terminalOmitted, terminalPollingUnavailable);
 
-    function renderEventDetail(event, detailRow) {
-      renderDiagnostics(event, detailRow);
-      const detail = details.get(event.id);
-      const cached = renderedDetails.get(event.id);
-
-      if (detail && cached?.detail === detail) {
-        detailRow.append(cached.node);
-      } else {
-        const node = detailBlock(
-          event,
-          detail ? detail.text : failed.has(event.id) ? "Detail unavailable" : "Loading…",
-          !!detail,
-          detail,
-          blockPreferences
-        );
-
-        if (detail) {
-          renderedDetails.set(event.id, { detail, node });
-        }
-
-        detailRow.append(node);
-      }
-
-      for (const target of detail?.agentTargets ?? []) {
-        const agent = agents.find((a) => a.id === target);
-
-        if (!agent) {
-          continue;
-        }
-
-        const jump = document.createElement("button");
-
-        jump.textContent = "Open " + agent.role;
-        jump.onclick = () => selectAgent(target);
-        detailRow.append(jump);
-      }
-
-      if (detail?.agentThreadId && agents.some((agent) => agent.id === detail.agentThreadId)) {
-        const jump = document.createElement("button");
-
-        jump.textContent = "Open " + (detail.agentPath ?? "subagent");
-        jump.onclick = () => selectAgent(detail.agentThreadId);
-        detailRow.append(jump);
-      }
-
-      if (failed.has(event.id) || detail?.nextOffset != null) {
-        const more = document.createElement("button");
-
-        more.textContent = failed.has(event.id) ? "Retry" : "Load more output";
-        more.onclick = () => {
-          if (pendingDetails.has(event.id)) {
-            return;
-          }
-
-          const offset = failed.get(event.id) ?? detail?.nextOffset ?? 0;
-
-          failed.delete(event.id);
-          pendingDetails.add(event.id);
-          queue.push({ kind: "detail", eventId: event.id, offset });
-          refresh();
-        };
-        detailRow.append(more);
-      }
-    }
     function renderEvent(event, container, nested = false, scriptLeaf = false) {
       const filter = $("executionFilter").value;
 
@@ -418,7 +355,7 @@ export function createExecutionView(
             }
           }
 
-          renderEventDetail(event, row);
+          renderEventDetail(event, row, { details, renderedDetails, failed, blockPreferences, agents, selectAgent, pendingDetails, queue, refresh });
         };
 
         detailRenderers.set(event.id, update);
