@@ -16,7 +16,9 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "lint": "eslint .",
-    "lint:fix": "eslint . --fix"
+    "lint:fix": "eslint . --fix",
+    "fix": "npm run lint:fix && npm run format",
+    "verify": "npm run format:check && npm run lint && npm run check && npm test && npm run package && node scripts/smoke-package.mjs"
   },
   "devDependencies": {
     "@stylistic/eslint-plugin": "5.10.0",

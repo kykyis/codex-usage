@@ -76,7 +76,7 @@ const html = template
     "<!-- REFRESH_OPTIONS -->",
     refreshOptions.map((r) => option(r.value, r.label, r.value === defaults.refresh)).join("")
   )
-  .replace('<link rel="stylesheet" href="./styles.css">', () => "<style>\n" + css + "</style>")
+  .replace(/<link rel="stylesheet" href="\.\/styles\.css"\s*\/?>/, () => "<style>\n" + css + "</style>")
   .replace('<script type="module" src="./app.mjs"></script>', () => "<script>\n" + script + "</script>")
   .replaceAll("__VERSION__", version)
   .replaceAll("__DISPLAY_VERSION__", version === "0.0.0-local" ? "local" : "v" + version);

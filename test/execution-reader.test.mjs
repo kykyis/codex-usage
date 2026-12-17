@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, appendFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { zstdCompressSync } from "node:zlib";
 import { join } from "node:path";
 import { readExecutionSession } from "../src/collector/execution-reader.mjs";
 
 test("reads complete records from selected session and rejects wrong identity", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-"));
   const path = join(root, "rollout-test.jsonl");
 
   try {
@@ -41,7 +41,7 @@ test("reads complete records from selected session and rejects wrong identity", 
 });
 
 test("execution decoded budget rejects oversized history", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-budget-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-budget-"));
   const path = join(root, "rollout-test.jsonl");
 
   try {
@@ -59,7 +59,7 @@ test("execution decoded budget rejects oversized history", async () => {
 });
 
 test("compressed execution respects decoded budget", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-zstd-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-zstd-"));
   const path = join(root, "rollout-test.jsonl.zst");
 
   try {
@@ -78,7 +78,7 @@ test("compressed execution respects decoded budget", async () => {
 });
 
 test("append matches cold read including late timestamps and ambiguous call IDs", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-append-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-append-"));
   const path = join(root, "rollout-test.jsonl");
   const line = (type, fields, timestamp) =>
     JSON.stringify({ type: "response_item", timestamp, payload: { type, ...fields } }) + "\n";
@@ -130,7 +130,7 @@ test("append matches cold read including late timestamps and ambiguous call IDs"
 });
 
 test("lifecycle-only append preserves execution events and matches cold read", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-turn-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-turn-"));
   const path = join(root, "rollout-test.jsonl");
   const line = (type, payload) => JSON.stringify({ type, payload }) + "\n";
 

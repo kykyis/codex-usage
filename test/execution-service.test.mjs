@@ -1,13 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, appendFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readExecutionSession } from "../src/collector/execution-reader.mjs";
 import { createExecutionService, resolveAgentTarget } from "../src/server/execution-service.mjs";
 
 test("execution service pages selected history and denies unrelated agents", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-service-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-service-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({
@@ -62,7 +62,7 @@ test("execution service pages selected history and denies unrelated agents", asy
 });
 
 test("JSONL parent metadata discovers a child without SQLite", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-family-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-family-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const child = "00000000-0000-0000-0000-000000000002";
   const paths = [id, child].map((x) => join(root, "rollout-" + x + ".jsonl"));
@@ -106,7 +106,7 @@ test("JSONL parent metadata discovers a child without SQLite", async () => {
 });
 
 test("identical duplicate rollouts are not counted twice", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-duplicates-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-duplicates-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const paths = ["a", "b"].map((x) => join(root, "rollout-" + x + "-" + id + ".jsonl"));
   let reads = 0;
@@ -147,7 +147,7 @@ test("identical duplicate rollouts are not counted twice", async () => {
 });
 
 test("late append invalidates lineage and old cursors", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-late-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-late-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({
@@ -189,7 +189,7 @@ test("late append invalidates lineage and old cursors", async () => {
 });
 
 test("grouped pagination uses full history and bounded child pages", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-grouped-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-grouped-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({
@@ -250,7 +250,7 @@ test("grouped pagination uses full history and bounded child pages", async () =>
 });
 
 test("Execution agent labels prefer named paths and identify explicit guardians", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-agent-labels-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-agent-labels-"));
   const ids = Array.from({ length: 6 }, (_, i) => "00000000-0000-0000-0000-00000000000" + i);
   const [id, ledger, coverage, guardian, nickname, unknown] = ids;
   const headers = [
@@ -292,7 +292,7 @@ test("Execution agent labels prefer named paths and identify explicit guardians"
 });
 
 test("target lookup finds older nested shell and rejects stale or missing targets", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-target-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-target-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({
@@ -393,7 +393,7 @@ test("target lookup finds older nested shell and rejects stale or missing target
 });
 
 test("terminal observations survive append and disappear on canonical completion", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-terminal-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-terminal-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const make = () =>
@@ -487,7 +487,7 @@ test("agent target resolution uses unique explicit paths, never display labels",
 });
 
 test("saved web and agent operations remain accessible in both projections", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-operations-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-operations-"));
   const id = "00000000-0000-0000-0000-000000000001",
     child = "00000000-0000-0000-0000-000000000002",
     other = "00000000-0000-0000-0000-000000000003";
@@ -568,7 +568,7 @@ test("saved web and agent operations remain accessible in both projections", asy
 });
 
 test("many-to-many references survive both projections and bounded cell pages", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-many-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-many-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({
@@ -666,7 +666,7 @@ test("many-to-many references survive both projections and bounded cell pages", 
 });
 
 test("turn projection pages and navigates both ancestor levels", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-turn-service-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-turn-service-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({
@@ -756,7 +756,7 @@ test("turn projection pages and navigates both ancestor levels", async () => {
 });
 
 test("turn lifecycle-only append updates header and preserves source lineage", async () => {
-  const root = await mkdtemp(join(tmpdir(), "execution-turn-append-"));
+  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-turn-append-"));
   const id = "00000000-0000-0000-0000-000000000001";
   const path = join(root, "rollout-" + id + ".jsonl");
   const service = createExecutionService({

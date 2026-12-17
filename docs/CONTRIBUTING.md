@@ -17,14 +17,8 @@ Do not push directly to main or bypass failed checks. Keep formatting-only chang
 ## Local verification
 
 ```bash
-npm run lint:fix
-npm run format
-npm run format:check
-npm run lint
-npm run check
-npm test
-npm run package
-node scripts/smoke-package.mjs
+npm run fix
+npm run verify
 ```
 
 Review the autofix diff before committing. Formatting and lint errors must be resolved; complexity, nesting and function-length warnings are diagnostic during the refactor. Report skipped checks and their reasons. CI checks the committed code without modifying it.
