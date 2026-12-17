@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergePages, mergeRootPage, sameEvents, executionRequest } from "../src/ui/execution-pages.mjs";
+import { mergePages, mergeRootPage, sameEvents, executionRequest, orderedEvents } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
 
@@ -65,4 +65,11 @@ test("timeline navigation keeps locate target outside transport arguments", () =
   assert.equal(request.revision, 3);
   assert.equal(request.jumpSerial, 5);
   assert.deepEqual(request.args, { agentId: "agent" });
+});
+
+ test("newest-first ordering does not mutate the source page", () => {
+  const events = [event(1), event(2), event(3)];
+  assert.deepEqual(orderedEvents(events, true), [event(3), event(2), event(1)]);
+  assert.deepEqual(orderedEvents(events, false), [event(1), event(2), event(3)]);
+  assert.deepEqual(events, [event(1), event(2), event(3)]);
 });
