@@ -34,6 +34,7 @@ export function groupExecution(events) {
   }
 
   const groups = collectGroups(events, calls, outputs, relations);
+
   linkOperations(operations, items, calls, groups, relations);
 
   return { groups, relations };
@@ -147,7 +148,6 @@ function linkOperations(operations, items, calls, groups, relations) {
       relations.set(e.id, { parentId: null, relation: matches.length ? "ambiguous" : "unlinked" });
     }
   }
-
 }
 
 function activeCandidates(cursor, start) {
@@ -198,6 +198,7 @@ function applyCallOutput(pair, e, cells, relations) {
 
   if (header?.cellId && group.cellId && header.cellId !== group.cellId) {
     relations.delete(call.id);
+
     return;
   }
 

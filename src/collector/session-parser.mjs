@@ -169,18 +169,18 @@ function contextUsage(record, payload) {
     Number.isSafeInteger(capacity) &&
     capacity > 0 &&
     Number.isFinite(timestamp)
-      ? {
-          used,
-          capacity,
-          timestamp,
-          percent:
-            capacity <= CONTEXT_BASELINE_TOKENS
-              ? 100
-              : 100 -
-                Math.round(
-                  (100 * Math.max(0, capacity - Math.max(CONTEXT_BASELINE_TOKENS, used))) /
-                    (capacity - CONTEXT_BASELINE_TOKENS)
-                )
-        }
-      : null;
+    ? {
+        used,
+        capacity,
+        timestamp,
+        percent:
+          capacity <= CONTEXT_BASELINE_TOKENS
+            ? 100
+            : 100 -
+              Math.round(
+                (100 * Math.max(0, capacity - Math.max(CONTEXT_BASELINE_TOKENS, used))) /
+                  (capacity - CONTEXT_BASELINE_TOKENS)
+              )
+      }
+    : null;
 }

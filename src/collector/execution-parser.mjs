@@ -151,6 +151,7 @@ export function parseExecutionRecord(record, ordinal, threadId) {
 
 function parseResponseItem(p) {
   let event;
+
   if (p.type === "message" && ["user", "assistant"].includes(p.role)) {
     event = { kind: "message", title: p.role, output: outputText(p.content) };
   } else if (["custom_tool_call", "function_call"].includes(p.type)) {
@@ -164,6 +165,7 @@ function parseResponseItem(p) {
       cellHeader: cellHeader(p.output)
     };
   }
+
   return event;
 }
 
@@ -261,6 +263,7 @@ function parseCompletedItem(p) {
       }
     };
   }
+
   return event;
 }
 
@@ -310,6 +313,7 @@ function parseToolCall(p) {
 
     event.waitCellId = str(waitArgs?.cell_id);
   }
+
   return event;
 }
 
@@ -348,6 +352,7 @@ function parseWebItem(item, timing) {
     output: Array.isArray(item.results) ? JSON.stringify(safeArguments(item.results)) : null,
     outputFormat: "json"
   };
+
   return event;
 }
 
