@@ -65,37 +65,7 @@ export async function readSessionLines(
 
     if (!path.endsWith(".zst")) {
       if (firstLineOnly) {
-        const limit = Math.min(end, maxDecodedBytes);
-        const buffer = Buffer.alloc(Math.min(TAIL_BUFFER_BYTES, limit));
-        const chunks = [];
-        let position = 0;
-
-        while (position < limit) {
-          const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, limit - position), position);
-
-          onBytes(bytesRead);
-
-          if (!bytesRead) {
-            break;
-          }
-
-          const newline = buffer.subarray(0, bytesRead).indexOf(10);
-
-          chunks.push(Buffer.from(buffer.subarray(0, newline < 0 ? bytesRead : newline)));
-          position += bytesRead;
-
-          if (newline >= 0) {
-            await onLine(Buffer.concat(chunks).toString("utf8").replace(/\r$/, ""));
-
-            return position - bytesRead + newline + 1;
-          }
-        }
-
-        if (end > limit) {
-          throw new Error("Execution read limit exceeded");
-        }
-
-        return 0;
+        return await readFirstLine(handle, end, maxDecodedBytes, onBytes, onLine);
       }
 
       end = await findCompleteRecordBoundary(handle, start, end, onBytes);
@@ -201,4 +171,38 @@ async function findCompleteRecordBoundary(handle, start, end, onBytes) {
   }
 
   return end;
+}
+
+async function readFirstLine(handle, end, maxDecodedBytes, onBytes, onLine) {
+  const limit = Math.min(end, maxDecodedBytes);
+  const buffer = Buffer.alloc(Math.min(TAIL_BUFFER_BYTES, limit));
+  const chunks = [];
+  let position = 0;
+
+  while (position < limit) {
+    const { bytesRead } = await handle.read(buffer, 0, Math.min(buffer.length, limit - position), position);
+
+    onBytes(bytesRead);
+
+    if (!bytesRead) {
+      break;
+    }
+
+    const newline = buffer.subarray(0, bytesRead).indexOf(10);
+
+    chunks.push(Buffer.from(buffer.subarray(0, newline < 0 ? bytesRead : newline)));
+    position += bytesRead;
+
+    if (newline >= 0) {
+      await onLine(Buffer.concat(chunks).toString("utf8").replace(/\r$/, ""));
+
+      return position - bytesRead + newline + 1;
+    }
+  }
+
+  if (end > limit) {
+    throw new Error("Execution read limit exceeded");
+  }
+
+  return 0;
 }
