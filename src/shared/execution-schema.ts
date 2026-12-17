@@ -48,10 +48,14 @@ export type ExecutionArgs<K extends ExecutionKind> = K extends "agents"
   ? Readonly<Record<string, never>>
   : SchemaArgs<(typeof executionSchemas)[K]>;
 
-const kinds = ["agents", "events", "detail"] as const;
+export type ExecutionRequest = {
+  [K in ExecutionKind]: { readonly kind: K; readonly args: ExecutionArgs<K> };
+}[ExecutionKind];
+
+const kinds = Object.keys(executionSchemas) as ExecutionKind[];
 
 export const executionTools = kinds.map((kind) => ({
-  name: "execution_" + kind,
+  name: `execution_${kind}` as const,
   description: "Read local execution " + kind,
   inputSchema: {
     type: "object",
@@ -95,4 +99,23 @@ export function validateExecution(tool: (typeof executionTools)[number], args: u
   }
 
   return true;
+}
+
+/** Decode only known, validated wire requests. Authorization remains in the service. */
+export function decodeExecutionRequest(name: unknown, args: unknown): ExecutionRequest | null {
+  const tool = executionTools.find((entry) => entry.name === name);
+
+  if (!tool || !validateExecution(tool, args)) {
+    return null;
+  }
+
+  // The schema validation above establishes the field types and required keys.
+  switch (tool.name) {
+    case "execution_agents":
+      return { kind: "agents", args: args as ExecutionArgs<"agents"> };
+    case "execution_events":
+      return { kind: "events", args: args as ExecutionArgs<"events"> };
+    case "execution_detail":
+      return { kind: "detail", args: args as ExecutionArgs<"detail"> };
+  }
 }
