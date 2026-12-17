@@ -11,6 +11,21 @@ import { readExecutionSession } from "../collector/execution-reader.mjs";
 import { readStateMetadata } from "../collector/state-metadata.mjs";
 import { createIdleResource } from "./idle-resource.mjs";
 
+function listAgents(activeId, files, allowed, metadata, labels) {
+  return {
+    available: files.has(activeId),
+    agents: [...allowed]
+      .filter((id) => files.has(id))
+      .map((id) => ({
+        id,
+        role:
+          id === activeId
+            ? "Root"
+            : (labels.get(id) ?? nonemptyLabel(metadata.threads.get(id)?.agent_role) ?? "Subagent")
+      }))
+  };
+}
+
 export function createExecutionService({
   home,
   discover = discoverSessions,
@@ -33,18 +48,7 @@ export function createExecutionService({
         });
 
         if (kind === "agents") {
-          return {
-            available: files.has(activeId),
-            agents: [...allowed]
-              .filter((id) => files.has(id))
-              .map((id) => ({
-                id,
-                role:
-                  id === activeId
-                    ? "Root"
-                    : (labels.get(id) ?? nonemptyLabel(metadata.threads.get(id)?.agent_role) ?? "Subagent")
-              }))
-          };
+          return listAgents(activeId, files, allowed, metadata, labels);
         }
 
         const id = args.agentId ?? activeId;
