@@ -130,7 +130,7 @@ export function createExecutionView(
 
     renderTerminalSessions(list, observedSessions, terminalOmitted, terminalPollingUnavailable);
 
-    const renderEvent = createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, pendingDetails, queue, refresh, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents: () => agents });
+    const renderEvent = createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents: () => agents });
 
     for (const event of newestFirst ? [...rows].reverse() : rows) {
       renderEvent(event, list);
@@ -166,14 +166,21 @@ export function createExecutionView(
       }
     }
   }
+  function requestDetail(id, offset) {
+    if (pendingDetails.has(id)) {
+      return;
+    }
+    failed.delete(id);
+    pendingDetails.add(id);
+    queue.push({ kind: "detail", eventId: id, offset });
+    refresh();
+  }
+
   function loadDetail(id) {
     if (details.has(id) || failed.has(id) || pendingDetails.has(id)) {
       return;
     }
-
-    pendingDetails.add(id);
-    queue.push({ kind: "detail", eventId: id, offset: 0 });
-    refresh();
+    requestDetail(id, 0);
   }
   function loadChildren(id, before) {
     if (pendingChildren.has(id)) {

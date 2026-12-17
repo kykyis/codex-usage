@@ -4,7 +4,7 @@ import { renderEventDetail } from "./execution-event-detail.mjs";
 import { isAgentOperation } from "../shared/tool-catalog.mjs";
 import { $ } from "./dom.mjs";
 
-export function createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, pendingDetails, queue, refresh, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents }) {
+export function createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents }) {
   function renderEvent(event, container, nested = false, scriptLeaf = false) {
     const filter = $("executionFilter").value;
 
@@ -61,7 +61,7 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
           }
         }
 
-        renderEventDetail(event, row, { details, renderedDetails, failed, blockPreferences, agents: getAgents(), selectAgent, pendingDetails, queue, refresh });
+        renderEventDetail(event, row, { details, renderedDetails, failed, blockPreferences, agents: getAgents(), selectAgent, requestDetail });
       };
 
       detailRenderers.set(event.id, update);

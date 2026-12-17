@@ -1,7 +1,7 @@
 import { detailBlock } from "./execution-format.mjs";
 import { renderDiagnostics } from "./execution-display.mjs";
 
-export function renderEventDetail(event, detailRow, { details, renderedDetails, failed, blockPreferences, agents, selectAgent, pendingDetails, queue, refresh }) {
+export function renderEventDetail(event, detailRow, { details, renderedDetails, failed, blockPreferences, agents, selectAgent, requestDetail }) {
   renderDiagnostics(event, detailRow);
   const detail = details.get(event.id);
   const cached = renderedDetails.get(event.id);
@@ -51,16 +51,7 @@ export function renderEventDetail(event, detailRow, { details, renderedDetails, 
 
     more.textContent = failed.has(event.id) ? "Retry" : "Load more output";
     more.onclick = () => {
-      if (pendingDetails.has(event.id)) {
-        return;
-      }
-
-      const offset = failed.get(event.id) ?? detail?.nextOffset ?? 0;
-
-      failed.delete(event.id);
-      pendingDetails.add(event.id);
-      queue.push({ kind: "detail", eventId: event.id, offset });
-      refresh();
+      requestDetail(event.id, failed.get(event.id) ?? detail?.nextOffset ?? 0);
     };
     detailRow.append(more);
   }
