@@ -6,16 +6,7 @@ import { $ } from "./dom.mjs";
 
 export function createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents }) {
   function renderEvent(event, container, nested = false, scriptLeaf = false) {
-    const filter = $("executionFilter").value;
-
-    if (
-      !scriptLeaf &&
-      filter &&
-      filter !== "all" &&
-      event.kind !== filter &&
-      !(filter === "agent_operation" && isAgentOperation(event)) &&
-      !event.group?.childKinds?.includes(filter)
-    ) {
+    if (!matchesFilter(event, $("executionFilter").value, scriptLeaf)) {
       return;
     }
 
@@ -95,4 +86,9 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
     container.append(row);
   }
   return renderEvent;
+}
+
+export function matchesFilter(event, filter, scriptLeaf = false) {
+  return Boolean(scriptLeaf || !filter || filter === "all" || event.kind === filter ||
+    (filter === "agent_operation" && isAgentOperation(event)) || event.group?.childKinds?.includes(filter));
 }
