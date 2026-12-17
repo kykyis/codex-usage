@@ -188,21 +188,7 @@ function parseCompletedItem(p) {
   };
 
   if (item.type === "McpToolCall") {
-    event = {
-      ...timing,
-      kind: "mcp",
-      toolServer: str(item.server),
-      toolName: str(item.tool),
-      toolSource: "McpToolCall",
-      title: [item.server, item.tool].filter((x) => typeof x === "string").join(" / ") || "MCP tool",
-      arguments: safeArguments(item.arguments),
-      output: outputText(item.result)
-    };
-
-    if (event.output === null && object(item.result?.structuredContent)) {
-      event.output = JSON.stringify(safeArguments(item.result.structuredContent));
-      event.outputFormat = "json";
-    }
+    event = parseMcpItem(item, timing);
   } else if (item.type === "CommandExecution") {
     event = {
       ...timing,
@@ -228,28 +214,7 @@ function parseCompletedItem(p) {
   } else if (item.type === "Extension" && item.kind === "web.search") {
     event = parseWebItem(item, timing);
   } else if (item.type === "CollabAgentToolCall") {
-    event = {
-      ...timing,
-      kind: "agent_operation",
-      toolName: str(item.tool),
-      toolSource: "CollabAgentToolCall",
-      title: item.tool === "wait" ? "Wait for agents" : "Agent operation",
-      arguments: {
-        tool: str(item.tool),
-        senderThreadId: str(item.sender_thread_id),
-        receiverThreadIds: Array.isArray(item.receiver_thread_ids)
-          ? item.receiver_thread_ids.filter((x) => typeof x === "string")
-          : [],
-        agentStates: object(item.agents_states)
-          ? Object.fromEntries(
-              Object.entries(item.agents_states).map(([id, state]) => [
-                id,
-                typeof state === "string" ? state : "[unavailable]"
-              ])
-            )
-          : null
-      }
-    };
+    event = parseCollaborationItem(item, timing);
   } else if (item.type === "SubAgentActivity") {
     event = {
       ...timing,
@@ -394,4 +359,53 @@ export function linkExecutionCalls(events) {
 
     return { ...event, relatedEventId, title };
   });
+}
+
+function parseMcpItem(item, timing) {
+  let event;
+  event = {
+    ...timing,
+    kind: "mcp",
+    toolServer: str(item.server),
+    toolName: str(item.tool),
+    toolSource: "McpToolCall",
+    title: [item.server, item.tool].filter((x) => typeof x === "string").join(" / ") || "MCP tool",
+    arguments: safeArguments(item.arguments),
+    output: outputText(item.result)
+  };
+
+  if (event.output === null && object(item.result?.structuredContent)) {
+    event.output = JSON.stringify(safeArguments(item.result.structuredContent));
+    event.outputFormat = "json";
+  }
+
+  return event;
+}
+
+function parseCollaborationItem(item, timing) {
+  let event;
+  event = {
+    ...timing,
+    kind: "agent_operation",
+    toolName: str(item.tool),
+    toolSource: "CollabAgentToolCall",
+    title: item.tool === "wait" ? "Wait for agents" : "Agent operation",
+    arguments: {
+      tool: str(item.tool),
+      senderThreadId: str(item.sender_thread_id),
+      receiverThreadIds: Array.isArray(item.receiver_thread_ids)
+        ? item.receiver_thread_ids.filter((x) => typeof x === "string")
+        : [],
+      agentStates: object(item.agents_states)
+        ? Object.fromEntries(
+            Object.entries(item.agents_states).map(([id, state]) => [
+              id,
+              typeof state === "string" ? state : "[unavailable]"
+            ])
+          )
+        : null
+    }
+  };
+
+  return event;
 }
