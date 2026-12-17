@@ -17,6 +17,8 @@ const paths = [
   "src/ui/format.mjs",
   "src/ui/polling.mjs",
   "src/ui/usage-state.mjs",
+  "src/ui/execution-syntax.mjs",
+  "src/ui/execution-code.mjs",
   "src/ui/execution-format.mjs",
   "src/ui/execution-pages.mjs",
   "src/ui/execution-display.mjs",
