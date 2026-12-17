@@ -164,8 +164,7 @@ function contextUsage(record, payload) {
     capacity = payload.info.model_context_window;
   const timestamp = Date.parse(record.timestamp);
 
-  return
-    Number.isSafeInteger(used) &&
+  return Number.isSafeInteger(used) &&
     used >= 0 &&
     Number.isSafeInteger(capacity) &&
     capacity > 0 &&
