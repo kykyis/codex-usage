@@ -3,7 +3,7 @@ import { createRootRenderer } from "./execution-root-renderer.mjs";
 import { createExecutionCard } from "./execution-card.mjs";
 import { renderEventDetail } from "./execution-event-detail.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
-import { sameEvents, mergePages } from "./execution-pages.mjs";
+import { sameEvents, mergePages, mergeRootPage } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { isAgentOperation } from "../shared/tool-catalog.mjs";
 import { $ } from "./dom.mjs";
@@ -705,37 +705,7 @@ export function createExecutionView(
         generation = data.generation;
         lineage = data.lineage;
 
-        if (req.args.before != null) {
-          rows = mergePages(data.events, rows);
-        } else if (sameLineage && rows.length) {
-          const incoming = new Map(data.events.map((event) => [event.id, event]));
-          const overlap = rows.some((event) => incoming.has(event.id));
-          const existing = new Set(rows.map((event) => event.id));
-
-          rows = overlap
-            ? [
-                ...rows.map((event) => incoming.get(event.id) ?? event),
-                ...data.events.filter((event) => !existing.has(event.id))
-              ]
-            : data.events;
-
-          if (overlap && rows.every((event) => Number.isFinite(Date.parse(event.timestamp)))) {
-            rows.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
-          }
-        } else {
-          rows = data.events;
-        }
-
-        before =
-          req.args.before != null
-            ? data.nextBefore
-            : sameLineage
-              ? Math.max(0, data.total - rows.length) || null
-              : data.nextBefore;
-
-        if (data.total == null) {
-          before = data.nextBefore;
-        }
+        ({ rows, before } = mergeRootPage(rows, data, req.args.before, sameLineage));
 
         if (grouped && before != null && rows.length < restoreRootCount) {
           request = { kind: "events", before };
