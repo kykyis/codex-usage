@@ -25,6 +25,7 @@ const paths = [
   "src/ui/execution-card.mjs",
   "src/ui/execution-root-renderer.mjs",
   "src/ui/execution-child-renderer.mjs",
+  "src/ui/execution-order.mjs",
   "src/ui/execution-view.mjs",
   "src/ui/app.mjs"
 ];

@@ -1,3 +1,4 @@
+import { createChildOrder } from "./execution-order.mjs";
 import { attachExecutionChildren } from "./execution-child-renderer.mjs";
 import { createRootRenderer } from "./execution-root-renderer.mjs";
 import { createExecutionCard } from "./execution-card.mjs";
@@ -28,22 +29,7 @@ export function createExecutionView(
   const childPages = new Map();
   const childOrders = new Map();
 
-  function childNewest(event) {
-    if (childOrders.has(event.id)) {
-      return childOrders.get(event.id);
-    }
-
-    let newest = false;
-
-    try {
-      newest =
-        localStorage.getItem("codexUsage.executionOrder." + (event.kind === "turn" ? "turn" : "cell")) === "newest";
-    } catch {}
-
-    childOrders.set(event.id, newest);
-
-    return newest;
-  }
+  const { childNewest, setChildNewest } = createChildOrder(childOrders);
   const pendingChildren = new Set();
   let restoreRootCount = 0;
   let pendingRootBefore;
@@ -181,14 +167,7 @@ export function createExecutionView(
           e?.stopPropagation?.();
           const next = !childNewest(event);
 
-          childOrders.set(event.id, next);
-
-          try {
-            localStorage.setItem(
-              "codexUsage.executionOrder." + (event.kind === "turn" ? "turn" : "cell"),
-              next ? "newest" : "oldest"
-            );
-          } catch {}
+          setChildNewest(event, next);
 
           sort.textContent = next ? "↓ Newest first" : "↑ Oldest first";
           childReorders.get(event.id)?.();
