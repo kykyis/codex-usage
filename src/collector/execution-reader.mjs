@@ -1,3 +1,4 @@
+import { orderExecutionEvents } from "./execution-order.mjs";
 import { parseTurnBoundary } from "./execution-turns.mjs";
 import { observeTerminalSessions } from "./execution-terminal-sessions.mjs";
 import { readSessionLines } from "./session-reader.mjs";
@@ -98,12 +99,4 @@ export async function readExecutionSession(
     ordinal,
     decodedBytes
   };
-}
-
-function orderExecutionEvents(events) {
-  const known = events.filter((e) => Number.isFinite(Date.parse(e.timestamp)));
-
-  known.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
-  let index = 0;
-  return events.map((e) => (Number.isFinite(Date.parse(e.timestamp)) ? known[index++] : e));
 }

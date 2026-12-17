@@ -1,3 +1,4 @@
+import { orderExecutionEvents } from "./execution-order.mjs";
 import { indexTurns, turnOwnership } from "./execution-turns.mjs";
 
 const turnKey = (threadId, turnId) => "turn:" + JSON.stringify([threadId, turnId]);
@@ -67,13 +68,7 @@ export function projectTurns(events, boundaries, cellRelations) {
 
   // Match reader ordering: known timestamps sorted, unknown positions retained.
   roots.sort((a, b) => Number(a.ordinal ?? a.id) - Number(b.ordinal ?? b.id));
-  const known = roots.filter((node) => Number.isFinite(Date.parse(node.timestamp)));
-
-  known.sort(
-    (a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.ordinal ?? a.id) - Number(b.ordinal ?? b.id)
-  );
-  let cursor = 0;
-  const ordered = roots.map((node) => (Number.isFinite(Date.parse(node.timestamp)) ? known[cursor++] : node));
+  const ordered = orderExecutionEvents(roots, (node) => Number(node.ordinal ?? node.id));
 
   return { roots: ordered, turns, children, parents, cellReferences };
 }
