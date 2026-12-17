@@ -13,7 +13,8 @@ const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "u
 
 await rm(out, { recursive: true, force: true });
 await mkdir(join(plugin, "src/server"), { recursive: true });
-await cp(join(root, "src/collector"), join(plugin, "src/collector"), { recursive: true });
+await mkdir(join(plugin, "src/collector"), { recursive: true });
+await mkdir(join(plugin, "dist/src/collector"), { recursive: true });
 await mkdir(join(plugin, "src/shared"), { recursive: true });
 await mkdir(join(plugin, "dist/src/shared"), { recursive: true });
 await mkdir(join(plugin, "dist/src/core"), { recursive: true });
@@ -34,6 +35,8 @@ async function copyModules(source, destination, extension) {
   }
 }
 
+await copyModules(join(root, "src/collector"), join(plugin, "src/collector"), ".mjs");
+await copyModules(join(root, "dist/src/collector"), join(plugin, "dist/src/collector"), ".js");
 await copyModules(join(root, "src/server"), join(plugin, "src/server"), ".mjs");
 await copyModules(join(root, "dist/src/core"), join(plugin, "dist/src/core"), ".js");
 await copyModules(join(root, "src/shared"), join(plugin, "src/shared"), ".mjs");
