@@ -39,28 +39,7 @@ export function executionDetail(snapshot, args, allowed, files, agentPaths, reso
       ...(event.kind === "agent"
         ? { agentThreadId: event.arguments?.agentThreadId, agentPath: event.arguments?.agentPath }
         : {}),
-      ...(["agent_operation", "call"].includes(event.kind)
-        ? {
-            agentTargets: [
-              ...new Set(
-                event.kind === "agent_operation"
-                  ? (event.arguments?.receiverThreadIds ?? [])
-                  : isAgentOperation(event) &&
-                      ["followup_task", "send_message"].includes(classifyTool(event).identity)
-                    ? [event.arguments?.target]
-                    : []
-              )
-            ]
-              .map((target) =>
-                event.kind === "agent_operation"
-                  ? allowed.has(target) && files.has(target)
-                    ? target
-                    : null
-                  : resolveAgentTarget(target, allowed, files, agentPaths)
-              )
-              .filter(Boolean)
-          }
-        : {}),
+      ...agentTargetMetadata(event, allowed, files, agentPaths, resolveAgentTarget),
       text: text.slice(start, end),
       argumentLength: argumentText.length,
       outputStart: argumentText.length + (argumentText && output != null ? 2 : 0),
@@ -71,4 +50,22 @@ export function executionDetail(snapshot, args, allowed, files, agentPaths, reso
     },
     nextOffset: end < text.length ? end : null
   };
+}
+
+function agentTargetMetadata(event, allowed, files, agentPaths, resolveAgentTarget) {
+  if (!["agent_operation", "call"].includes(event.kind)) {
+    return {};
+  }
+
+  if (event.kind === "agent_operation") {
+    const targets = new Set(event.arguments?.receiverThreadIds ?? []);
+    return { agentTargets: [...targets].filter((target) => allowed.has(target) && files.has(target) && Boolean(target)) };
+  }
+
+  if (!isAgentOperation(event) || !["followup_task", "send_message"].includes(classifyTool(event).identity)) {
+    return { agentTargets: [] };
+  }
+
+  const target = resolveAgentTarget(event.arguments?.target, allowed, files, agentPaths);
+  return { agentTargets: target ? [target] : [] };
 }
