@@ -28,6 +28,45 @@ export function observeTerminalSessions(previous, record, ordinal) {
 
   const sessions = new Map(p.full ? [] : (previous?.sessions ?? []));
 
+  applySessionPatch(sessions, section, record, ordinal);
+
+  const omitted = Object.hasOwn(section, "omitted")
+    ? Number.isSafeInteger(section.omitted) && section.omitted >= 0
+      ? section.omitted
+      : null
+    : p.full
+      ? null
+      : (previous?.omitted ?? null);
+  const pollingUnavailable = Object.hasOwn(section, "polling_unavailable")
+    ? typeof section.polling_unavailable === "boolean"
+      ? section.polling_unavailable
+      : null
+    : p.full
+      ? null
+      : (previous?.pollingUnavailable ?? null);
+
+  return { sessions, omitted, pollingUnavailable };
+}
+export function unmatchedTerminalSessions(state, events) {
+  if (!state) {
+    return [];
+  }
+
+  const counts = new Map();
+
+  for (const e of events) {
+    if (e.kind === "shell" && e.processId != null) {
+      counts.set(e.processId, (counts.get(e.processId) ?? 0) + 1);
+    }
+  }
+
+  return [...state.sessions.values()]
+    .filter((s) => counts.get(s.processId) !== 1)
+    .map((s) => (counts.has(s.processId) ? { ...s, status: null } : s))
+    .slice(0, 16);
+}
+
+function applySessionPatch(sessions, section, record, ordinal) {
   if (section.sessions === null) {
     sessions.clear();
   } else if (object(section.sessions)) {
@@ -65,39 +104,4 @@ export function observeTerminalSessions(previous, record, ordinal) {
   } else if (Object.hasOwn(section, "sessions")) {
     sessions.clear();
   }
-
-  const omitted = Object.hasOwn(section, "omitted")
-    ? Number.isSafeInteger(section.omitted) && section.omitted >= 0
-      ? section.omitted
-      : null
-    : p.full
-      ? null
-      : (previous?.omitted ?? null);
-  const pollingUnavailable = Object.hasOwn(section, "polling_unavailable")
-    ? typeof section.polling_unavailable === "boolean"
-      ? section.polling_unavailable
-      : null
-    : p.full
-      ? null
-      : (previous?.pollingUnavailable ?? null);
-
-  return { sessions, omitted, pollingUnavailable };
-}
-export function unmatchedTerminalSessions(state, events) {
-  if (!state) {
-    return [];
-  }
-
-  const counts = new Map();
-
-  for (const e of events) {
-    if (e.kind === "shell" && e.processId != null) {
-      counts.set(e.processId, (counts.get(e.processId) ?? 0) + 1);
-    }
-  }
-
-  return [...state.sessions.values()]
-    .filter((s) => counts.get(s.processId) !== 1)
-    .map((s) => (counts.has(s.processId) ? { ...s, status: null } : s))
-    .slice(0, 16);
 }
