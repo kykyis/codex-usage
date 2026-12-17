@@ -149,6 +149,24 @@ function eventSummary(record, projection, navigation) {
   };
 }
 
+function resolvePageTarget(projection, targetId, parent) {
+  let targetParent = targetId ? projection.relations.get(targetId)?.parentId : undefined;
+  let target = targetId ? (parent ? targetId : (targetParent ?? targetId)) : undefined;
+
+  if (projection.byTurn && targetId) {
+    target = targetId;
+
+    while (projection.relations.get(target)?.parentId && projection.relations.get(target).parentId !== parent) {
+      target = projection.relations.get(target).parentId;
+    }
+
+    targetParent = target === targetId ? undefined : target;
+  }
+
+
+  return { target, targetParent };
+}
+
 export function projectionPage(projection, args, navigation) {
   const parent = projection.grouped ? args.parentId : undefined;
 
@@ -156,19 +174,8 @@ export function projectionPage(projection, args, navigation) {
     return { available: false };
   }
 
-  let targetParent = args.targetId ? projection.relations.get(args.targetId)?.parentId : undefined;
   const source = parent ? (projection.children.get(parent) ?? []) : projection.roots;
-  let target = args.targetId ? (parent ? args.targetId : (targetParent ?? args.targetId)) : undefined;
-
-  if (projection.byTurn && args.targetId) {
-    target = args.targetId;
-
-    while (projection.relations.get(target)?.parentId && projection.relations.get(target).parentId !== parent) {
-      target = projection.relations.get(target).parentId;
-    }
-
-    targetParent = target === args.targetId ? undefined : target;
-  }
+  const { target, targetParent } = resolvePageTarget(projection, args.targetId, parent);
 
   const targetIndex = target ? source.findIndex((event) => event.id === target) : -1;
 
