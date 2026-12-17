@@ -14,12 +14,18 @@ export function attachExecutionChildren(
   sorting.insertBefore(pagination, sorting.children[0] ?? null);
 
   row.append(sorting);
+  function currentNodes() {
+    const nodes = Array.from(children.children);
+    return {
+      script: nodes.find((node) => node.dataset?.scriptId),
+      byId: new Map(nodes.filter((node) => node.dataset?.eventId).map((node) => [node.dataset.eventId, node])),
+      more: pagination.children[0] ??
+        nodes.find((node) => node.textContent === "Load older events" && !node.dataset?.eventId)
+    };
+  }
+
   const update = () => {
-    const previous = Array.from(children.children);
-    const existing = new Map(
-      previous.filter((node) => node.dataset?.eventId).map((node) => [node.dataset.eventId, node])
-    );
-    const script = previous.find((node) => node.dataset?.scriptId);
+    const { script, byId: existing } = currentNodes();
     const destination = document.createDocumentFragment();
 
     if (event.kind !== "turn") {
@@ -67,12 +73,7 @@ export function attachExecutionChildren(
   childRenderers.set(event.id, update);
   update();
   childReorders.set(event.id, () => {
-    const nodes = Array.from(children.children);
-    const script = nodes.find((node) => node.dataset?.scriptId);
-    const more =
-      pagination.children[0] ??
-      nodes.find((node) => node.textContent === "Load older events" && !node.dataset?.eventId);
-    const byId = new Map(nodes.filter((node) => node.dataset?.eventId).map((node) => [node.dataset.eventId, node]));
+    const { script, more, byId } = currentNodes();
     const newest = childNewest(event);
     const events = childPages.get(event.id)?.events ?? [];
     const ordered = [];
