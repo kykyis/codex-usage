@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { executionTools, validateExecution } from "../src/shared/execution-schema.mjs";
+
+const tool = (kind) => executionTools.find((entry) => entry.name === "execution_" + kind);
+
+test("execution request schema accepts supported operations", () => {
+  assert.equal(validateExecution(tool("agents"), {}), true);
+  assert.equal(validateExecution(tool("events"), { before: 0, limit: 200, view: "turn" }), true);
+  assert.equal(validateExecution(tool("detail"), { eventId: "1", generation: "g", offset: 0 }), true);
+});
+
+test("execution request schema rejects malformed boundary values", () => {
+  for (const args of [null, [], { extra: true }, { limit: 0 }, { limit: 201 }, { before: -1 }, { before: 1.5 }, { view: "other" }, { agentId: "" }, { agentId: "a".repeat(257) }]) {
+    assert.equal(validateExecution(tool("events"), args), false);
+  }
+
+  assert.equal(validateExecution(tool("agents"), { agentId: "a" }), false);
+  assert.equal(validateExecution(tool("detail"), { eventId: "1" }), false);
+  assert.equal(validateExecution(tool("detail"), { generation: "g" }), false);
+});

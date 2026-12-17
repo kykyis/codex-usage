@@ -1,6 +1,7 @@
 import { scopes, periods } from "../shared/usage-config.mjs";
 import { ProtocolError } from "./mcp-transport.mjs";
 import { uri } from "./ui-resource.mjs";
+import { executionTools, validateExecution } from "../shared/execution-schema.mjs";
 
 const tool = {
   name: "usage_probe",
@@ -31,65 +32,6 @@ const statsTool = {
   annotations: { readOnlyHint: true },
   _meta: { ui: { visibility: ["app"] } }
 };
-
-const executionTools = ["agents", "events", "detail"].map((kind) => ({
-  name: "execution_" + kind,
-  description: "Read local execution " + kind,
-  inputSchema: {
-    type: "object",
-    properties:
-      kind === "agents"
-        ? {}
-        : {
-            agentId: { type: "string" },
-            generation: { type: "string" },
-            ...(kind === "events"
-              ? {
-                  before: { type: "integer", minimum: 0 },
-                  limit: { type: "integer", minimum: 1, maximum: 200 },
-                  view: { type: "string", enum: ["grouped", "timeline", "turn"] },
-                  parentId: { type: "string" },
-                  targetId: { type: "string" }
-                }
-              : { eventId: { type: "string" }, offset: { type: "integer", minimum: 0 } })
-          },
-    required: kind === "detail" ? ["eventId", "generation"] : [],
-    additionalProperties: false
-  },
-  annotations: { readOnlyHint: true },
-  _meta: { ui: { visibility: ["app"] } }
-}));
-
-function validateExecution(tool, args) {
-  if (!object(args)) {
-    throw invalid("Invalid arguments");
-  }
-
-  const schema = tool.inputSchema;
-
-  for (const key of schema.required) {
-    if (!Object.hasOwn(args, key)) {
-      throw invalid("Invalid arguments");
-    }
-  }
-
-  for (const [key, value] of Object.entries(args)) {
-    const field = schema.properties[key];
-
-    if (
-      !Object.hasOwn(schema.properties, key) ||
-      !field ||
-      (field.type === "string"
-        ? typeof value !== "string" ||
-          !value.length ||
-          value.length > 256 ||
-          (field.enum && !field.enum.includes(value))
-        : !Number.isSafeInteger(value) || value < field.minimum || value > (field.maximum ?? Number.MAX_SAFE_INTEGER))
-    ) {
-      throw invalid("Invalid arguments");
-    }
-  }
-}
 
 const invalid = (message) => new ProtocolError(-32602, message);
 const object = (value) => value && typeof value === "object" && !Array.isArray(value);
@@ -148,7 +90,9 @@ export function createDispatcher({ version, usage, ui, execution }) {
         const executionTool = execution && executionTools.find((t) => t.name === params?.name);
 
         if (executionTool) {
-          validateExecution(executionTool, args);
+          if (!validateExecution(executionTool, args)) {
+            throw invalid("Invalid arguments");
+          }
 
           return response("Local execution", await execution.read(executionTool.name.slice(10), args, activeId));
         }
