@@ -94,14 +94,7 @@ export async function readSessionLines(
       let input = decoded ?? stream;
 
       if (Number.isFinite(maxDecodedBytes)) {
-        let bytes = 0;
-
-        bounded = new Transform({
-          transform(chunk, encoding, callback) {
-            bytes += chunk.length;
-            callback(bytes > maxDecodedBytes ? new Error("Execution read limit exceeded") : null, chunk);
-          }
-        });
+        bounded = decodedByteLimiter(maxDecodedBytes);
         const upstream = completion;
 
         completion = pipeline(input, bounded).then(
@@ -205,4 +198,15 @@ async function readFirstLine(handle, end, maxDecodedBytes, onBytes, onLine) {
   }
 
   return 0;
+}
+
+function decodedByteLimiter(maxDecodedBytes) {
+  let bytes = 0;
+
+  return new Transform({
+    transform(chunk, encoding, callback) {
+      bytes += chunk.length;
+      callback(bytes > maxDecodedBytes ? new Error("Execution read limit exceeded") : null, chunk);
+    }
+  });
 }
