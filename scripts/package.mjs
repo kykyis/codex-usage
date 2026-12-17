@@ -18,12 +18,22 @@ await mkdir(join(plugin,"dist/src/core"),{recursive:true});
 await cp(join(root,"dist/ui"),join(plugin,"dist/ui"),{recursive:true});
 await mkdir(join(plugin,".codex-plugin"),{recursive:true});
 await mkdir(join(out,".agents/plugins"),{recursive:true});
-for (const name of await readdir(join(root,"src/server"))) {
-  if (name.endsWith(".mjs")) await cp(join(root,"src/server",name),join(plugin,"src/server",name));
+async function copyModules(source, destination, extension) {
+  for (const entry of await readdir(source, { withFileTypes: true })) {
+    const from = join(source, entry.name);
+    const to = join(destination, entry.name);
+
+    if (entry.isDirectory()) {
+      await mkdir(to, { recursive: true });
+      await copyModules(from, to, extension);
+    } else if (entry.isFile() && entry.name.endsWith(extension)) {
+      await cp(from, to);
+    }
+  }
 }
-for (const name of await readdir(join(root,"dist/src/core"))) {
-  if (name.endsWith(".js")) await cp(join(root,"dist/src/core",name),join(plugin,"dist/src/core",name));
-}
+
+await copyModules(join(root, "src/server"), join(plugin, "src/server"), ".mjs");
+await copyModules(join(root, "dist/src/core"), join(plugin, "dist/src/core"), ".js");
 const manifest = await read(join(root,"plugins/codex-usage/.codex-plugin/plugin.json"));
 manifest.version = version;
 await write(join(plugin,".codex-plugin/plugin.json"),manifest);
