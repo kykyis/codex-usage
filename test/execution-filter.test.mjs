@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { matchesFilter } from "../src/ui/execution-event-renderer.mjs";
+import { matchesFilter } from "../src/ui/execution-filter.mjs";
 
 test("execution filters preserve matching events and matching groups", () => {
   const shell = { kind: "shell" };

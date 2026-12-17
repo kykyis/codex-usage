@@ -28,6 +28,7 @@ const paths = [
   "src/ui/execution-root-renderer.mjs",
   "src/ui/execution-child-renderer.mjs",
   "src/ui/execution-order.mjs",
+  "src/ui/execution-filter.mjs",
   "src/ui/execution-event-renderer.mjs",
   "src/ui/execution-view.mjs",
   "src/ui/app.mjs"

@@ -1,7 +1,7 @@
 import { attachExecutionChildren } from "./execution-child-renderer.mjs";
 import { createExecutionCard } from "./execution-card.mjs";
 import { renderEventDetail } from "./execution-event-detail.mjs";
-import { isAgentOperation } from "../shared/tool-catalog.mjs";
+import { matchesFilter } from "./execution-filter.mjs";
 import { $ } from "./dom.mjs";
 
 export function createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents }) {
@@ -86,9 +86,4 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
     container.append(row);
   }
   return renderEvent;
-}
-
-export function matchesFilter(event, filter, scriptLeaf = false) {
-  return Boolean(scriptLeaf || !filter || filter === "all" || event.kind === filter ||
-    (filter === "agent_operation" && isAgentOperation(event)) || event.group?.childKinds?.includes(filter));
 }
