@@ -4,6 +4,7 @@ const key = (thread, id) => JSON.stringify([thread, id]);
 import { codeModeOperation as name } from "../shared/tool-catalog.mjs";
 const time = (event) => Date.parse(event.timestamp);
 const valid = Number.isFinite;
+const CELL_GRACE_MS = 100;
 const terminal = (state) => ["completed", "failed", "terminated", "cancelled", "timed out"].includes(state);
 
 function unique(map, k, value) {
@@ -88,35 +89,7 @@ function collectGroups(events, calls, outputs, relations) {
       }
 
       pending.delete(k);
-      const { group, call } = pair;
-      const start = time(call),
-        end = time(e),
-        header = e.cellHeader;
-
-      if (header?.cellId && group.cellId && header.cellId !== group.cellId) {
-        relations.delete(call.id);
-        continue;
-      }
-
-      if (valid(start) && valid(end) && end >= start) {
-        group.intervals.push([start, end]);
-        group.end = Math.max(group.end ?? end, end);
-      }
-
-      group.state = header?.state ?? "unknown";
-
-      if (header?.cellId && !group.cellId) {
-        group.cellId = header.cellId;
-        const ck = key(e.threadId, header.cellId);
-
-        if (!cells.has(ck)) {
-          cells.set(ck, []);
-        }
-
-        cells.get(ck).push(group);
-      }
-
-      attach(relations, group, e, "exact_call");
+      applyCallOutput(pair, e, cells, relations);
     }
   }
 
@@ -181,12 +154,12 @@ function activeCandidates(cursor, start) {
   let candidates = [];
 
   if (valid(start) && cursor) {
-    cursor.active = cursor.active.filter((g) => g.end + 100 >= start);
+    cursor.active = cursor.active.filter((g) => g.end + CELL_GRACE_MS >= start);
 
     while (cursor.index < cursor.list.length && cursor.list[cursor.index].start <= start) {
       const group = cursor.list[cursor.index++];
 
-      if (group.end + 100 >= start) {
+      if (group.end + CELL_GRACE_MS >= start) {
         cursor.active.push(group);
       }
     }
@@ -210,9 +183,41 @@ function matchGroups(candidates, start) {
       relation = "inferred_priority";
     }
   } else if (full.length === 0) {
-    matches = candidates.filter((g) => g.start <= start && start <= g.end + 100);
+    matches = candidates.filter((g) => g.start <= start && start <= g.end + CELL_GRACE_MS);
     relation = "inferred_grace";
   }
 
   return { matches, relation };
+}
+
+function applyCallOutput(pair, e, cells, relations) {
+  const { group, call } = pair;
+  const start = time(call),
+    end = time(e),
+    header = e.cellHeader;
+
+  if (header?.cellId && group.cellId && header.cellId !== group.cellId) {
+    relations.delete(call.id);
+    return;
+  }
+
+  if (valid(start) && valid(end) && end >= start) {
+    group.intervals.push([start, end]);
+    group.end = Math.max(group.end ?? end, end);
+  }
+
+  group.state = header?.state ?? "unknown";
+
+  if (header?.cellId && !group.cellId) {
+    group.cellId = header.cellId;
+    const ck = key(e.threadId, header.cellId);
+
+    if (!cells.has(ck)) {
+      cells.set(ck, []);
+    }
+
+    cells.get(ck).push(group);
+  }
+
+  attach(relations, group, e, "exact_call");
 }
