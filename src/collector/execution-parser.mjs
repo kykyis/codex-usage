@@ -154,50 +154,7 @@ function parseResponseItem(p) {
   if (p.type === "message" && ["user", "assistant"].includes(p.role)) {
     event = { kind: "message", title: p.role, output: outputText(p.content) };
   } else if (["custom_tool_call", "function_call"].includes(p.type)) {
-    const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message|followup_task)$/.test(str(p.name) ?? "");
-    let raw = p.input ?? p.arguments;
-
-    if ((p.type === "function_call" || agentMessage) && typeof raw === "string") {
-      try {
-        raw = JSON.parse(raw);
-      } catch {
-        /* retain original text */
-      }
-    }
-
-    const args = safeArguments(raw);
-
-    if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) {
-      args.message = "[unavailable]";
-    }
-
-    event = {
-      kind: "call",
-      title:
-        codeModeOperation({ kind: "call", toolName: p.name, toolNamespace: p.namespace }) === "exec"
-          ? "Grouped tool call"
-          : (str(p.name) ?? "Tool call"),
-      toolName: str(p.name),
-      toolNamespace: str(p.namespace),
-      toolSource: p.type,
-      callId: str(p.call_id),
-      arguments: agentMessage && (!object(args) || Array.isArray(args)) ? null : args,
-      status: str(p.status)
-    };
-
-    if (codeModeOperation(event) === "wait") {
-      let waitArgs = raw;
-
-      if (typeof waitArgs === "string") {
-        try {
-          waitArgs = JSON.parse(waitArgs);
-        } catch {
-          waitArgs = null;
-        }
-      }
-
-      event.waitCellId = str(waitArgs?.cell_id);
-    }
+    event = parseToolCall(p);
   } else if (["custom_tool_call_output", "function_call_output"].includes(p.type)) {
     event = {
       kind: "call_output",
@@ -267,39 +224,7 @@ function parseCompletedItem(p) {
       )
     };
   } else if (item.type === "Extension" && item.kind === "web.search") {
-    const action = item.action;
-    const name = str(action?.type) ?? str(action?.kind);
-    const titles = {
-      search: "Web search",
-      openPage: "Open web page",
-      open_page: "Open web page",
-      findInPage: "Find in web page",
-      find_in_page: "Find in web page"
-    };
-    const args = {};
-
-    for (const key of ["query", "url", "pattern"]) {
-      if (typeof action?.[key] === "string") {
-        args[key] = action[key];
-      }
-    }
-
-    if (Array.isArray(action?.queries)) {
-      args.queries = action.queries.filter((x) => typeof x === "string");
-    }
-
-    if (!Object.keys(args).length && typeof item.query === "string") {
-      args.query = item.query;
-    }
-
-    event = {
-      ...timing,
-      kind: "web",
-      title: Object.hasOwn(titles, name) ? titles[name] : "Web operation",
-      arguments: args,
-      output: Array.isArray(item.results) ? JSON.stringify(safeArguments(item.results)) : null,
-      outputFormat: "json"
-    };
+    event = parseWebItem(item, timing);
   } else if (item.type === "CollabAgentToolCall") {
     event = {
       ...timing,
@@ -336,6 +261,93 @@ function parseCompletedItem(p) {
       }
     };
   }
+  return event;
+}
+
+function parseToolCall(p) {
+  let event;
+  const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message|followup_task)$/.test(str(p.name) ?? "");
+  let raw = p.input ?? p.arguments;
+
+  if ((p.type === "function_call" || agentMessage) && typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      /* retain original text */
+    }
+  }
+
+  const args = safeArguments(raw);
+
+  if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) {
+    args.message = "[unavailable]";
+  }
+
+  event = {
+    kind: "call",
+    title:
+      codeModeOperation({ kind: "call", toolName: p.name, toolNamespace: p.namespace }) === "exec"
+        ? "Grouped tool call"
+        : (str(p.name) ?? "Tool call"),
+    toolName: str(p.name),
+    toolNamespace: str(p.namespace),
+    toolSource: p.type,
+    callId: str(p.call_id),
+    arguments: agentMessage && (!object(args) || Array.isArray(args)) ? null : args,
+    status: str(p.status)
+  };
+
+  if (codeModeOperation(event) === "wait") {
+    let waitArgs = raw;
+
+    if (typeof waitArgs === "string") {
+      try {
+        waitArgs = JSON.parse(waitArgs);
+      } catch {
+        waitArgs = null;
+      }
+    }
+
+    event.waitCellId = str(waitArgs?.cell_id);
+  }
+  return event;
+}
+
+function parseWebItem(item, timing) {
+  let event;
+  const action = item.action;
+  const name = str(action?.type) ?? str(action?.kind);
+  const titles = {
+    search: "Web search",
+    openPage: "Open web page",
+    open_page: "Open web page",
+    findInPage: "Find in web page",
+    find_in_page: "Find in web page"
+  };
+  const args = {};
+
+  for (const key of ["query", "url", "pattern"]) {
+    if (typeof action?.[key] === "string") {
+      args[key] = action[key];
+    }
+  }
+
+  if (Array.isArray(action?.queries)) {
+    args.queries = action.queries.filter((x) => typeof x === "string");
+  }
+
+  if (!Object.keys(args).length && typeof item.query === "string") {
+    args.query = item.query;
+  }
+
+  event = {
+    ...timing,
+    kind: "web",
+    title: Object.hasOwn(titles, name) ? titles[name] : "Web operation",
+    arguments: args,
+    output: Array.isArray(item.results) ? JSON.stringify(safeArguments(item.results)) : null,
+    outputFormat: "json"
+  };
   return event;
 }
 
