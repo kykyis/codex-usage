@@ -159,37 +159,8 @@ function linkOperations(operations, items, calls, groups, relations) {
 
     const start = e.startedAt;
     const cursor = activeByThread.get(e.threadId);
-    let candidates = [];
-
-    if (valid(start) && cursor) {
-      cursor.active = cursor.active.filter((g) => g.end + 100 >= start);
-
-      while (cursor.index < cursor.list.length && cursor.list[cursor.index].start <= start) {
-        const group = cursor.list[cursor.index++];
-
-        if (group.end + 100 >= start) {
-          cursor.active.push(group);
-        }
-      }
-
-      candidates = cursor.active;
-    }
-
-    const full = candidates.filter((g) => g.start <= start && start <= g.end);
-    let matches = full,
-      relation = "inferred_cell";
-
-    if (full.length > 1) {
-      const immediate = full.filter((g) => g.intervals.some(([a, b]) => a <= start && start <= b));
-
-      if (immediate.length === 1) {
-        matches = immediate;
-        relation = "inferred_priority";
-      }
-    } else if (full.length === 0) {
-      matches = candidates.filter((g) => g.start <= start && start <= g.end + 100);
-      relation = "inferred_grace";
-    }
+    const candidates = activeCandidates(cursor, start);
+    const { matches, relation } = matchGroups(candidates, start);
 
     if (matches.length === 1) {
       const g = matches[0];
@@ -204,4 +175,44 @@ function linkOperations(operations, items, calls, groups, relations) {
     }
   }
 
+}
+
+function activeCandidates(cursor, start) {
+  let candidates = [];
+
+  if (valid(start) && cursor) {
+    cursor.active = cursor.active.filter((g) => g.end + 100 >= start);
+
+    while (cursor.index < cursor.list.length && cursor.list[cursor.index].start <= start) {
+      const group = cursor.list[cursor.index++];
+
+      if (group.end + 100 >= start) {
+        cursor.active.push(group);
+      }
+    }
+
+    candidates = cursor.active;
+  }
+
+  return candidates;
+}
+
+function matchGroups(candidates, start) {
+  const full = candidates.filter((g) => g.start <= start && start <= g.end);
+  let matches = full,
+    relation = "inferred_cell";
+
+  if (full.length > 1) {
+    const immediate = full.filter((g) => g.intervals.some(([a, b]) => a <= start && start <= b));
+
+    if (immediate.length === 1) {
+      matches = immediate;
+      relation = "inferred_priority";
+    }
+  } else if (full.length === 0) {
+    matches = candidates.filter((g) => g.start <= start && start <= g.end + 100);
+    relation = "inferred_grace";
+  }
+
+  return { matches, relation };
 }
