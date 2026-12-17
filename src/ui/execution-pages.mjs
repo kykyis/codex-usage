@@ -18,34 +18,36 @@ export function mergePages(older, newer) {
 }
 
 export function mergeRootPage(rows, data, requestedBefore, sameLineage) {
-let before;
-if (requestedBefore != null) {
-  rows = mergePages(data.events, rows);
-} else if (sameLineage && rows.length) {
-  const incoming = new Map(data.events.map((event) => [event.id, event]));
-  const overlap = rows.some((event) => incoming.has(event.id));
-  const existing = new Set(rows.map((event) => event.id));
+  let before;
 
-  rows = overlap
-    ? [
-        ...rows.map((event) => incoming.get(event.id) ?? event),
-        ...data.events.filter((event) => !existing.has(event.id))
-      ]
-    : data.events;
+  if (requestedBefore != null) {
+    rows = mergePages(data.events, rows);
+  } else if (sameLineage && rows.length) {
+    const incoming = new Map(data.events.map((event) => [event.id, event]));
+    const overlap = rows.some((event) => incoming.has(event.id));
+    const existing = new Set(rows.map((event) => event.id));
 
-  if (overlap && rows.every((event) => Number.isFinite(Date.parse(event.timestamp)))) {
-    rows.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
+    rows = overlap
+      ? [
+          ...rows.map((event) => incoming.get(event.id) ?? event),
+          ...data.events.filter((event) => !existing.has(event.id))
+        ]
+      : data.events;
+
+    if (overlap && rows.every((event) => Number.isFinite(Date.parse(event.timestamp)))) {
+      rows.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
+    }
+  } else {
+    rows = data.events;
   }
-} else {
-  rows = data.events;
-}
 
-before = data.nextBefore;
+  before = data.nextBefore;
 
-if (requestedBefore == null && sameLineage && data.total != null) {
-  before = Math.max(0, data.total - rows.length) || null;
-}
-return { rows, before };
+  if (requestedBefore == null && sameLineage && data.total != null) {
+    before = Math.max(0, data.total - rows.length) || null;
+  }
+
+  return { rows, before };
 }
 
 export function executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation }) {

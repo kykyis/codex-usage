@@ -4,6 +4,7 @@ import { matchesFilter } from "../src/ui/execution-filter.mjs";
 
 test("execution filters preserve matching events and matching groups", () => {
   const shell = { kind: "shell" };
+
   assert.equal(matchesFilter(shell, "all"), true);
   assert.equal(matchesFilter(shell, ""), true);
   assert.equal(matchesFilter(shell, "shell"), true);

@@ -174,5 +174,6 @@ export async function catalog(activeId, resource, { home, discover, state }) {
 
 export function exceedsExecutionReadLimit(file, info) {
   const limit = file.path.endsWith(".zst") ? 16 * 1024 * 1024 : 128 * 1024 * 1024;
+
   return info.size > limit;
 }

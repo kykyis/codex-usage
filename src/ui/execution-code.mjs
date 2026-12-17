@@ -210,4 +210,3 @@ export function detailBlock(event, text, loaded, detail, preferences = new Map()
 
   return container;
 }
-

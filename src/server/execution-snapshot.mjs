@@ -36,76 +36,77 @@ async function fingerprint(file, offset) {
 }
 
 export async function loadExecutionSnapshot(source, id, resource, read) {
-const { file, reconciled, reconciledSignature } = source;
-const info = await stat(file.path);
-const signature = fileSignature(file, info);
+  const { file, reconciled, reconciledSignature } = source;
+  const info = await stat(file.path);
+  const signature = fileSignature(file, info);
 
-if (reconciled && reconciledSignature !== signature) {
-  return { available: false, reason: "Session changed during read" };
-}
-
-let snapshot = resource.snapshot;
-
-if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
-  const identity = JSON.stringify([file.path, info.dev, info.ino]);
-  const append =
-    snapshot?.id === id &&
-    snapshot.identity === identity &&
-    !file.path.endsWith(".zst") &&
-    info.size > snapshot.size &&
-    snapshot.fingerprint &&
-    snapshot.fingerprint === (await fingerprint(file, snapshot.offset));
-
-  // Avoid retaining arbitrarily large selected histories in the panel process.
-  if (exceedsExecutionReadLimit(file, info)) {
-    resource.snapshot = null;
-
-    return { available: false, reason: "Session exceeds execution read limit" };
+  if (reconciled && reconciledSignature !== signature) {
+    return { available: false, reason: "Session changed during read" };
   }
 
-  let result;
+  let snapshot = resource.snapshot;
 
-  try {
-    result = reconciled ?? (await read(file, id, append ? snapshot : undefined));
-  } catch (error) {
-    if (error.message === "Execution read limit exceeded") {
+  if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
+    const identity = JSON.stringify([file.path, info.dev, info.ino]);
+    const append =
+      snapshot?.id === id &&
+      snapshot.identity === identity &&
+      !file.path.endsWith(".zst") &&
+      info.size > snapshot.size &&
+      snapshot.fingerprint &&
+      snapshot.fingerprint === (await fingerprint(file, snapshot.offset));
+
+    // Avoid retaining arbitrarily large selected histories in the panel process.
+    if (exceedsExecutionReadLimit(file, info)) {
       resource.snapshot = null;
 
       return { available: false, reason: "Session exceeds execution read limit" };
     }
 
-    throw error;
+    let result;
+
+    try {
+      result = reconciled ?? (await read(file, id, append ? snapshot : undefined));
+    } catch (error) {
+      if (error.message === "Execution read limit exceeded") {
+        resource.snapshot = null;
+
+        return { available: false, reason: "Session exceeds execution read limit" };
+      }
+
+      throw error;
+    }
+
+    const after = await stat(file.path);
+
+    if (
+      after.dev !== info.dev ||
+      after.ino !== info.ino ||
+      after.size !== info.size ||
+      after.mtimeMs !== info.mtimeMs ||
+      after.ctimeMs !== info.ctimeMs
+    ) {
+      return { available: false, reason: "Session changed during read" };
+    }
+
+    const stablePrefix =
+      append &&
+      !reconciled &&
+      snapshot.events.length <= result.events.length &&
+      snapshot.events.every((event, i) => event === result.events[i]);
+
+    snapshot = {
+      id,
+      signature,
+      identity,
+      size: info.size,
+      generation: randomUUID(),
+      lineage: stablePrefix ? snapshot.lineage : randomUUID(),
+      ...result,
+      fingerprint: file.path.endsWith(".zst") ? null : await fingerprint(file, result.offset)
+    };
+    resource.snapshot = snapshot;
   }
 
-  const after = await stat(file.path);
-
-  if (
-    after.dev !== info.dev ||
-    after.ino !== info.ino ||
-    after.size !== info.size ||
-    after.mtimeMs !== info.mtimeMs ||
-    after.ctimeMs !== info.ctimeMs
-  ) {
-    return { available: false, reason: "Session changed during read" };
-  }
-
-  const stablePrefix =
-    append &&
-    !reconciled &&
-    snapshot.events.length <= result.events.length &&
-    snapshot.events.every((event, i) => event === result.events[i]);
-
-  snapshot = {
-    id,
-    signature,
-    identity,
-    size: info.size,
-    generation: randomUUID(),
-    lineage: stablePrefix ? snapshot.lineage : randomUUID(),
-    ...result,
-    fingerprint: file.path.endsWith(".zst") ? null : await fingerprint(file, result.offset)
-  };
-  resource.snapshot = snapshot;
-}
-return { available: true, snapshot };
+  return { available: true, snapshot };
 }

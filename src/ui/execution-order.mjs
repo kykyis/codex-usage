@@ -11,8 +11,7 @@ export function createChildOrder(childOrders) {
     let newest = false;
 
     try {
-      newest =
-        localStorage.getItem(preferenceKey(event)) === "newest";
+      newest = localStorage.getItem(preferenceKey(event)) === "newest";
     } catch {}
 
     childOrders.set(event.id, newest);
@@ -21,9 +20,11 @@ export function createChildOrder(childOrders) {
   }
   function setChildNewest(event, newest) {
     childOrders.set(event.id, newest);
+
     try {
       localStorage.setItem(preferenceKey(event), newest ? "newest" : "oldest");
     } catch {}
   }
+
   return { childNewest, setChildNewest };
 }

@@ -35,6 +35,7 @@ function fixture() {
       remove() {
         if (this.parentNode) {
           const siblings = this.parentNode.children;
+
           siblings.splice(siblings.indexOf(this), 1);
           this.parentNode = null;
         }
@@ -48,14 +49,18 @@ function fixture() {
         if (child === anchor) {
           return;
         }
+
         if (child.fragment) {
           for (const node of [...child.children]) {
             this.insertBefore(node, anchor);
           }
+
           return;
         }
+
         child.remove?.();
         const index = anchor == null ? this.children.length : this.children.indexOf(anchor);
+
         assert.ok(index >= 0, "Anchor must belong to parent");
         this.children.splice(index, 0, child);
         child.parentNode = this;
@@ -64,6 +69,7 @@ function fixture() {
         for (const child of this.children) {
           child.parentNode = null;
         }
+
         this.children = [];
         this.append(...children);
       },

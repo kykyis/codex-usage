@@ -7,6 +7,7 @@ const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 10
 test("older pages preserve order and deduplicate overlapping events", () => {
   const older = [event(1), event(2)];
   const newer = [event(2), event(3)];
+
   assert.deepEqual(mergePages(older, newer), [event(1), event(2), event(3)]);
 });
 
@@ -20,23 +21,33 @@ test("root refresh preserves loaded history and replaces overlapping records", (
   const rows = [event(1), event(2), event(3)];
   const updated = event(3, { status: "completed" });
   const result = mergeRootPage(rows, { events: [updated, event(4)], total: 6, nextBefore: 4 }, undefined, true);
+
   assert.deepEqual(result, { rows: [event(1), event(2), updated, event(4)], before: 2 });
   assert.deepEqual(rows, [event(1), event(2), event(3)]);
 });
 
 test("root refresh replaces a disconnected suffix", () => {
   const data = { events: [event(8), event(9)], total: 9, nextBefore: 7 };
+
   assert.deepEqual(mergeRootPage([event(1)], data, undefined, true), { rows: data.events, before: 7 });
 });
 
 test("root pagination uses the server cursor and preserves the loaded suffix", () => {
   const data = { events: [event(1), event(2)], nextBefore: null, total: 3 };
-  assert.deepEqual(mergeRootPage([event(2), event(3)], data, 2, true), { rows: [event(1), event(2), event(3)], before: null });
+
+  assert.deepEqual(mergeRootPage([event(2), event(3)], data, 2, true), {
+    rows: [event(1), event(2), event(3)],
+    before: null
+  });
 });
 
 test("root refresh without total uses the server cursor", () => {
   const data = { events: [event(2), event(3)], nextBefore: 1 };
-  assert.deepEqual(mergeRootPage([event(1), event(2)], data, undefined, true), { rows: [event(1), event(2), event(3)], before: 1 });
+
+  assert.deepEqual(mergeRootPage([event(1), event(2)], data, undefined, true), {
+    rows: [event(1), event(2), event(3)],
+    before: 1
+  });
 });
 
 const context = { revision: 3, jumpSerial: 5, agentId: "agent", grouped: true, mode: "turn", generation: "g1" };
@@ -51,39 +62,56 @@ test("root refresh omits generation while preserving view", () => {
 
 test("pagination and navigation preserve generation", () => {
   for (const args of [{ before: 0 }, { parentId: "cell" }, { targetId: "event" }]) {
-    assert.deepEqual(executionRequest({ kind: "events", ...args }, context).args, { ...args, agentId: "agent", view: "turn", generation: "g1" });
+    assert.deepEqual(executionRequest({ kind: "events", ...args }, context).args, {
+      ...args,
+      agentId: "agent",
+      view: "turn",
+      generation: "g1"
+    });
   }
 });
 
 test("detail request excludes view and preserves generation", () => {
-  assert.deepEqual(executionRequest({ kind: "detail", eventId: "event", offset: 0 }, context).args, { eventId: "event", offset: 0, agentId: "agent", generation: "g1" });
+  assert.deepEqual(executionRequest({ kind: "detail", eventId: "event", offset: 0 }, context).args, {
+    eventId: "event",
+    offset: 0,
+    agentId: "agent",
+    generation: "g1"
+  });
 });
 
 test("timeline navigation keeps locate target outside transport arguments", () => {
   const request = executionRequest({ kind: "events", locateTarget: "event" }, { ...context, grouped: false });
+
   assert.equal(request.locateTarget, "event");
   assert.equal(request.revision, 3);
   assert.equal(request.jumpSerial, 5);
   assert.deepEqual(request.args, { agentId: "agent" });
 });
 
- test("newest-first ordering does not mutate the source page", () => {
+test("newest-first ordering does not mutate the source page", () => {
   const events = [event(1), event(2), event(3)];
+
   assert.deepEqual(orderedEvents(events, true), [event(3), event(2), event(1)]);
   assert.deepEqual(orderedEvents(events, false), [event(1), event(2), event(3)]);
   assert.deepEqual(events, [event(1), event(2), event(3)]);
 });
 
- test("new lineage replaces previously loaded history", () => {
+test("new lineage replaces previously loaded history", () => {
   const data = { events: [event(3)], total: 10, nextBefore: 9 };
+
   assert.deepEqual(mergeRootPage([event(1), event(2)], data, undefined, false), { rows: data.events, before: 9 });
 });
 
 test("zero cursor is treated as an explicit pagination request", () => {
   const data = { events: [event(1)], total: 2, nextBefore: null };
+
   assert.deepEqual(mergeRootPage([event(2)], data, 0, true), { rows: [event(1), event(2)], before: null });
 });
 
 test("empty refresh with no remaining history has a null cursor", () => {
-  assert.deepEqual(mergeRootPage([], { events: [], total: 0, nextBefore: null }, undefined, true), { rows: [], before: null });
+  assert.deepEqual(mergeRootPage([], { events: [], total: 0, nextBefore: null }, undefined, true), {
+    rows: [],
+    before: null
+  });
 });

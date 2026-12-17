@@ -4,13 +4,37 @@ import { renderEventDetail } from "./execution-event-detail.mjs";
 import { matchesFilter } from "./execution-filter.mjs";
 import { $ } from "./dom.mjs";
 
-export function createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents }) {
+export function createEventRenderer({
+  navigation,
+  jumpTo,
+  childNewest,
+  setChildNewest,
+  childReorders,
+  detailRenderers,
+  details,
+  renderedDetails,
+  failed,
+  blockPreferences,
+  selectAgent,
+  requestDetail,
+  expanded,
+  childPages,
+  loadChildren,
+  childRenderers,
+  loadDetail,
+  getAgents
+}) {
   function renderEvent(event, container, nested = false, scriptLeaf = false) {
     if (!matchesFilter(event, $("executionFilter").value, scriptLeaf)) {
       return;
     }
 
-    const { row, summary, sorting, empty } = createExecutionCard(event, scriptLeaf, navigation.renderNavigation, (target) => jumpTo(target, true));
+    const { row, summary, sorting, empty } = createExecutionCard(
+      event,
+      scriptLeaf,
+      navigation.renderNavigation,
+      (target) => jumpTo(target, true)
+    );
 
     if (event.group) {
       const sort = document.createElement("button");
@@ -48,7 +72,15 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
           last.remove();
         }
 
-        renderEventDetail(event, row, { details, renderedDetails, failed, blockPreferences, agents: getAgents(), selectAgent, requestDetail });
+        renderEventDetail(event, row, {
+          details,
+          renderedDetails,
+          failed,
+          blockPreferences,
+          agents: getAgents(),
+          selectAgent,
+          requestDetail
+        });
       };
 
       detailRenderers.set(event.id, update);
@@ -59,7 +91,14 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
     }
 
     if (event.group) {
-      attachExecutionChildren(event, row, sorting, { childPages, childNewest, loadChildren, renderEvent, childRenderers, childReorders });
+      attachExecutionChildren(event, row, sorting, {
+        childPages,
+        childNewest,
+        loadChildren,
+        renderEvent,
+        childRenderers,
+        childReorders
+      });
     }
 
     row.open = expanded.has(expansionKey);
@@ -85,5 +124,6 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
     };
     container.append(row);
   }
+
   return renderEvent;
 }

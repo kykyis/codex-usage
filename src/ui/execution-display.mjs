@@ -35,65 +35,65 @@ export function renderDiagnostics(event, row) {
 }
 
 export function renderTerminalSessions(list, observedSessions, terminalOmitted, terminalPollingUnavailable) {
-if (observedSessions.length || terminalOmitted > 0 || terminalPollingUnavailable === true) {
-  const block = document.createElement("details");
-  const heading = document.createElement("summary");
+  if (observedSessions.length || terminalOmitted > 0 || terminalPollingUnavailable === true) {
+    const block = document.createElement("details");
+    const heading = document.createElement("summary");
 
-  heading.textContent = "Observed terminal sessions · " + observedSessions.length;
-  block.append(heading);
-  const notes = [
-    terminalOmitted > 0 ? terminalOmitted + " omitted from snapshot" : null,
-    terminalPollingUnavailable === true ? "Polling unavailable at observation" : null
-  ].filter(Boolean);
+    heading.textContent = "Observed terminal sessions · " + observedSessions.length;
+    block.append(heading);
+    const notes = [
+      terminalOmitted > 0 ? terminalOmitted + " omitted from snapshot" : null,
+      terminalPollingUnavailable === true ? "Polling unavailable at observation" : null
+    ].filter(Boolean);
 
-  if (notes.length) {
-    const note = document.createElement("div");
+    if (notes.length) {
+      const note = document.createElement("div");
 
-    note.className = "execution-meta";
-    note.textContent = notes.join(" · ");
-    block.append(note);
+      note.className = "execution-meta";
+      note.textContent = notes.join(" · ");
+      block.append(note);
+    }
+
+    for (const session of observedSessions) {
+      const line = document.createElement("div");
+
+      line.className = "execution-meta";
+      line.textContent = [
+        "#" + session.processId,
+        session.status ? "Last observed: " + session.status : "Status unknown",
+        session.timestamp
+      ]
+        .filter(Boolean)
+        .join(" · ");
+      block.append(line);
+    }
+
+    list.append(block);
   }
-
-  for (const session of observedSessions) {
-    const line = document.createElement("div");
-
-    line.className = "execution-meta";
-    line.textContent = [
-      "#" + session.processId,
-      session.status ? "Last observed: " + session.status : "Status unknown",
-      session.timestamp
-    ]
-      .filter(Boolean)
-      .join(" · ");
-    block.append(line);
-  }
-
-  list.append(block);
-}
 }
 
 export function revealExecutionTarget(target, cell, isCurrent) {
-const reveal = () => {
-  if (!isCurrent()) {
-    return;
+  const reveal = () => {
+    if (!isCurrent()) {
+      return;
+    }
+
+    const list = $("executionRows");
+    const find = (key) =>
+      Array.from(list.querySelectorAll?.("[data-" + key + "-id]") ?? []).find(
+        (node) => node.dataset[key + "Id"] === target
+      );
+    const node = (!cell ? find("script") : undefined) ?? find("event");
+
+    node?.scrollIntoView?.({ block: "center" });
+    node?.animate?.([{ outline: "2px solid #60a5fa" }, { outline: "2px solid transparent" }], {
+      duration: 1800
+    });
+  };
+
+  if (typeof window.requestAnimationFrame === "function") {
+    window.requestAnimationFrame(reveal);
+  } else {
+    reveal();
   }
-
-  const list = $("executionRows");
-  const find = (key) =>
-    Array.from(list.querySelectorAll?.("[data-" + key + "-id]") ?? []).find(
-      (node) => node.dataset[key + "Id"] === target
-    );
-  const node = (!cell ? find("script") : undefined) ?? find("event");
-
-  node?.scrollIntoView?.({ block: "center" });
-  node?.animate?.([{ outline: "2px solid #60a5fa" }, { outline: "2px solid transparent" }], {
-    duration: 1800
-  });
-};
-
-if (typeof window.requestAnimationFrame === "function") {
-  window.requestAnimationFrame(reveal);
-} else {
-  reveal();
-}
 }

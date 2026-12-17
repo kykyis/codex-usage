@@ -54,6 +54,7 @@ export function createExecutionView(
     jumpToCell = false,
     jumpSerial = 0,
     jumpRecovery = 0;
+
   function jumpTo(target, cell = false) {
     jumpSerial++;
     jumpRecovery = 0;
@@ -134,13 +135,36 @@ export function createExecutionView(
 
     renderTerminalSessions(list, observedSessions, terminalOmitted, terminalPollingUnavailable);
 
-    const renderEvent = createEventRenderer({ navigation, jumpTo, childNewest, setChildNewest, childReorders, detailRenderers, details, renderedDetails, failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, childRenderers, loadDetail, getAgents: () => agents });
+    const renderEvent = createEventRenderer({
+      navigation,
+      jumpTo,
+      childNewest,
+      setChildNewest,
+      childReorders,
+      detailRenderers,
+      details,
+      renderedDetails,
+      failed,
+      blockPreferences,
+      selectAgent,
+      requestDetail,
+      expanded,
+      childPages,
+      loadChildren,
+      childRenderers,
+      loadDetail,
+      getAgents: () => agents
+    });
 
     for (const event of orderedEvents(rows, newestFirst)) {
       renderEvent(event, list);
     }
 
-    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, () => ({ rows, newestFirst, before })));
+    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, () => ({
+      rows,
+      newestFirst,
+      before
+    })));
     $("executionMode").value = mode;
     list.scrollTop = scrollTop;
     updateRootPagination(before, newestFirst);
@@ -173,6 +197,7 @@ export function createExecutionView(
     if (pendingDetails.has(id)) {
       return;
     }
+
     failed.delete(id);
     pendingDetails.add(id);
     queue.push({ kind: "detail", eventId: id, offset });
@@ -183,6 +208,7 @@ export function createExecutionView(
     if (details.has(id) || failed.has(id) || pendingDetails.has(id)) {
       return;
     }
+
     requestDetail(id, 0);
   }
   function loadChildren(id, before) {
@@ -570,7 +596,9 @@ export function createExecutionView(
     },
     snapshot() {
       const next = request ?? queue.shift() ?? { kind: "events" };
+
       request = undefined;
+
       return executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation });
     },
     receive(req, message) {

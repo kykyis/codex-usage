@@ -19,7 +19,6 @@ export function createExecutionService({
 } = {}) {
   const cache = createIdleResource(() => ({ snapshot: null, headers: new Map(), duplicate: null }));
 
-
   return {
     async read(kind, args, activeId) {
       if (!activeId || !uuid.test(activeId)) {
@@ -27,7 +26,11 @@ export function createExecutionService({
       }
 
       return cache.use(async (resource) => {
-        const { files, allowed, metadata, labels, agentPaths } = await catalog(activeId, resource, { home, discover, state });
+        const { files, allowed, metadata, labels, agentPaths } = await catalog(activeId, resource, {
+          home,
+          discover,
+          state
+        });
 
         if (kind === "agents") {
           return {
@@ -57,9 +60,17 @@ export function createExecutionService({
         }
 
         const source = await selectExecutionSource(candidates, id, resource, read);
-        if (!source.available) return source;
+
+        if (!source.available) {
+          return source;
+        }
+
         const loaded = await loadExecutionSnapshot(source, id, resource, read);
-        if (!loaded.available) return loaded;
+
+        if (!loaded.available) {
+          return loaded;
+        }
+
         const { snapshot } = loaded;
 
         if (args.generation && args.generation !== snapshot.generation) {

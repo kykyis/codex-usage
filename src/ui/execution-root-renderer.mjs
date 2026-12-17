@@ -2,87 +2,87 @@ import { orderedEvents } from "./execution-pages.mjs";
 import { $ } from "./dom.mjs";
 
 export function createRootRenderer(list, renderEvent, getState) {
-const appendRootPage = (events) => {
-const { newestFirst, before } = getState();
-  const fragment = document.createDocumentFragment();
+  const appendRootPage = (events) => {
+    const { newestFirst, before } = getState();
+    const fragment = document.createDocumentFragment();
 
-  const anchor = Array.from(list.children).find((el) => el.dataset.eventId);
-  const top = anchor?.getBoundingClientRect?.().top;
+    const anchor = Array.from(list.children).find((el) => el.dataset.eventId);
+    const top = anchor?.getBoundingClientRect?.().top;
 
-  for (const event of orderedEvents(events, newestFirst)) {
-    renderEvent(event, fragment);
-  }
-
-  if (newestFirst) {
-    list.append(fragment);
-  } else {
-    list.insertBefore(fragment, anchor ?? null);
-  }
-
-  if (!newestFirst && top != null && anchor) {
-    window.scrollBy?.(0, anchor.getBoundingClientRect().top - top);
-  }
-
-  updateRootPagination(before, newestFirst);
-};
-const reconcileRoot = (previous) => {
-const { rows, newestFirst, before } = getState();
-  const old = new Map(previous.map((event) => [event.id, event]));
-  const nodes = new Map(
-    Array.from(list.children)
-      .filter((node) => node.dataset?.eventId)
-      .map((node) => [node.dataset.eventId, node])
-  );
-
-  const wanted = new Set(rows.map((event) => event.id));
-
-  for (const [id, node] of nodes) {
-    if (!wanted.has(id)) {
-      node.remove();
-    }
-  }
-
-  for (const event of orderedEvents(rows, newestFirst)) {
-    let node = nodes.get(event.id);
-
-    if (node && JSON.stringify(old.get(event.id)) !== JSON.stringify(event)) {
-      node.remove();
-
-      node = undefined;
+    for (const event of orderedEvents(events, newestFirst)) {
+      renderEvent(event, fragment);
     }
 
-    if (!node) {
-      const staging = document.createDocumentFragment();
-
-      renderEvent(event, staging);
-      node = staging.children[0];
+    if (newestFirst) {
+      list.append(fragment);
+    } else {
+      list.insertBefore(fragment, anchor ?? null);
     }
 
-    if (node) {
-      list.insertBefore(node, null);
+    if (!newestFirst && top != null && anchor) {
+      window.scrollBy?.(0, anchor.getBoundingClientRect().top - top);
     }
-  }
 
-  updateRootPagination(before, newestFirst);
-};
-const reorderRoot = () => {
-const { rows, newestFirst, before } = getState();
-  const nodes = Array.from(list.children).filter((node) => node.dataset.eventId);
+    updateRootPagination(before, newestFirst);
+  };
+  const reconcileRoot = (previous) => {
+    const { rows, newestFirst, before } = getState();
+    const old = new Map(previous.map((event) => [event.id, event]));
+    const nodes = new Map(
+      Array.from(list.children)
+        .filter((node) => node.dataset?.eventId)
+        .map((node) => [node.dataset.eventId, node])
+    );
 
+    const wanted = new Set(rows.map((event) => event.id));
 
-  const byId = new Map(nodes.map((node) => [node.dataset.eventId, node]));
-
-  for (const event of orderedEvents(rows, newestFirst)) {
-    const node = byId.get(event.id);
-
-    if (node) {
-      list.insertBefore(node, null);
+    for (const [id, node] of nodes) {
+      if (!wanted.has(id)) {
+        node.remove();
+      }
     }
-  }
 
-  updateRootPagination(before, newestFirst);
-};
-return { appendRootPage, reconcileRoot, reorderRoot };
+    for (const event of orderedEvents(rows, newestFirst)) {
+      let node = nodes.get(event.id);
+
+      if (node && JSON.stringify(old.get(event.id)) !== JSON.stringify(event)) {
+        node.remove();
+
+        node = undefined;
+      }
+
+      if (!node) {
+        const staging = document.createDocumentFragment();
+
+        renderEvent(event, staging);
+        node = staging.children[0];
+      }
+
+      if (node) {
+        list.insertBefore(node, null);
+      }
+    }
+
+    updateRootPagination(before, newestFirst);
+  };
+  const reorderRoot = () => {
+    const { rows, newestFirst, before } = getState();
+    const nodes = Array.from(list.children).filter((node) => node.dataset.eventId);
+
+    const byId = new Map(nodes.map((node) => [node.dataset.eventId, node]));
+
+    for (const event of orderedEvents(rows, newestFirst)) {
+      const node = byId.get(event.id);
+
+      if (node) {
+        list.insertBefore(node, null);
+      }
+    }
+
+    updateRootPagination(before, newestFirst);
+  };
+
+  return { appendRootPage, reconcileRoot, reorderRoot };
 }
 
 export function updateRootPagination(before, newestFirst) {

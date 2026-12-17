@@ -44,11 +44,16 @@ const modules = [
 for (const path of paths) {
   const source = await read(path);
   const dependencies = ts.preProcessFile(source, true, true).importedFiles;
+
   for (const dependency of dependencies) {
     const target = new URL(dependency.fileName, "https://local.invalid/" + path);
     const id = target.pathname.slice(1);
-    if (!dependency.fileName.startsWith(".") || target.origin !== "https://local.invalid" ||
-        (!paths.includes(id) && id !== "src/ui/palette.mjs")) {
+
+    if (
+      !dependency.fileName.startsWith(".") ||
+      target.origin !== "https://local.invalid" ||
+      (!paths.includes(id) && id !== "src/ui/palette.mjs")
+    ) {
       throw Error("Unbundled UI dependency: " + path + " -> " + dependency.fileName);
     }
   }
@@ -91,11 +96,17 @@ const option = (value, label, selected) => `<option value="${value}"${selected ?
 const stylesheet = /<link rel="stylesheet" href="\.\/styles\.css"\s*\/?>/;
 const application = '<script type="module" src="./app.mjs"></script>';
 
-for (const placeholder of ["<!-- SCOPE_OPTIONS -->", "<!-- PERIOD_OPTIONS -->", "<!-- REFRESH_OPTIONS -->", application]) {
+for (const placeholder of [
+  "<!-- SCOPE_OPTIONS -->",
+  "<!-- PERIOD_OPTIONS -->",
+  "<!-- REFRESH_OPTIONS -->",
+  application
+]) {
   if (!template.includes(placeholder)) {
     throw Error("Missing UI template placeholder: " + placeholder);
   }
 }
+
 if (!stylesheet.test(template)) {
   throw Error("Missing UI stylesheet placeholder");
 }

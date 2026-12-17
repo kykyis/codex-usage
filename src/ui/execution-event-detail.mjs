@@ -1,7 +1,11 @@
 import { detailBlock } from "./execution-code.mjs";
 import { renderDiagnostics } from "./execution-display.mjs";
 
-export function renderEventDetail(event, detailRow, { details, renderedDetails, failed, blockPreferences, agents, selectAgent, requestDetail }) {
+export function renderEventDetail(
+  event,
+  detailRow,
+  { details, renderedDetails, failed, blockPreferences, agents, selectAgent, requestDetail }
+) {
   renderDiagnostics(event, detailRow);
   const detail = details.get(event.id);
   const cached = renderedDetails.get(event.id);
@@ -39,6 +43,7 @@ export function renderEventDetail(event, detailRow, { details, renderedDetails, 
 
 function appendAgentButton(row, label, onClick) {
   const button = document.createElement("button");
+
   button.textContent = "Open " + label;
   button.onclick = onClick;
   row.append(button);

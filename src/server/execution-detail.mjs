@@ -59,7 +59,10 @@ function agentTargetMetadata(event, allowed, files, agentPaths, resolveAgentTarg
 
   if (event.kind === "agent_operation") {
     const targets = new Set(event.arguments?.receiverThreadIds ?? []);
-    return { agentTargets: [...targets].filter((target) => allowed.has(target) && files.has(target) && Boolean(target)) };
+
+    return {
+      agentTargets: [...targets].filter((target) => allowed.has(target) && files.has(target) && Boolean(target))
+    };
   }
 
   if (!isAgentOperation(event) || !["followup_task", "send_message"].includes(classifyTool(event).identity)) {
@@ -67,5 +70,6 @@ function agentTargetMetadata(event, allowed, files, agentPaths, resolveAgentTarg
   }
 
   const target = resolveAgentTarget(event.arguments?.target, allowed, files, agentPaths);
+
   return { agentTargets: target ? [target] : [] };
 }
