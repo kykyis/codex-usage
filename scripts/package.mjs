@@ -14,7 +14,8 @@ const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "u
 await rm(out, { recursive: true, force: true });
 await mkdir(join(plugin, "src/server"), { recursive: true });
 await cp(join(root, "src/collector"), join(plugin, "src/collector"), { recursive: true });
-await cp(join(root, "src/shared"), join(plugin, "src/shared"), { recursive: true });
+await mkdir(join(plugin, "src/shared"), { recursive: true });
+await mkdir(join(plugin, "dist/src/shared"), { recursive: true });
 await mkdir(join(plugin, "dist/src/core"), { recursive: true });
 await cp(join(root, "dist/ui"), join(plugin, "dist/ui"), { recursive: true });
 await mkdir(join(plugin, ".codex-plugin"), { recursive: true });
@@ -35,6 +36,8 @@ async function copyModules(source, destination, extension) {
 
 await copyModules(join(root, "src/server"), join(plugin, "src/server"), ".mjs");
 await copyModules(join(root, "dist/src/core"), join(plugin, "dist/src/core"), ".js");
+await copyModules(join(root, "src/shared"), join(plugin, "src/shared"), ".mjs");
+await copyModules(join(root, "dist/src/shared"), join(plugin, "dist/src/shared"), ".js");
 const manifest = await read(join(root, "plugins/codex-usage/.codex-plugin/plugin.json"));
 
 manifest.version = version;

@@ -1,24 +1,10 @@
+import type { ExecutionArgs } from "./execution-schema.js";
+
 /** Wire request contracts. Host thread identity and UI scheduling state are separate. */
-export type ExecutionView = "grouped" | "timeline" | "turn";
-
-export type ExecutionAgentsArgs = Readonly<Record<string, never>>;
-
-export interface ExecutionEventsArgs {
-  readonly agentId?: string;
-  readonly generation?: string;
-  readonly before?: number;
-  readonly limit?: number;
-  readonly view?: ExecutionView;
-  readonly parentId?: string;
-  readonly targetId?: string;
-}
-
-export interface ExecutionDetailArgs {
-  readonly agentId?: string;
-  readonly generation: string;
-  readonly eventId: string;
-  readonly offset?: number;
-}
+export type ExecutionAgentsArgs = ExecutionArgs<"agents">;
+export type ExecutionEventsArgs = ExecutionArgs<"events">;
+export type ExecutionDetailArgs = ExecutionArgs<"detail">;
+export type ExecutionView = NonNullable<ExecutionEventsArgs["view"]>;
 
 export type ExecutionRequest =
   | { readonly kind: "agents"; readonly args: ExecutionAgentsArgs }

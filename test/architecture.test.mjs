@@ -54,7 +54,7 @@ test("production imports respect layer boundaries and have no cycles", () => {
         if (spec && ts.isStringLiteral(spec) && spec.text.startsWith(".")) {
           let target = resolve(dirname(file), spec.text);
 
-          target = target.replace(resolve(root, "dist/src/core"), resolve(root, "src/core")).replace(/\.js$/, ".ts");
+          target = target.replace(resolve(root, "dist/src"), resolve(root, "src")).replace(/\.js$/, ".ts");
           const targetLayer = relative(resolve(root, "src"), target).split(sep)[0];
 
           assert.ok(allowed[layer].includes(targetLayer), file + " -> " + target);

@@ -1,7 +1,7 @@
 import { scopes, periods } from "../shared/usage-config.mjs";
 import { ProtocolError } from "./mcp-transport.mjs";
 import { uri } from "./ui-resource.mjs";
-import { executionTools, validateExecution } from "../shared/execution-schema.mjs";
+import { executionTools, validateExecution } from "../../dist/src/shared/execution-schema.js";
 
 const tool = {
   name: "usage_probe",

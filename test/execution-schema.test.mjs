@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { executionTools, validateExecution } from "../src/shared/execution-schema.mjs";
+import { executionTools, validateExecution } from "../dist/src/shared/execution-schema.js";
 
 const tool = (kind) => executionTools.find((entry) => entry.name === "execution_" + kind);
 
