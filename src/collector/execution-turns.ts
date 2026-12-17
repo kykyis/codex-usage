@@ -1,3 +1,4 @@
+import { recordValue } from "./execution-values.js";
 import type { ExecutionEvent } from "./execution-event.js";
 import type { TurnBoundary, TurnLifecycle, TurnStatus } from "./execution-turn-model.js";
 
@@ -8,18 +9,14 @@ interface TurnAccumulator {
   terminals: TurnBoundary[];
 }
 
-function object(value: unknown): Record<string, unknown> | null {
-  return value !== null && typeof value === "object" ? value as Record<string, unknown> : null;
-}
-
 // Lifecycle is separate from the observable execution event stream.
 const id = (value: unknown) => (typeof value === "string" && value.length && value.trim() === value ? value : null);
 const duration = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : null);
 const key = (threadId: string, turnId: string) => JSON.stringify([threadId, turnId]);
 
 export function parseTurnBoundary(raw: unknown, ordinal: number, threadId: string): TurnBoundary | null {
-  const record = object(raw);
-  const p = object(record?.payload);
+  const record = recordValue(raw);
+  const p = recordValue(record?.payload);
 
   if (record?.type !== "event_msg" || (p?.type !== "task_started" && p?.type !== "task_complete" && p?.type !== "turn_aborted")) {
     return null;
