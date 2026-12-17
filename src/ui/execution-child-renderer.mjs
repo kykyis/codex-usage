@@ -100,8 +100,6 @@ childReorders.set(event.id, () => {
   if (more && !newest) {
     if (more.parentNode === children) {
       more.remove();
-    } else if (Array.isArray(children.children) && children.children.includes(more)) {
-      children.children.splice(children.children.indexOf(more), 1);
     }
 
     pagination.replaceChildren();

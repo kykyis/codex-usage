@@ -54,11 +54,7 @@ export function createEventRenderer({ navigation, jumpTo, childNewest, setChildN
         while (row.children.length > 1) {
           const last = row.children[row.children.length - 1];
 
-          if (last.remove) {
-            last.remove();
-          } else {
-            row.children.pop();
-          }
+          last.remove();
         }
 
         renderEventDetail(event, row, { details, renderedDetails, failed, blockPreferences, agents: getAgents(), selectAgent, requestDetail });

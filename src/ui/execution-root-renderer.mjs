@@ -51,11 +51,7 @@ const { rows, newestFirst, before } = getState();
 
   for (const [id, node] of nodes) {
     if (!wanted.has(id)) {
-      if (node.remove) {
-        node.remove();
-      } else {
-        list.children.splice(list.children.indexOf(node), 1);
-      }
+      node.remove();
     }
   }
 
@@ -63,11 +59,7 @@ const { rows, newestFirst, before } = getState();
     let node = nodes.get(event.id);
 
     if (node && JSON.stringify(old.get(event.id)) !== JSON.stringify(event)) {
-      if (node.remove) {
-        node.remove();
-      } else {
-        list.children.splice(list.children.indexOf(node), 1);
-      }
+      node.remove();
 
       node = undefined;
     }
