@@ -72,15 +72,7 @@ export function reconcileSessions(streams) {
       continue;
     }
 
-    const meta = { ...chosen.metadata };
-
-    for (const s of group) {
-      for (const k of ["cwd", "parentId", "role"]) {
-        if (!meta[k] && s.metadata[k]) {
-          meta[k] = s.metadata[k];
-        }
-      }
-    }
+    const meta = mergeMetadata(group, chosen);
 
     sessions.push({
       id: meta.id,
@@ -130,4 +122,18 @@ function compatibleCopies(group, chosen, same) {
 
   // Also reject conflicting values when the chosen stream lacks metadata.
   return compatible && ["cwd", "parentId", "role"].every((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size <= 1);
+}
+
+function mergeMetadata(group, chosen) {
+  const meta = { ...chosen.metadata };
+
+  for (const s of group) {
+    for (const k of ["cwd", "parentId", "role"]) {
+      if (!meta[k] && s.metadata[k]) {
+        meta[k] = s.metadata[k];
+      }
+    }
+  }
+
+  return meta;
 }
