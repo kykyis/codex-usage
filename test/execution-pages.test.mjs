@@ -73,3 +73,17 @@ test("timeline navigation keeps locate target outside transport arguments", () =
   assert.deepEqual(orderedEvents(events, false), [event(1), event(2), event(3)]);
   assert.deepEqual(events, [event(1), event(2), event(3)]);
 });
+
+ test("new lineage replaces previously loaded history", () => {
+  const data = { events: [event(3)], total: 10, nextBefore: 9 };
+  assert.deepEqual(mergeRootPage([event(1), event(2)], data, undefined, false), { rows: data.events, before: 9 });
+});
+
+test("zero cursor is treated as an explicit pagination request", () => {
+  const data = { events: [event(1)], total: 2, nextBefore: null };
+  assert.deepEqual(mergeRootPage([event(2)], data, 0, true), { rows: [event(1), event(2)], before: null });
+});
+
+test("empty refresh with no remaining history has a null cursor", () => {
+  assert.deepEqual(mergeRootPage([], { events: [], total: 0, nextBefore: null }, undefined, true), { rows: [], before: null });
+});
