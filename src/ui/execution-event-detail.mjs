@@ -1,4 +1,4 @@
-import { detailBlock } from "./execution-format.mjs";
+import { detailBlock } from "./execution-code.mjs";
 import { renderDiagnostics } from "./execution-display.mjs";
 
 export function renderEventDetail(event, detailRow, { details, renderedDetails, failed, blockPreferences, agents, selectAgent, requestDetail }) {
@@ -24,27 +24,7 @@ export function renderEventDetail(event, detailRow, { details, renderedDetails, 
     detailRow.append(node);
   }
 
-  for (const target of detail?.agentTargets ?? []) {
-    const agent = agents.find((a) => a.id === target);
-
-    if (!agent) {
-      continue;
-    }
-
-    const jump = document.createElement("button");
-
-    jump.textContent = "Open " + agent.role;
-    jump.onclick = () => selectAgent(target);
-    detailRow.append(jump);
-  }
-
-  if (detail?.agentThreadId && agents.some((agent) => agent.id === detail.agentThreadId)) {
-    const jump = document.createElement("button");
-
-    jump.textContent = "Open " + (detail.agentPath ?? "subagent");
-    jump.onclick = () => selectAgent(detail.agentThreadId);
-    detailRow.append(jump);
-  }
+  renderAgentLinks(detailRow, detail, agents, selectAgent);
 
   if (failed.has(event.id) || detail?.nextOffset != null) {
     const more = document.createElement("button");
@@ -54,5 +34,28 @@ export function renderEventDetail(event, detailRow, { details, renderedDetails, 
       requestDetail(event.id, failed.get(event.id) ?? detail?.nextOffset ?? 0);
     };
     detailRow.append(more);
+  }
+}
+
+function appendAgentButton(row, label, onClick) {
+  const button = document.createElement("button");
+  button.textContent = "Open " + label;
+  button.onclick = onClick;
+  row.append(button);
+}
+
+function renderAgentLinks(detailRow, detail, agents, selectAgent) {
+  for (const target of detail?.agentTargets ?? []) {
+    const agent = agents.find((a) => a.id === target);
+
+    if (!agent) {
+      continue;
+    }
+
+    appendAgentButton(detailRow, agent.role, () => selectAgent(target));
+  }
+
+  if (detail?.agentThreadId && agents.some((agent) => agent.id === detail.agentThreadId)) {
+    appendAgentButton(detailRow, detail.agentPath ?? "subagent", () => selectAgent(detail.agentThreadId));
   }
 }
