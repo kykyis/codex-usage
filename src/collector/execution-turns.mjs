@@ -44,34 +44,7 @@ export function indexTurns(boundaries) {
   }
 
   for (const [k, turn] of index) {
-    const { starts, terminals } = turn;
-    const start = starts.length === 1 ? starts[0] : null;
-    const end = terminals.length === 1 ? terminals[0] : null;
-    const conflict = starts.length > 1 || terminals.length > 1 || (start && end && Number(start.id) >= Number(end.id));
-    const valid = !conflict;
-
-    index.set(k, {
-      threadId: turn.threadId,
-      turnId: turn.turnId,
-      start: valid ? start : null,
-      end: valid ? end : null,
-      status: !valid
-        ? "unknown"
-        : end?.type === "turn_aborted"
-          ? "aborted"
-          : end?.hasError
-            ? "failed"
-            : end
-              ? "completed"
-              : start
-                ? "running"
-                : "unknown",
-      durationMs: valid ? (end?.durationMs ?? null) : null,
-      durationSource: valid && end?.durationMs != null ? "explicit" : null,
-      ttftMs: valid ? (end?.ttftMs ?? null) : null,
-      modelContextWindow: valid ? (start?.modelContextWindow ?? null) : null,
-      conflict: Boolean(conflict)
-    });
+    index.set(k, summarizeTurn(turn));
   }
 
   return index;
@@ -123,4 +96,45 @@ export function turnOwnership(events, index) {
   }
 
   return owners;
+}
+
+function summarizeTurn(turn) {
+  const { starts, terminals } = turn;
+  const start = starts.length === 1 ? starts[0] : null;
+  const end = terminals.length === 1 ? terminals[0] : null;
+  const conflict = starts.length > 1 || terminals.length > 1 || (start && end && Number(start.id) >= Number(end.id));
+  const valid = !conflict;
+
+  return {
+    threadId: turn.threadId,
+    turnId: turn.turnId,
+    start: valid ? start : null,
+    end: valid ? end : null,
+    status: turnStatus(valid, start, end),
+    durationMs: valid ? (end?.durationMs ?? null) : null,
+    durationSource: valid && end?.durationMs != null ? "explicit" : null,
+    ttftMs: valid ? (end?.ttftMs ?? null) : null,
+    modelContextWindow: valid ? (start?.modelContextWindow ?? null) : null,
+    conflict: Boolean(conflict)
+  };
+}
+
+function turnStatus(valid, start, end) {
+  if (!valid) {
+    return "unknown";
+  }
+
+  if (end?.type === "turn_aborted") {
+    return "aborted";
+  }
+
+  if (end?.hasError) {
+    return "failed";
+  }
+
+  if (end) {
+    return "completed";
+  }
+
+  return start ? "running" : "unknown";
 }
