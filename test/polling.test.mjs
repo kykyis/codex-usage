@@ -12,6 +12,7 @@ function fixture() {
   const clock = {
     setInterval(fn) {
       intervals.set(++id, fn);
+
       return id;
     },
     clearInterval(i) {
@@ -19,6 +20,7 @@ function fixture() {
     },
     setTimeout(fn) {
       watches.set(++id, fn);
+
       return id;
     },
     clearTimeout(i) {
@@ -32,6 +34,7 @@ function fixture() {
     onTimeout: () => timeouts++,
     onResult: (r, m) => results.push([r, m])
   });
+
   return {
     p,
     intervals,
@@ -46,6 +49,7 @@ function fixture() {
 test("visibility, Sleep and explicit refresh coalescing", () => {
   const f = fixture(),
     { p, intervals, sent } = f;
+
   p.setInterval(5000);
   assert.equal(intervals.size, 0);
   p.connect();
@@ -66,12 +70,17 @@ test("visibility, Sleep and explicit refresh coalescing", () => {
   f.reply();
   p.setInterval(5000);
   assert.equal(sent.length, 4);
-  for (const fn of intervals.values()) fn();
+
+  for (const fn of intervals.values()) {
+    fn();
+  }
+
   assert.equal(sent.length, 4);
 });
 test("watchdog never overlaps, late response restores polling", () => {
   const f = fixture(),
     { p, intervals, watches, sent } = f;
+
   p.setInterval(5000);
   p.connect();
   [...watches.values()][0]();

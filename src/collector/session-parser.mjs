@@ -16,39 +16,53 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
 
   function accept(line) {
     let record;
+
     try {
       record = JSON.parse(line);
     } catch {
       gaps++;
+
       return;
     }
+
     if (!record || typeof record !== "object") {
       gaps++;
+
       return;
     }
 
     const payload = record?.payload;
+
     if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
       metadata = extractSessionMetadata(payload);
-      if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0)
+
+      if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) {
         boundary = payload.subagent_history_start_ordinal;
+      }
     }
 
     // Inherited records are not requests made by this thread.
     if (boundary !== undefined && record.type !== "session_meta") {
       if (!Number.isSafeInteger(record.ordinal)) {
         gaps++;
+
         return;
       }
-      if (record.ordinal < boundary) return;
+
+      if (record.ordinal < boundary) {
+        return;
+      }
     }
 
-    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted"))
+    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
       context = null;
+    }
+
     if (record.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
       const used = payload.info.last_token_usage?.total_tokens,
         capacity = payload.info.model_context_window;
       const timestamp = Date.parse(record.timestamp);
+
       context =
         Number.isSafeInteger(used) &&
         used >= 0 &&
@@ -73,11 +87,15 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
 
     if (record?.type === "turn_context") {
       model = typeof payload?.model === "string" ? payload.model : undefined;
-      if (model && typeof payload.turn_id === "string") turnModels.set(payload.turn_id, model);
+
+      if (model && typeof payload.turn_id === "string") {
+        turnModels.set(payload.turn_id, model);
+      }
     }
 
     if (parseResponseUsage && record?.type === "token_usage_record") {
       const response = parseResponseUsage(record);
+
       if (
         response.kind !== "usage" ||
         !metadata ||
@@ -96,6 +114,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
           ...(explicit ? { model: explicit } : {})
         };
         const previous = seen.get(payload.response_id);
+
         if (!previous) {
           seen.set(payload.response_id, event);
           responses.push({ id: payload.response_id, event });
@@ -105,15 +124,24 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
         }
       }
     }
-    if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) hasLegacy = true;
+
+    if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
+      hasLegacy = true;
+    }
 
     const result = parse(line);
-    if (result.kind === "invalid" || result.kind === "discontinuity") gaps++;
+
+    if (result.kind === "invalid" || result.kind === "discontinuity") {
+      gaps++;
+    }
+
     if (result.kind === "usage") {
       if (!metadata) {
         gaps++;
+
         return;
       }
+
       legacy.push({
         sessionId: metadata.id,
         timestamp: result.timestamp,
@@ -124,7 +152,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
   }
 
   function finish(offset) {
-    if (checkpoint !== undefined)
+    if (checkpoint !== undefined) {
       Object.assign(checkpoint, {
         parse,
         metadata,
@@ -140,7 +168,10 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
         conflicts,
         offset
       });
+    }
+
     const result = reconcileResponses({ responses, conflicts, legacy, hasLegacy, gaps });
+
     return { metadata, context, ...result };
   }
 

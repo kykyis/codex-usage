@@ -10,6 +10,7 @@ const write = (p, value) => writeFile(p, JSON.stringify(value, null, 2) + "\n");
 const pkg = await read(join(root, "package.json"));
 const version = buildVersion(pkg.version);
 const sha = execFileSync("git", ["rev-parse", "HEAD"], { cwd: root, encoding: "utf8" }).trim();
+
 await rm(out, { recursive: true, force: true });
 await mkdir(join(plugin, "src/server"), { recursive: true });
 await cp(join(root, "src/collector"), join(plugin, "src/collector"), { recursive: true });
@@ -35,6 +36,7 @@ async function copyModules(source, destination, extension) {
 await copyModules(join(root, "src/server"), join(plugin, "src/server"), ".mjs");
 await copyModules(join(root, "dist/src/core"), join(plugin, "dist/src/core"), ".js");
 const manifest = await read(join(root, "plugins/codex-usage/.codex-plugin/plugin.json"));
+
 manifest.version = version;
 await write(join(plugin, ".codex-plugin/plugin.json"), manifest);
 await write(join(plugin, "package.json"), {
@@ -45,6 +47,7 @@ await write(join(plugin, "package.json"), {
   engines: pkg.engines
 });
 const mcp = await read(join(root, "plugins/codex-usage/.mcp.json"));
+
 await write(join(plugin, ".mcp.json"), mcp);
 await cp(join(root, ".agents/plugins/marketplace.json"), join(out, ".agents/plugins/marketplace.json"));
 await write(join(out, "release-metadata.json"), { version: version, sourceSha: sha });

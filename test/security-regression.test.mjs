@@ -12,11 +12,14 @@ import { readStateMetadata } from "../src/collector/state-metadata.mjs";
 
 test("collector rejects outside paths and symlinked roots; raw messages never enter snapshots", async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), "usage-security-")));
+
   try {
     const dir = join(home, "sessions");
+
     await mkdir(dir);
     const outside = join(home, "rollout-secret.jsonl");
     const secret = "PRIVATE_CONVERSATION_SENTINEL";
+
     await writeFile(outside, secret);
     await symlink(outside, join(dir, "rollout-link.jsonl"));
     await writeFile(
@@ -39,6 +42,7 @@ test("collector rejects outside paths and symlinked roots; raw messages never en
     );
     const collector = createIncrementalCollector(home);
     const snapshot = await collector.collect();
+
     assert.equal(snapshot.sessions.length, 1);
     assert.ok(!JSON.stringify(snapshot).includes(secret));
     assert.ok(!JSON.stringify(collector.diagnostics()).includes(secret));
@@ -46,7 +50,9 @@ test("collector rejects outside paths and symlinked roots; raw messages never en
     await rm(dir, { recursive: true });
     await symlink(home, dir);
     await assert.rejects(async () => {
-      for await (const file of discoverSessions(home)) void file;
+      for await (const file of discoverSessions(home)) {
+        void file;
+      }
     }, /Unsafe/);
   } finally {
     await rm(home, { recursive: true, force: true });
@@ -55,8 +61,10 @@ test("collector rejects outside paths and symlinked roots; raw messages never en
 
 test("oversized or malformed catalog and symlinked database are rejected", async () => {
   const home = await mkdtemp(join(tmpdir(), "usage-security-"));
+
   try {
     const catalog = join(home, "models_cache.json");
+
     await writeFile(catalog, "{bad json");
     assert.equal(await readCatalog(home), null);
     await writeFile(catalog, " ".repeat(2100000));

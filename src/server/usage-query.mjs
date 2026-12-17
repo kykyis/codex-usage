@@ -14,19 +14,26 @@ export function queryUsage(snapshot, { scope, period, activeId }, now = Date.now
   ) {
     throw new RangeError("Invalid usage query");
   }
+
   const index = createSessionIndex(snapshot.sessions, snapshot.edges);
   const selection = index.select(scope, activeId);
   const coverage = snapshot.coverage;
+
   if (!selection.available || (coverage.discoveryFailed && snapshot.sessions.length === 0)) {
     return { available: false, coverage };
   }
+
   const duration = periods.get(period);
   let start = duration === null ? now - 1 : now - duration;
+
   if (duration === null) {
     for (const event of snapshot.events) {
-      if (selection.ids.has(event.sessionId) && event.timestamp < start) start = event.timestamp;
+      if (selection.ids.has(event.sessionId) && event.timestamp < start) {
+        start = event.timestamp;
+      }
     }
   }
+
   const bucketCount = periodConfig.find((p) => p.label === period).buckets;
   // All-time resolution changes only when the history crosses a power-of-two threshold.
   const width =
@@ -34,6 +41,7 @@ export function queryUsage(snapshot, { scope, period, activeId }, now = Date.now
       ? 60000 * 2 ** Math.max(0, Math.ceil(Math.log2((now - start) / bucketCount / 60000)))
       : duration / bucketCount;
   const stats = aggregateUsage(snapshot.events, selection.ids, start, now, bucketCount, width);
+
   return {
     available: true,
     coverage,

@@ -1,33 +1,60 @@
 import { processId } from "./execution-parser.mjs";
 const object = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+
 export function observeTerminalSessions(previous, record, ordinal) {
-  if (record?.type === "compacted") return null;
-  if (record?.type !== "world_state") return previous;
+  if (record?.type === "compacted") {
+    return null;
+  }
+
+  if (record?.type !== "world_state") {
+    return previous;
+  }
+
   const p = record.payload;
-  if (!object(p?.state) || typeof p.full !== "boolean") return previous;
+
+  if (!object(p?.state) || typeof p.full !== "boolean") {
+    return previous;
+  }
+
   const section = p.state.command_sessions;
-  if (section === undefined && !p.full) return previous;
-  if (!object(section)) return null;
+
+  if (section === undefined && !p.full) {
+    return previous;
+  }
+
+  if (!object(section)) {
+    return null;
+  }
+
   const sessions = new Map(p.full ? [] : (previous?.sessions ?? []));
-  if (section.sessions === null) sessions.clear();
-  else if (object(section.sessions)) {
+
+  if (section.sessions === null) {
+    sessions.clear();
+  } else if (object(section.sessions)) {
     for (const [key, value] of Object.entries(section.sessions)) {
       const id = processId(key);
-      if (id === null) continue;
+
+      if (id === null) {
+        continue;
+      }
+
       if (!object(value)) {
         sessions.delete(id);
         continue;
       }
+
       if (Object.hasOwn(value, "session_id") && processId(value.session_id) !== id) {
         sessions.delete(id);
         continue;
       }
+
       const old = sessions.get(id);
       const status = Object.hasOwn(value, "status")
         ? ["Running", "Exited"].includes(value.status)
           ? value.status
           : null
         : (old?.status ?? null);
+
       sessions.set(id, {
         processId: id,
         status,
@@ -35,7 +62,10 @@ export function observeTerminalSessions(previous, record, ordinal) {
         timestamp: typeof record.timestamp === "string" ? record.timestamp : null
       });
     }
-  } else if (Object.hasOwn(section, "sessions")) sessions.clear();
+  } else if (Object.hasOwn(section, "sessions")) {
+    sessions.clear();
+  }
+
   const omitted = Object.hasOwn(section, "omitted")
     ? Number.isSafeInteger(section.omitted) && section.omitted >= 0
       ? section.omitted
@@ -50,13 +80,22 @@ export function observeTerminalSessions(previous, record, ordinal) {
     : p.full
       ? null
       : (previous?.pollingUnavailable ?? null);
+
   return { sessions, omitted, pollingUnavailable };
 }
 export function unmatchedTerminalSessions(state, events) {
-  if (!state) return [];
+  if (!state) {
+    return [];
+  }
+
   const counts = new Map();
-  for (const e of events)
-    if (e.kind === "shell" && e.processId != null) counts.set(e.processId, (counts.get(e.processId) ?? 0) + 1);
+
+  for (const e of events) {
+    if (e.kind === "shell" && e.processId != null) {
+      counts.set(e.processId, (counts.get(e.processId) ?? 0) + 1);
+    }
+  }
+
   return [...state.sessions.values()]
     .filter((s) => counts.get(s.processId) !== 1)
     .map((s) => (counts.has(s.processId) ? { ...s, status: null } : s))

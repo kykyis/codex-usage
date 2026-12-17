@@ -41,7 +41,9 @@ try {
   async function compare(label, reload = false) {
     const a = await (reload ? old.fullReload() : old.collect());
     const b = await (reload ? current.fullReload() : current.collect());
+
     assert.deepEqual(b, a, label);
+
     for (const scope of scopes) {
       for (const period of periods) {
         const args = { scope, period: period.label, activeId: "a" };
@@ -50,29 +52,37 @@ try {
           ? {
               ...result,
               buckets: result.buckets.map(({ agents, models, ...bucket }) => {
-                for (const distribution of [agents, models])
+                for (const distribution of [agents, models]) {
                   assert.equal(
                     distribution.reduce((sum, [, n]) => sum + n, 0),
                     bucket.tokens.total
                   );
+                }
+
                 return bucket;
               })
             }
           : result;
         const expected = baseline.queryUsage(a, args, now);
+
         if (legacy.buckets) {
           const { buckets, ...rest } = legacy;
           const { buckets: oldBuckets, ...oldRest } = expected;
+
           assert.deepEqual(rest, oldRest);
+
           for (const key of ["input", "cached", "output", "reasoning", "total"]) {
             assert.equal(
               buckets.reduce((n, b) => n + b.tokens[key], 0),
               oldBuckets.reduce((n, b) => n + b.tokens[key], 0)
             );
           }
-        } else assert.deepEqual(legacy, expected);
+        } else {
+          assert.deepEqual(legacy, expected);
+        }
       }
     }
+
     assert.deepEqual(current.metrics, old.metrics, label);
     console.log(
       JSON.stringify({ label, baseline: old.diagnostics().lastScan, current: current.diagnostics().lastScan })
@@ -113,6 +123,7 @@ try {
     }) +
     line({ type: "turn_context", payload: { model: "luna" } }) +
     token(20);
+
   await writeFile(file, root);
   await writeFile(join(home, "sessions", "rollout-b.jsonl.zst"), zstdCompressSync(child));
   await compare("compressed-subagent");

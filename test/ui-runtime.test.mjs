@@ -35,10 +35,18 @@ function fixture() {
         this.children.push(...children.flatMap((child) => (child.fragment ? child.children : [child])));
       },
       insertBefore(child, anchor) {
-        if (child === anchor) return;
+        if (child === anchor) {
+          return;
+        }
+
         const previous = this.children.indexOf(child);
-        if (previous >= 0) this.children.splice(previous, 1);
+
+        if (previous >= 0) {
+          this.children.splice(previous, 1);
+        }
+
         const index = anchor ? this.children.indexOf(anchor) : this.children.length;
+
         this.children.splice(index, 0, ...(child.fragment ? child.children : [child]));
       },
       replaceChildren() {
@@ -61,6 +69,7 @@ function fixture() {
       },
       querySelectorAll(selector) {
         const key = selector === "[data-event-id]" ? "eventId" : selector === "[data-script-id]" ? "scriptId" : null;
+
         return this.children.flatMap((child) => [
           ...(key && child.dataset?.[key] != null ? [child] : []),
           ...(child.querySelectorAll?.(selector) ?? [])
@@ -68,16 +77,23 @@ function fixture() {
       },
       querySelector(selector) {
         this.sub ??= new Map();
-        if (!this.sub.has(selector)) this.sub.set(selector, element());
+
+        if (!this.sub.has(selector)) {
+          this.sub.set(selector, element());
+        }
+
         return this.sub.get(selector);
       }
     };
   }
 
-  for (const match of html.matchAll(/id="([^"]+)"/g)) nodes.set(match[1], element());
+  for (const match of html.matchAll(/id="([^"]+)"/g)) {
+    nodes.set(match[1], element());
+  }
 
   for (const match of html.matchAll(/<select id="([^"]+)"[^>]*>([\s\S]*?)<\/select>/g)) {
     const node = nodes.get(match[1]);
+
     node.options = [...match[2].matchAll(/<option value="([^"]+)"( selected)?>([^<]+)<\/option>/g)].map((m) => ({
       value: m[1],
       selected: !!m[2],
@@ -116,6 +132,7 @@ function fixture() {
     createTextNode: (text) => ({ textContent: text }),
     addEventListener(name, fn) {
       const previous = listeners.get(name);
+
       listeners.set(
         name,
         previous
@@ -130,6 +147,7 @@ function fixture() {
 
   let timer = 0;
   const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+
   runInNewContext(script, {
     window,
     document,
@@ -164,6 +182,7 @@ const data = {
 
 test("embedded UI executes handshake, preferences, rendering and filter revision", () => {
   const { nodes, messages, storage, receive } = fixture();
+
   assert.equal(messages[0].method, "ui/initialize");
   assert.equal(nodes.get("refreshLabel").textContent, "Sleep");
 
@@ -172,6 +191,7 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
   receive({ id: 1, result: {} });
   assert.equal(messages[1].method, "ui/notifications/initialized");
   const request = messages.at(-1);
+
   assert.equal(request.params.arguments.scope, "Global");
   assert.equal(request.params.arguments.period, "12 hours");
 
@@ -180,6 +200,7 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
   assert.equal(nodes.get("status").dataset.state, "ready");
   assert.equal(nodes.get("chart").children.length, 3);
   const bar = nodes.get("chart").children[0];
+
   bar.listeners.get("focus")();
   assert.equal(nodes.get("tooltip").hidden, false);
   assert.equal(nodes.get("tooltip").children.at(-1).children[0].textContent, "Total");
@@ -190,11 +211,13 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
   assert.equal(nodes.get("tooltip").hidden, true);
 
   const scope = nodes.get("scope");
+
   scope.value = "Session";
   scope.onchange();
   assert.equal(storage.get("codex-usage.scope"), "Session");
   assert.equal(nodes.get("total").textContent, "—");
   const next = messages.at(-1);
+
   receive({ id: request.id, result: { structuredContent: data } });
   assert.equal(nodes.get("total").textContent, "—");
   receive({ id: next.id, result: { structuredContent: { available: false } } });
@@ -203,10 +226,12 @@ test("embedded UI executes handshake, preferences, rendering and filter revision
 
 test("embedded UI handles host error and retains previous data on refresh failure", () => {
   const failed = fixture();
+
   failed.receive({ id: 1, error: {} });
   assert.equal(failed.nodes.get("status").dataset.state, "error");
 
   const { nodes, messages, receive, window } = fixture();
+
   receive({ id: 1, result: {} });
   receive({ id: messages.at(-1).id, result: { structuredContent: data } });
   window.codexUsage.debug.fullReload();
@@ -218,6 +243,7 @@ test("embedded UI handles host error and retains previous data on refresh failur
 
 test("production MCP response renders in the generated UI", () => {
   const home = mkdtempSync(join(tmpdir(), "usage-ui-e2e-"));
+
   try {
     mkdirSync(join(home, "sessions"));
     mkdirSync(join(home, "archived_sessions"));
@@ -240,9 +266,11 @@ test("production MCP response renders in the generated UI", () => {
         }
       }
     ];
+
     writeFileSync(join(home, "sessions", "rollout-a.jsonl"), records.map(JSON.stringify).join("\n") + "\n");
 
     const ui = fixture();
+
     ui.receive({ id: 1, result: {} });
     const request = ui.messages.at(-1);
     const child = spawnSync(
@@ -255,8 +283,10 @@ test("production MCP response renders in the generated UI", () => {
         env: { ...process.env, CODEX_HOME: home }
       }
     );
+
     assert.equal(child.status, 0, child.stderr);
     const reply = JSON.parse(child.stdout.trim());
+
     assert.equal(reply.result.structuredContent.total.total, 3700);
     ui.receive(reply);
     assert.equal(ui.nodes.get("status").dataset.state, "ready");
@@ -270,9 +300,11 @@ test("production MCP response renders in the generated UI", () => {
 
 test("session context, model warnings and exact chart details survive rendering", () => {
   const ui = fixture();
+
   ui.nodes.get("scope").value = "Session";
   ui.receive({ id: 1, result: {} });
   const request = ui.messages.at(-1);
+
   ui.receive({
     id: request.id,
     result: {
@@ -295,6 +327,7 @@ test("session context, model warnings and exact chart details survive rendering"
 
 test("polished labels and metric tooltip lifecycle preserve original data", () => {
   const ui = fixture();
+
   ui.receive({ id: 1, result: {} });
   ui.receive({
     id: ui.messages.at(-1).id,
@@ -310,19 +343,23 @@ test("polished labels and metric tooltip lifecycle preserve original data", () =
     }
   });
   const label = (id, index) => ui.nodes.get(id).children[index].children[0].children[0].textContent;
+
   assert.equal(label("agents", 0), "Subagent");
   assert.equal(label("agents", 1), "guardian");
   assert.equal(label("models", 0), "Subagent (unspecified)");
+
   for (const [index, description] of [
     [0, "Input tokens excluding cached tokens."],
     [2, "Output tokens excluding reasoning tokens."]
   ]) {
     const info = ui.nodes.get("metrics").children[index].children[0].children.at(-1);
+
     info.listeners.get("mouseenter")();
     assert.equal(ui.nodes.get("tooltip").children[0].textContent, description);
     info.listeners.get("mouseleave")();
     assert.equal(ui.nodes.get("tooltip").hidden, true);
   }
+
   ui.nodes.get("chart").children[0].listeners.get("focus")();
   ui.nodes.get("scope").value = "Session";
   ui.nodes.get("scope").onchange();
@@ -331,10 +368,12 @@ test("polished labels and metric tooltip lifecycle preserve original data", () =
 
 test("chart tooltip follows pointer and pins until toggled or escaped", () => {
   const ui = fixture();
+
   ui.receive({ id: 1, result: {} });
   ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
   const bar = ui.nodes.get("chart").children[0];
   const tip = ui.nodes.get("tooltip");
+
   bar.listeners.get("mouseenter")({ clientX: 30, clientY: 100 });
   assert.equal(tip.style.left, "8px");
   assert.equal(tip.style.top, "46px");
@@ -344,6 +383,7 @@ test("chart tooltip follows pointer and pins until toggled or escaped", () => {
   bar.listeners.get("click")();
   assert.equal(bar["data-pinned"], "true");
   const top = tip.style.top;
+
   bar.listeners.get("mousemove")({ clientX: 90, clientY: 150 });
   bar.listeners.get("mouseleave")();
   assert.equal(tip.style.top, top);
@@ -355,9 +395,11 @@ test("chart tooltip follows pointer and pins until toggled or escaped", () => {
 
 test("pinned chart slot survives refresh and dismisses on outside click", () => {
   const ui = fixture();
+
   ui.receive({ id: 1, result: {} });
   ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
   const chart = ui.nodes.get("chart");
+
   chart.children[0].listeners.get("click")();
   ui.window.codexUsage.debug.fullReload();
   ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
@@ -371,15 +413,18 @@ test("pinned chart slot survives refresh and dismisses on outside click", () => 
 
 test("tooltip scroll and resize lifecycle tracks pinned anchor and hides hover", () => {
   const ui = fixture();
+
   ui.receive({ id: 1, result: {} });
   ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
   const bar = ui.nodes.get("chart").children[0];
   const tip = ui.nodes.get("tooltip");
+
   bar.listeners.get("mouseenter")({ clientX: 160, clientY: 100 });
   assert.equal(tip.style.left, "85px");
   ui.listeners.get("scroll")();
   assert.equal(tip.hidden, true);
   const info = ui.nodes.get("metrics").children[0].children[0].children.at(-1);
+
   info.listeners.get("mouseenter")({ clientX: 310, clientY: 20 });
   assert.equal(tip.style.left, "162px");
   assert.equal(tip.style.top, "24px");
@@ -401,6 +446,7 @@ test("tooltip scroll and resize lifecycle tracks pinned anchor and hides hover",
 
 test("chart modes use ranked colors and switch without requesting usage", () => {
   const ui = fixture();
+
   ui.receive({ id: 1, result: {} });
   ui.receive({
     id: ui.messages.at(-1).id,
@@ -428,6 +474,7 @@ test("chart modes use ranked colors and switch without requesting usage", () => 
   const count = ui.messages.length;
   const mode = ui.nodes.get("chartMode");
   const chart = ui.nodes.get("chart");
+
   mode.value = "models";
   mode.onchange();
   assert.equal(ui.messages.length, count);
@@ -450,10 +497,12 @@ test("chart modes use ranked colors and switch without requesting usage", () => 
 
 test("Execution tab uses shared transport and renders a flat event list", () => {
   const ui = fixture();
+
   ui.receive({ id: 1, result: {} });
   ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent: data } });
   ui.nodes.get("executionTab").onclick();
   let req = ui.messages.at(-1);
+
   assert.equal(req.params.name, "execution_agents");
   ui.receive({
     id: req.id,
@@ -476,6 +525,7 @@ test("Execution tab uses shared transport and renders a flat event list", () => 
     }
   });
   const rows = ui.nodes.get("executionRows").children.filter((el) => el.ontoggle);
+
   assert.equal(rows.length, 2);
   assert.equal(rows[0].dataset.eventId, "2");
   assert.match(rows[0].children[0].children[1].children.map((node) => node.textContent).join(" "), /3 chars/);
@@ -500,12 +550,14 @@ test("Execution tab uses shared transport and renders a flat event list", () => 
 test("Execution detail failure retries and tab exit discards late responses", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   reply({ available: true, generation: "g", lineage: "l", events: [{ id: "1", title: "Output" }], nextBefore: null });
   const list = ui.nodes.get("executionRows");
+
   list.children.find((el) => el.ontoggle).open = true;
   list.children.find((el) => el.ontoggle).ontoggle();
   reply({ available: false });
@@ -519,6 +571,7 @@ test("Execution detail failure retries and tab exit discards late responses", ()
   reply({ available: false });
   list.children.find((el) => el.ontoggle).children[2].onclick();
   const pending = ui.messages.at(-1);
+
   assert.equal(pending.params.arguments.offset, 5);
   ui.nodes.get("usageTab").onclick();
   assert.equal(list.children.length, 0);
@@ -533,6 +586,7 @@ test("Execution detail failure retries and tab exit discards late responses", ()
 test("Grouped cell loads children before independently expanded script detail", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -546,6 +600,7 @@ test("Grouped cell loads children before independently expanded script detail", 
   });
   const list = ui.nodes.get("executionRows");
   let cell = list.children.find((el) => el.dataset.eventId === "1");
+
   cell.open = true;
   cell.ontoggle();
   assert.equal(ui.messages.at(-1).params.name, "execution_events");
@@ -558,6 +613,7 @@ test("Grouped cell loads children before independently expanded script detail", 
   });
   cell = list.children.find((el) => el.dataset.eventId === "1");
   const script = cell.children.at(-1).children[0];
+
   assert.equal(script.open, false);
   assert.equal(script.dataset.scriptId, "1");
   script.open = true;
@@ -569,6 +625,7 @@ test("Grouped cell loads children before independently expanded script detail", 
 test("known empty output is not expandable; arguments and unknown content remain accessible", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -585,6 +642,7 @@ test("known empty output is not expandable; arguments and unknown content remain
     nextBefore: null
   });
   const rows = ui.nodes.get("executionRows").children;
+
   assert.equal(rows.find((e) => e.dataset.eventId === "1").ontoggle, undefined);
   assert.equal(typeof rows.find((e) => e.dataset.eventId === "2").ontoggle, "function");
   assert.equal(typeof rows.find((e) => e.dataset.eventId === "3").ontoggle, "function");
@@ -593,11 +651,13 @@ test("known empty output is not expandable; arguments and unknown content remain
 test("Grouped refresh restores loaded root depth using fresh generation pages", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   const event = (id) => ({ id, kind: "shell" });
+
   reply({
     available: true,
     generation: "g1",
@@ -650,6 +710,7 @@ test("Grouped refresh restores loaded root depth using fresh generation pages", 
 test("Grouped refresh restores child depth and discards stale child projection", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -666,8 +727,10 @@ test("Grouped refresh restores child depth and discards stale child projection",
     total: 1
   });
   const page = (g, id, before) => ({ available: true, generation: g, events: [child(id)], nextBefore: before });
+
   reply(root("g1"));
   const cell = () => ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === "1");
+
   cell().open = true;
   cell().ontoggle();
   reply(page("g1", "3", 1));
@@ -693,6 +756,7 @@ test("Grouped refresh restores child depth and discards stale child projection",
 test("Grouped restore restarts on stale page and never merges previous generations", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -706,6 +770,7 @@ test("Grouped restore restarts on stale page and never merges previous generatio
     nextBefore: before,
     total: 3
   });
+
   reply(page("g1", "2", 1));
   ui.nodes.get("executionOlderBottom").onclick();
   reply(page("g1", "1", null));
@@ -730,6 +795,7 @@ test("Grouped restore restarts on stale page and never merges previous generatio
 test("cell aggregates and leaf dropdowns navigate without fetching script details", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -751,8 +817,10 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
     relation: "inferred_cell",
     processBackReferences: [{ eventId: "cell" }]
   };
+
   reply({ available: true, generation: "g", lineage: "l", events: [cell, shell], nextBefore: null });
   const row = (id) => ui.nodes.get("executionRows").children.find((el) => el.dataset.eventId === id);
+
   assert.equal(row("cell").open, false);
   assert.equal(row("cell").children[0].children[2].children.at(-1).textContent, "2 references");
   assert.deepEqual(
@@ -767,6 +835,7 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
   );
   const forward = row("cell").children.at(-1).children[0].children[0].children[2].children[0].children[0];
   const reverse = row("shell").children[0].children[2].children[0].children[0];
+
   assert.match(forward.children[0].textContent, /Outgoing \(2\)/);
   assert.match(reverse.children[0].textContent, /Incoming \(1\)/);
   assert.equal(forward.children[1].hidden, true);
@@ -782,6 +851,7 @@ test("cell aggregates and leaf dropdowns navigate without fetching script detail
 test("execution responses update shared footer and switching restores usage status", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -800,20 +870,24 @@ test("execution responses update shared footer and switching restores usage stat
 test("reverse navigation opens the exact grouped script leaf", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   const cell = { id: "cell", kind: "call", title: "Grouped tool call", group: { childCount: 0, referenceCount: 1 } };
   const shell = { id: "shell", kind: "shell", processBackReferences: [{ eventId: "cell" }] };
+
   reply({ available: true, generation: "g", lineage: "l", events: [cell, shell], nextBefore: null });
   const row = (id) => ui.nodes.get("executionRows").children.find((el) => el.dataset.eventId === id);
   const menu = row("shell").children[0].children[2].children[0].children[0];
+
   menu.children[0].onclick();
   menu.children[1].children[0].onclick();
   reply({ available: true, generation: "g", lineage: "l", events: [cell], nextBefore: null });
   assert.equal(row("cell").open, true);
   const script = row("cell").children.at(-1).children[0];
+
   assert.equal(script.dataset.scriptId, "cell");
   assert.equal(script.open, true);
   assert.equal(ui.scrollTargets.at(-1).dataset.scriptId, "cell");
@@ -823,12 +897,14 @@ test("reverse navigation opens the exact grouped script leaf", () => {
 test("By turn persists mode and traverses both ancestors without synthetic script", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   reply({ available: true, generation: "g", lineage: "l", events: [], nextBefore: null });
   const mode = ui.nodes.get("executionMode");
+
   mode.value = "turn";
   mode.onchange();
   assert.equal(ui.storage.get("codexUsage.executionMode"), "turn");
@@ -844,8 +920,10 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
     nextBefore: null,
     ...extra
   });
+
   reply(page([turn, shell]));
   const row = (id) => ui.nodes.get("executionRows").children.find((el) => el.dataset.eventId === id);
+
   assert.equal(
     row("turn-1")
       .children.at(-1)
@@ -853,6 +931,7 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
     false
   );
   const jump = row("shell").children[0].children[2].children.find((e) => e.textContent === "↗ Code cell");
+
   jump.onclick();
   assert.equal(ui.messages.at(-1).params.arguments.targetId, "cell");
   reply(page([turn], { targetParent: "turn-1" }));
@@ -870,12 +949,14 @@ test("By turn persists mode and traverses both ancestors without synthetic scrip
 test("By turn refresh restores expanded cell and filters through descendants", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   reply({ available: true, generation: "initial", events: [], nextBefore: null });
   const mode = ui.nodes.get("executionMode");
+
   mode.value = "turn";
   mode.onchange();
   const turn = (status) => ({
@@ -900,6 +981,7 @@ test("By turn refresh restores expanded cell and filters through descendants", (
     root()
       .children.at(-1)
       .children.find((e) => e.dataset.eventId === "c");
+
   reply(page("g1", [turn("running")]));
   root().open = true;
   root().ontoggle();
@@ -917,6 +999,7 @@ test("By turn refresh restores expanded cell and filters through descendants", (
   assert.equal(nested().open, true);
   assert.equal(root().children[0].children[3].textContent, "Completed");
   const filter = ui.nodes.get("executionFilter");
+
   filter.value = "shell";
   filter.onchange();
   assert.ok(root());
@@ -935,6 +1018,7 @@ test("By turn refresh restores expanded cell and filters through descendants", (
 test("root pagination ignores duplicate clicks and overlapping event IDs", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -946,11 +1030,14 @@ test("root pagination ignores duplicate clicks and overlapping event IDs", () =>
     events: ids.map((id) => ({ id, kind: "shell" })),
     nextBefore
   });
+
   reply(page(["3", "4"], 2));
   const older = ui.nodes.get("executionOlderBottom");
   const existing = ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === "4");
+
   older.onclick();
   const count = ui.messages.length;
+
   older.onclick();
   assert.equal(ui.messages.length, count);
   reply(page(["2", "3"], 1));
@@ -959,12 +1046,14 @@ test("root pagination ignores duplicate clicks and overlapping event IDs", () =>
       ui.nodes.get("executionRows").children.filter((e) => e.dataset.eventId),
       (e) => e.dataset.eventId
     );
+
   assert.deepEqual(ids(), ["4", "3", "2"]);
   assert.equal(
     ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === "4"),
     existing
   );
   const order = ui.nodes.get("executionOrder");
+
   order.value = "oldest";
   order.onchange();
   assert.deepEqual(ids(), ["2", "3", "4"]);
@@ -975,6 +1064,7 @@ test("root pagination ignores duplicate clicks and overlapping event IDs", () =>
   assert.equal(older.hidden, true);
   assert.equal(ui.nodes.get("executionOlder").hidden, false);
   const existingOldest = ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === "2");
+
   ui.nodes.get("executionOlder").onclick();
   reply(page(["1"], null));
   assert.equal(
@@ -988,24 +1078,29 @@ test("root pagination ignores duplicate clicks and overlapping event IDs", () =>
 test("container ordering is independent and does not request history", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   const cell = (id) => ({ id, kind: "call", group: { childCount: 2 } });
+
   reply({ available: true, generation: "g", events: [cell("a"), cell("b")], nextBefore: null });
   const sort = (id) =>
     ui.nodes
       .get("executionRows")
       .children.find((e) => e.dataset.eventId === id)
       .children[1].children.find((node) => node.className === "execution-child-order");
+
   assert.match(sort("a").textContent, /Oldest/);
   assert.match(sort("b").textContent, /Oldest/);
   const row = ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === "a");
   const toolbar = row.children[1];
   const more = toolbar.children[0].children[0];
+
   assert.equal(more.textContent, "Load older events");
   const count = ui.messages.length;
+
   sort("a").onclick();
   assert.equal(row.children.at(-1).children.at(-1), more);
   sort("a").onclick();
@@ -1019,6 +1114,7 @@ test("container ordering is independent and does not request history", () => {
 test("By turn locates unloaded cell through contiguous root and child pages", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -1031,15 +1127,19 @@ test("By turn locates unloaded cell through contiguous root and child pages", ()
     nextBefore,
     ...extra
   });
+
   reply(page([]));
   const mode = ui.nodes.get("executionMode");
+
   mode.value = "turn";
   mode.onchange();
   const turn = (id) => ({ id, kind: "turn", turnId: id, group: { childCount: 3 } });
   const cell = { id: "cell", kind: "call", group: { childCount: 1 } };
   const shell = { id: "shell", kind: "shell", cellReference: "cell" };
+
   reply(page([turn("recent"), shell], 4));
   const root = (id) => ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === id);
+
   root("shell").children[0].children[2].children[0].onclick();
   reply(page([turn("old")], null, { targetParent: "old" }));
   assert.equal(ui.messages.at(-1).params.arguments.before, 4);
@@ -1062,6 +1162,7 @@ test("By turn locates unloaded cell through contiguous root and child pages", ()
   assert.ok(root("shell"));
   assert.ok(root("old").open);
   const children = root("old").children.at(-1).children;
+
   assert.deepEqual(
     Array.from(
       children.filter((e) => e.dataset.eventId),
@@ -1077,6 +1178,7 @@ test("By turn locates unloaded cell through contiguous root and child pages", ()
 test("stale reference locator refreshes history and retries once", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -1091,12 +1193,14 @@ test("stale reference locator refreshes history and retries once", () => {
     events: [cell, shell],
     nextBefore: null
   });
+
   reply(page("g1"));
   const jump = () =>
     ui.nodes
       .get("executionRows")
       .children.find((e) => e.dataset.eventId === "shell")
       .children[0].children[2].children[0].onclick();
+
   jump();
   reply({ available: false, stale: true });
   assert.equal(ui.messages.at(-1).params.arguments.targetId, undefined);
@@ -1116,11 +1220,13 @@ test("stale reference locator refreshes history and retries once", () => {
 test("nonadvancing root cursor preserves loaded history", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   const page = (id, nextBefore) => ({ available: true, generation: "g", events: [{ id, kind: "shell" }], nextBefore });
+
   reply(page("recent", 2));
   ui.nodes.get("executionOlderBottom").onclick();
   reply(page("unexpected", 2));
@@ -1140,11 +1246,13 @@ test("nonadvancing root cursor preserves loaded history", () => {
 test("loading child history preserves unrelated root DOM nodes", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
   reply({ available: true, agents: [{ id: "root", role: "Root" }] });
   const page = (events) => ({ available: true, generation: "g", lineage: "l", events, nextBefore: null });
+
   reply(
     page([
       { id: "a", kind: "call", group: { childCount: 1 } },
@@ -1155,6 +1263,7 @@ test("loading child history preserves unrelated root DOM nodes", () => {
   const a = root("a"),
     b = root("b"),
     summary = a.children[0];
+
   a.open = true;
   a.ontoggle();
   reply(page([{ id: "child", kind: "shell" }]));
@@ -1163,6 +1272,7 @@ test("loading child history preserves unrelated root DOM nodes", () => {
   assert.equal(a.children[0], summary);
   const child = a.children.at(-1).children.find((e) => e.dataset.eventId === "child");
   const sort = a.children[1].children.find((node) => node.className === "execution-child-order");
+
   sort.onclick();
   assert.equal(
     a.children.at(-1).children.find((e) => e.dataset.eventId === "child"),
@@ -1176,6 +1286,7 @@ test("loading child history preserves unrelated root DOM nodes", () => {
 test("same-generation refresh preserves unchanged cards and updates changed metadata", () => {
   const ui = fixture();
   const reply = (structuredContent) => ui.receive({ id: ui.messages.at(-1).id, result: { structuredContent } });
+
   ui.receive({ id: 1, result: {} });
   reply(data);
   ui.nodes.get("executionTab").onclick();
@@ -1183,10 +1294,12 @@ test("same-generation refresh preserves unchanged cards and updates changed meta
   const page = (events) => ({ available: true, generation: "g", lineage: "l", events, nextBefore: null });
   const a = { id: "a", kind: "shell", outputChars: 3 },
     b = { id: "b", kind: "shell", exitCode: 0 };
+
   reply(page([a, b]));
   const root = (id) => ui.nodes.get("executionRows").children.find((e) => e.dataset.eventId === id);
   const first = root("a"),
     second = root("b");
+
   ui.nodes.get("executionRefresh").onclick();
   reply(page([a, b]));
   assert.equal(root("a"), first);

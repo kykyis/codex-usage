@@ -27,6 +27,7 @@ const shell = (id, n, end = n) => ({
   completedAt: end,
   itemId: "exec-" + id
 });
+
 test("yield, wait, late completion and detached process", () => {
   const r = groupExecution([
     call(1, 0),
@@ -36,6 +37,7 @@ test("yield, wait, late completion and detached process", () => {
     out(5, 4, 400),
     shell(6, 1800000)
   ]);
+
   assert.equal(r.groups[0].end, 400);
   assert.deepEqual(r.relations.get("3"), {
     parentId: "1",
@@ -59,6 +61,7 @@ test("overlap priority, ambiguity and grace", () => {
     shell(11, 800),
     shell(12, 801)
   ]);
+
   assert.equal(r.relations.get("5").relation, "inferred_priority");
   assert.equal(r.relations.get("6").relation, "ambiguous");
   assert.equal(r.relations.get("11").relation, "inferred_grace");
@@ -72,6 +75,7 @@ test("exact cell ID and thread isolation", () => {
     out(4, 3, 300),
     { ...shell(5, 50), threadId: "child" }
   ]);
+
   assert.equal(r.groups[0].end, 100);
   assert.equal(r.relations.has("3"), false);
   assert.equal(r.relations.get("5").relation, "unlinked");
@@ -88,6 +92,7 @@ test("sweep handles completion order, missing start and distant cells", () => {
     shell(7, null),
     shell(8, 201)
   ]);
+
   assert.equal(r.relations.get("5").parentId, "3");
   assert.equal(r.relations.get("6").parentId, "1");
   assert.equal(r.relations.get("7").relation, "unlinked");
@@ -96,6 +101,7 @@ test("sweep handles completion order, missing start and distant cells", () => {
 test("duplicate direct IDs cannot establish exact direct relation", () => {
   const direct = call(1, 0, "query");
   const item = { ...shell(2, 10), itemId: direct.callId };
+
   assert.equal(groupExecution([direct, item]).relations.get("2").relation, "direct");
   assert.equal(groupExecution([direct, item, { ...item, id: "3" }]).relations.get("2").relation, "unlinked");
 });

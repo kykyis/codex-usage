@@ -4,9 +4,11 @@ import { parseTurnBoundary, indexTurns, turnOwnership } from "../src/collector/e
 const boundary = (type, ordinal, threadId = "a", fields = {}) =>
   parseTurnBoundary({ type: "event_msg", payload: { type, turn_id: "t", ...fields } }, ordinal, threadId);
 const lookup = (items, thread = "a") => indexTurns(items).get(JSON.stringify([thread, "t"]));
+
 test("unique lifecycle, explicit duration and thread isolation", () => {
   const start = boundary("task_started", 1);
   const end = boundary("task_complete", 2, "a", { duration_ms: 0 });
+
   assert.equal(lookup([start]).status, "running");
   assert.equal(lookup([start, end]).status, "completed");
   assert.equal(lookup([start, end]).durationMs, 0);
@@ -16,6 +18,7 @@ test("unique lifecycle, explicit duration and thread isolation", () => {
 test("conflicting boundaries never become a valid lifecycle", () => {
   const start = boundary("task_started", 1);
   const end = boundary("task_complete", 2);
+
   for (const items of [
     [start, start, end],
     [start, end, end],
@@ -24,6 +27,7 @@ test("conflicting boundaries never become a valid lifecycle", () => {
     assert.equal(lookup(items).status, "unknown");
     assert.equal(lookup(items).conflict, true);
   }
+
   assert.equal(lookup([boundary("task_complete", 2, "a", { duration_ms: -1 })]).durationMs, null);
   assert.equal(indexTurns([boundary("task_started", 1, "a", { turn_id: " " })]).size, 0);
 });
@@ -36,6 +40,7 @@ test("ownership uses explicit IDs and only unique same-thread call pairs", () =>
   ]);
   const call = { id: "4", threadId: "a", kind: "call", callId: "c", turnId: "t" };
   const output = { id: "5", threadId: "a", kind: "call_output", callId: "c" };
+
   assert.equal(turnOwnership([call, output], index).get("5"), "t");
   assert.equal(turnOwnership([call, { ...output, threadId: "b" }], index).has("5"), false);
   assert.equal(turnOwnership([call, { ...output, turnId: "missing" }], index).has("5"), false);
@@ -50,6 +55,7 @@ test("terminal error and optional observed metrics are independent of duration",
   const start = boundary("task_started", 1, "a", { model_context_window: 262144 });
   const end = boundary("task_complete", 2, "a", { error: { message: "private error" }, time_to_first_token_ms: 0 });
   const turn = lookup([start, end]);
+
   assert.equal(turn.status, "failed");
   assert.equal(turn.durationMs, null);
   assert.equal(turn.ttftMs, 0);

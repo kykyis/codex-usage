@@ -9,10 +9,12 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
   const collector = {
     async collect() {
       calls.push("collect");
+
       return snapshot;
     },
     async fullReload() {
       calls.push("reload");
+
       return snapshot;
     },
     diagnostics() {
@@ -22,14 +24,17 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
   const service = createUsageService({
     async loadPipeline() {
       calls.push("load");
+
       return {
         createIncrementalCollector() {
           calls.push("create");
+
           return collector;
         },
         queryUsage(value, filters) {
           assert.equal(value, snapshot);
           calls.push(["query", filters]);
+
           return { available: true, models };
         }
       };
@@ -38,6 +43,7 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
       async warnings(value, filters) {
         assert.equal(value, models);
         calls.push(["warnings", filters]);
+
         return ["model"];
       },
       diagnostics() {
@@ -52,11 +58,13 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
 
     const args = { scope: "Session", period: "1 hour" };
     const first = await service.read(args, "thread");
+
     assert.deepEqual(first.outdatedModels, ["model"]);
     assert.equal(first.debug, undefined);
     assert.deepEqual(calls.slice(0, 4), ["load", "create", "collect", ["query", { ...args, activeId: "thread" }]]);
 
     const second = await service.read({ ...args, fullReload: true }, "thread");
+
     assert.equal(calls.filter((c) => c === "create").length, 1);
     assert.equal(calls.filter((c) => c === "reload").length, 1);
     assert.equal(second.debug.scans, 1);
@@ -75,7 +83,10 @@ test("unavailable result skips model lookup and collection failure propagates", 
       return {
         createIncrementalCollector: () => ({
           async collect() {
-            if (fail) throw new Error("collector failed");
+            if (fail) {
+              throw new Error("collector failed");
+            }
+
             return {};
           }
         }),
@@ -88,8 +99,10 @@ test("unavailable result skips model lookup and collection failure propagates", 
       }
     }
   });
+
   try {
     const args = { scope: "Global", period: "All time" };
+
     assert.deepEqual(await service.read(args, null), { available: false });
     fail = true;
     await assert.rejects(service.read(args, null), /collector failed/);

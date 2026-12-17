@@ -34,6 +34,7 @@ test("flat calls and results link only by exact thread and call ID", () => {
   );
   const late = { ...shell, id: "4" };
   const events = linkExecutionCalls([call, shell, out, late]);
+
   assert.deepEqual(
     events.map((x) => x.id),
     ["1", "2", "3", "4"]
@@ -76,17 +77,20 @@ test("MCP result and model output are independent", () => {
     call_id: "c",
     output: [{ type: "input_text", text: "abc" }]
   });
+
   assert.equal(raw.outputChars, 6);
   assert.equal(out.outputChars, 3);
   assert.equal(raw.callId, null);
 });
 
 test("private records and encrypted message bodies are not exposed", () => {
-  for (const role of ["developer", "system"])
+  for (const role of ["developer", "system"]) {
     assert.equal(
       parse("response_item", { type: "message", role, content: [{ type: "input_text", text: "secret" }] }),
       null
     );
+  }
+
   assert.equal(parse("response_item", { type: "reasoning", encrypted_content: "secret" }), null);
   assert.equal(parse("world_state", { secret: "secret" }), null);
   const agent = parse("response_item", {
@@ -94,6 +98,7 @@ test("private records and encrypted message bodies are not exposed", () => {
     name: "spawn_agent",
     arguments: JSON.stringify({ task_name: "child", message: "secret" })
   });
+
   assert.equal(agent.arguments.message, "[unavailable]");
   assert.equal(
     parse("agent_message", {
@@ -107,8 +112,10 @@ test("private records and encrypted message bodies are not exposed", () => {
 
 test("custom JS and nested argument strings remain unchanged", () => {
   const call = parse("response_item", { type: "custom_tool_call", name: "exec", input: "123" });
+
   assert.equal(call.arguments, "123");
   const fn = parse("response_item", { type: "function_call", name: "test", arguments: '{"value":"123"}' });
+
   assert.equal(fn.arguments.value, "123");
 });
 
@@ -126,6 +133,7 @@ test("unknown and malformed records do not become events", () => {
 test("duplicate outputs are not linked", () => {
   const call = parse("response_item", { type: "custom_tool_call", name: "exec", call_id: "c" });
   const out = parse("response_item", { type: "custom_tool_call_output", call_id: "c", output: "ok" }, 2);
+
   assert.equal(linkExecutionCalls([call, out, { ...out, id: "3" }])[1].relatedEventId, undefined);
 });
 
@@ -134,6 +142,7 @@ test("structured-only MCP results are labeled as serialized JSON", () => {
     type: "item_completed",
     item: { type: "McpToolCall", result: { structuredContent: { count: 2 } } }
   });
+
   assert.equal(event.output, '{"count":2}');
   assert.equal(event.outputFormat, "json");
   assert.equal(event.outputChars, 11);
@@ -141,6 +150,7 @@ test("structured-only MCP results are labeled as serialized JSON", () => {
     type: "item_completed",
     item: { type: "McpToolCall", result: { content: [{ type: "image", data: "base64" }] } }
   });
+
   assert.equal(image.output, null);
 });
 
@@ -152,6 +162,7 @@ test("structured MCP output excludes explicit ciphertext fields", () => {
       result: { structuredContent: { nested: { ciphertext: "secret", encrypted_content: "hidden" }, count: 2 } }
     }
   });
+
   assert.deepEqual(JSON.parse(event.output), {
     nested: { ciphertext: "[encrypted]", encrypted_content: "[encrypted]" },
     count: 2
@@ -167,6 +178,7 @@ test("file change keeps exact stdout and stderr boundaries", () => {
     1,
     "root"
   );
+
   assert.equal(event.stdoutLength, 2);
   assert.equal(event.stderrLength, 5);
   assert.equal(event.output, "😀error");
@@ -180,6 +192,7 @@ test("grouping metadata preserves exact identifiers and first header only", () =
     call_id: "w",
     input: '{"cell_id":"g4:42"}'
   });
+
   assert.equal(wait.toolName, "functions.wait");
   assert.equal(wait.waitCellId, "g4:42");
   const out = parse("response_item", {
@@ -187,14 +200,17 @@ test("grouping metadata preserves exact identifiers and first header only", () =
     call_id: "w",
     output: [{ type: "input_text", text: "Script running with cell ID g4:42\nOutput:" }]
   });
+
   assert.deepEqual(out.cellHeader, { state: "running", cellId: "g4:42" });
   const fake = parse("response_item", {
     type: "custom_tool_call_output",
     call_id: "w",
     output: "ordinary output\nScript running with cell ID g4:4"
   });
+
   assert.equal(fake.cellHeader, null);
   const shell = parse("event_msg", { type: "item_completed", item: { type: "CommandExecution", id: "exec-123" } });
+
   assert.equal(shell.itemId, "exec-123");
   assert.equal(shell.callId, null);
 });
@@ -221,11 +237,14 @@ test("turn ownership uses only the canonical envelope and never propagates throu
     { type: "item_completed", turn_id: "turn-c", item: { type: "CommandExecution", turn_id: "wrong" } },
     3
   );
+
   assert.equal(call.turnId, "turn-a");
   assert.equal(shell.turnId, "turn-c");
   const linked = linkExecutionCalls([call, out, shell]);
+
   assert.equal(linked[1].turnId, "turn-b");
   assert.equal(linked[1].relatedEventId, "1");
+
   for (const value of [undefined, null, 42, {}, [], "", " ", " padded "]) {
     assert.equal(
       parse("response_item", {
@@ -259,6 +278,7 @@ test("shell process identity is lossless and zero exit code is retained", () => 
       type: "item_completed",
       item: { type: "CommandExecution", process_id: input, exit_code: 0 }
     });
+
     assert.equal(event.processId, expected);
     assert.equal(event.exitCode, 0);
   }
@@ -271,6 +291,7 @@ test("followup messages are redacted before details or copy", () => {
         name,
         arguments: JSON.stringify({ target: "luna", message: "opaque-secret" })
       });
+
       assert.deepEqual(event.arguments, { target: "luna", message: "[unavailable]" });
       assert.equal(parse("response_item", { type, name, arguments: "opaque-secret" }).arguments, null);
       assert.equal(parse("response_item", { type, name, arguments: ["opaque-secret"] }).arguments, null);
@@ -288,6 +309,7 @@ test("web extension and collaboration events expose allowlisted fields", () => {
       results: [{ title: "result" }]
     }
   });
+
   assert.equal(web.kind, "web");
   assert.equal(web.title, "Find in web page");
   assert.equal(web.arguments.pattern, "test");
@@ -302,6 +324,7 @@ test("web extension and collaboration events expose allowlisted fields", () => {
       agents_states: { child: "completed" }
     }
   });
+
   assert.equal(agent.kind, "agent_operation");
   assert.equal(agent.title, "Wait for agents");
   assert.deepEqual(agent.arguments.receiverThreadIds, ["child"]);
@@ -313,6 +336,7 @@ test("unknown web action remains neutral and missing results stay absent", () =>
     type: "item_completed",
     item: { type: "Extension", kind: "web.search", action: { type: "future", url: "https://example.com" } }
   });
+
   assert.equal(e.title, "Web operation");
   assert.equal(e.output, null);
   assert.equal(e.status, null);
@@ -329,6 +353,7 @@ test("web action accepts recorded camel case and protocol snake case", () => {
       type: "item_completed",
       item: { type: "Extension", kind: "web.search", action: { type, url: "https://example.com" } }
     });
+
     assert.equal(e.title, title);
   }
 });
@@ -348,5 +373,6 @@ test("agent activity and collaboration wait are not deduplicated by receiver or 
       2
     )
   ];
+
   assert.equal(linkExecutionCalls(events).length, 2);
 });

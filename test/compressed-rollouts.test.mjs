@@ -7,6 +7,7 @@ import { zstdCompressSync } from "node:zlib";
 import { collectUsage } from "../src/collector/usage-pipeline.mjs";
 import { queryUsage } from "../src/server/usage-query.mjs";
 const now = Date.parse("2026-12-09T12:00:00Z");
+
 function log(id, n, source = "cli", model = "sol") {
   return (
     [
@@ -29,9 +30,11 @@ function log(id, n, source = "cli", model = "sol") {
 }
 test("compressed active and archived rollouts preserve usage, deduplicate and disappear on deletion", async () => {
   const home = await mkdtemp(join(tmpdir(), "usage-zstd-"));
+
   try {
     const active = join(home, "sessions"),
       archive = join(home, "archived_sessions");
+
     await mkdir(active);
     await mkdir(archive);
     const root = log("a", 100),
@@ -40,10 +43,12 @@ test("compressed active and archived rollouts preserve usage, deduplicate and di
       b = join(active, "rollout-b.jsonl.zst"),
       az = join(archive, "rollout-a.jsonl.zst"),
       bz = join(archive, "rollout-b.jsonl.zst");
+
     await writeFile(a, root);
     await writeFile(b, zstdCompressSync(child));
     const query = async (scope = "Global") =>
       queryUsage(await collectUsage(home), { scope, period: "All time", activeId: "a" }, now);
+
     assert.equal((await query()).total.total, 120);
     await writeFile(az, zstdCompressSync(root));
     await writeFile(bz, zstdCompressSync(child));
@@ -51,11 +56,13 @@ test("compressed active and archived rollouts preserve usage, deduplicate and di
     await rm(a);
     await rm(b);
     const result = await query("Session");
+
     assert.equal(result.total.total, 120);
     assert.equal(result.agents.find((x) => x.name === "explorer").tokens.total, 20);
     assert.equal(result.models.find((x) => x.name === "luna").tokens.total, 20);
     await writeFile(join(archive, "rollout-bad.jsonl.zst"), Buffer.from("not zstd"));
     const damaged = await query();
+
     assert.equal(damaged.total.total, 120);
     assert.equal(damaged.coverage.readFailures, 1);
     await rm(bz);

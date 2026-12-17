@@ -32,10 +32,13 @@ test("actual MCP entrypoint preserves wire contract and rejects invalid requests
       input: requests.map(JSON.stringify).join("\n") + "\n"
     }
   );
+
   assert.equal(result.status, 0, result.stderr);
   const replies = result.stdout.trim().split("\n").map(JSON.parse);
+
   assert.equal(replies.length, 13);
   const reply = (id) => replies.find((r) => r.id === id);
+
   assert.equal(reply(1).result.protocolVersion, "2025-11-25");
   assert.deepEqual(
     reply(2).result.tools.map((t) => t.name),

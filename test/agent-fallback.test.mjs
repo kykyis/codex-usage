@@ -28,14 +28,17 @@ test("fallback uses merged subagent evidence without changing usage or models", 
   ]);
   const before = queryUsage(snapshot, { scope: "Global", period: "All time" }, 2);
   const parents = new Map(snapshot.edges.map((e) => [e.childId, e.parentId]));
+
   parents.set("e", "a");
   parents.set("g", "a");
   applyAgentFallback(snapshot, parents);
   const after = queryUsage(snapshot, { scope: "Global", period: "All time" }, 2);
+
   assert.deepEqual(after.total, before.total);
   assert.deepEqual(after.models, before.models);
   assert.equal(snapshot.coverage.conflicts, 0);
   const roles = Object.fromEntries(snapshot.events.map((e) => [e.sessionId, e.role]));
+
   assert.deepEqual(roles, {
     a: "Main agent",
     b: "Subagent (unspecified)",

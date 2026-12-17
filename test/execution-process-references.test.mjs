@@ -12,6 +12,7 @@ test("literal process references are conservative and deduplicated", () => {
     ),
     ["123"]
   );
+
   for (const script of [
     "// write_stdin({session_id:123})",
     '"write_stdin({session_id:123})"',
@@ -19,8 +20,9 @@ test("literal process references are conservative and deduplicated", () => {
     "tools.write_stdin({session_id:x})",
     "tools.write_stdin({session_id:123,session_id:456})",
     "tools.write_stdin({session_id:123,...x})"
-  ])
+  ]) {
     assert.deepEqual(staticProcessIds(script), [], script);
+  }
 });
 test("references require unique process identity in the same thread", () => {
   const call = {
@@ -31,6 +33,7 @@ test("references require unique process identity in the same thread", () => {
     arguments: "await tools.write_stdin({session_id:123})"
   };
   const shell = { id: "2", threadId: "a", kind: "shell", processId: "123" };
+
   assert.deepEqual(processReferences([call, shell]).get("1"), [
     { processId: "123", eventId: "2", provenance: "static_literal" }
   ]);
@@ -48,6 +51,7 @@ test("mixed shell scripts preserve literal process references", () => {
   const script =
     'text((await tools.write_stdin({session_id:1518,chars:"",yield_time_ms:1000,max_output_tokens:2000})).output)\n' +
     'text((await tools.exec_command({cmd:"jdk=\\"$HOME/.sdkman/java/bin\\"; git status"})).output)';
+
   assert.deepEqual(staticProcessIds(script), ["1518"]);
   assert.deepEqual(staticProcessIds("/* tools.write_stdin({session_id:99}) */ tools.write_stdin({session_id:1518})"), [
     "1518"
@@ -63,6 +67,7 @@ test("navigation exposes reverse links and missing or ambiguous evidence", () =>
   };
   const shell = { id: "2", threadId: "a", kind: "shell", processId: "123" };
   const index = processNavigation([call, shell]);
+
   assert.equal(index.get("1").processReferences[0].eventId, "2");
   assert.equal(index.get("2").processBackReferences[0].eventId, "1");
   assert.match(processNavigation([call]).get("1").processNotes[0], /not found/);

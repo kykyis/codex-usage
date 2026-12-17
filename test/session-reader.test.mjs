@@ -8,10 +8,13 @@ import { readSession, readSessionLines } from "../src/collector/session-reader.m
 import { createTokenParser, parseResponseUsage } from "../dist/src/core/token-parser.js";
 test("discovers only rollout files and extracts allowed fields", async () => {
   const home = await realpath(await mkdtemp(join(tmpdir(), "usage-test-")));
+
   try {
     const dir = join(home, "sessions");
+
     await mkdir(dir);
     const path = join(dir, "rollout-test.jsonl");
+
     await writeFile(join(home, "auth.json"), "secret");
     await symlink(join(home, "auth.json"), join(dir, "rollout-link.jsonl"));
     await writeFile(
@@ -39,10 +42,15 @@ test("discovers only rollout files and extracts allowed fields", async () => {
         .join("\n") + "\n"
     );
     const files = [];
-    for await (const f of discoverSessions(home)) files.push(f);
+
+    for await (const f of discoverSessions(home)) {
+      files.push(f);
+    }
+
     assert.equal(files.length, 1);
     const events = [];
     const result = await readSession(files[0], createTokenParser, (e) => events.push(e));
+
     assert.deepEqual(result.metadata, { id: "a", cwd: "/project" });
     assert.equal(events[0].tokens.total, 12);
     assert.equal(events[0].model, "m");
@@ -54,6 +62,7 @@ test("discovers only rollout files and extracts allowed fields", async () => {
 
 test("response attribution preserves cumulative totals and recovers after unmatched records", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "usage-match-")));
+
   try {
     const path = join(root, "rollout-test.jsonl");
     const usage = (n) => ({
@@ -73,6 +82,7 @@ test("response attribution preserves cumulative totals and recovers after unmatc
       timestamp: "2026-12-09T12:00:" + second + "Z",
       payload: { type: "token_count", info: { total_token_usage: usage(n) } }
     });
+
     await writeFile(
       path,
       [
@@ -87,6 +97,7 @@ test("response attribution preserves cumulative totals and recovers after unmatc
     );
     const events = [];
     const result = await readSession({ root, path }, createTokenParser, (e) => events.push(e), parseResponseUsage);
+
     assert.equal(
       events.reduce((sum, e) => sum + e.tokens.total, 0),
       30
@@ -101,6 +112,7 @@ test("response attribution preserves cumulative totals and recovers after unmatc
 
 test("isolates malformed and conflicting responses without discarding valid usage", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "usage-isolation-")));
+
   try {
     const path = join(root, "rollout-test.jsonl");
     const response = (id, n, model) => ({
@@ -113,6 +125,7 @@ test("isolates malformed and conflicting responses without discarding valid usag
         usage: { input_tokens: n, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0 }
       }
     });
+
     await writeFile(
       path,
       [
@@ -128,6 +141,7 @@ test("isolates malformed and conflicting responses without discarding valid usag
     );
     const events = [];
     const result = await readSession({ root, path }, createTokenParser, (e) => events.push(e), parseResponseUsage);
+
     assert.deepEqual(
       events.map((e) => [e.tokens.total, e.model]),
       [
@@ -142,6 +156,7 @@ test("isolates malformed and conflicting responses without discarding valid usag
 });
 test("ambiguous response matches preserve totals without guessing a model", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "usage-ambiguous-")));
+
   try {
     const path = join(root, "rollout-test.jsonl");
     const usage = { input_tokens: 10, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0 };
@@ -151,6 +166,7 @@ test("ambiguous response matches preserve totals without guessing a model", asyn
       timestamp,
       payload: { thread_id: "a", response_id: id, model, usage }
     });
+
     await writeFile(
       path,
       [
@@ -164,6 +180,7 @@ test("ambiguous response matches preserve totals without guessing a model", asyn
     );
     const events = [];
     const result = await readSession({ root, path }, createTokenParser, (e) => events.push(e), parseResponseUsage);
+
     assert.equal(events.length, 1);
     assert.equal(events[0].tokens.total, 10);
     assert.equal(events[0].model, undefined);
@@ -175,6 +192,7 @@ test("ambiguous response matches preserve totals without guessing a model", asyn
 
 test("inherited ordinal prefix is not counted and compaction invalidates context", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "usage-inherited-")));
+
   try {
     const path = join(root, "rollout-test.jsonl");
     const count = (ordinal, n) => ({
@@ -190,6 +208,7 @@ test("inherited ordinal prefix is not counted and compaction invalidates context
         }
       }
     });
+
     await writeFile(
       path,
       [
@@ -203,6 +222,7 @@ test("inherited ordinal prefix is not counted and compaction invalidates context
     );
     const events = [];
     const result = await readSession({ root, path }, createTokenParser, (e) => events.push(e), parseResponseUsage);
+
     assert.equal(
       events.reduce((n, e) => n + e.tokens.total, 0),
       20
@@ -215,12 +235,15 @@ test("inherited ordinal prefix is not counted and compaction invalidates context
 
 test("header-only read ignores a large incomplete tail and respects its byte budget", async () => {
   const root = await realpath(await mkdtemp(join(tmpdir(), "usage-header-")));
+
   try {
     const path = join(root, "rollout-test.jsonl");
     const header = JSON.stringify({ type: "session_meta", payload: { id: "a" } });
+
     await writeFile(path, header + "\n" + "x".repeat(1024 * 1024));
     let bytes = 0;
     const lines = [];
+
     await readSessionLines(
       { root, path },
       (line) => lines.push(line),

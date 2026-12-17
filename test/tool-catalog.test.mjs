@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { classifyTool, isAgentOperation } from "../src/shared/tool-catalog.mjs";
 import { parseExecutionRecord } from "../src/collector/execution-parser.mjs";
 const call = (toolName, toolNamespace = null) => ({ kind: "call", toolName, toolNamespace });
+
 test("observed agent namespaces and legacy names", () => {
   for (const name of ["spawn_agent", "wait_agent", "list_agents", "interrupt_agent", "send_message", "followup_task"]) {
     assert.equal(isAgentOperation(call(name, "collaboration")), true);
@@ -10,6 +11,7 @@ test("observed agent namespaces and legacy names", () => {
     assert.equal(isAgentOperation(call(name, "mcp__custom")), false);
     assert.equal(isAgentOperation(call(name, "custom")), false);
   }
+
   assert.equal(isAgentOperation(call("list_agent_models")), true);
   assert.equal(classifyTool(call("wait")).category, "script");
   assert.equal(classifyTool(call("sleep", "clock")).label, "Sleep");
@@ -38,6 +40,7 @@ test("parser preserves namespace and existing redaction", () => {
     1,
     "thread"
   );
+
   assert.equal(event.toolNamespace, "collaboration");
   assert.equal(event.toolSource, "function_call");
   assert.equal(event.arguments.message, "[unavailable]");
@@ -55,6 +58,7 @@ test("parser preserves MCP server and method separately", () => {
     1,
     "thread"
   );
+
   assert.equal(event.toolServer, "codex_apps");
   assert.equal(event.toolName, "github.fetch_file");
   assert.equal(event.title, "codex_apps / github.fetch_file");
@@ -63,11 +67,13 @@ test("parser preserves MCP server and method separately", () => {
 test("external exec and wait never establish Code Mode identity", async () => {
   const { codeModeOperation } = await import("../src/shared/tool-catalog.mjs");
   const { groupExecution } = await import("../src/collector/execution-grouping.mjs");
+
   for (const name of ["exec", "wait"]) {
     assert.equal(codeModeOperation(call(name)), name);
     assert.equal(codeModeOperation(call(name, "mcp__custom")), null);
     assert.equal(codeModeOperation(call("custom." + name)), null);
   }
+
   const parse = (name, namespace, id, args) =>
     parseExecutionRecord(
       {
@@ -79,6 +85,7 @@ test("external exec and wait never establish Code Mode identity", async () => {
     );
   const externalExec = parse("exec", "mcp__custom", 1, {});
   const externalWait = parse("wait", "mcp__custom", 2, { cell_id: "cell" });
+
   assert.notEqual(externalExec.title, "Grouped tool call");
   assert.equal(externalWait.waitCellId, undefined);
   assert.equal(groupExecution([externalExec, externalWait]).groups.length, 0);
@@ -86,6 +93,7 @@ test("external exec and wait never establish Code Mode identity", async () => {
 
 test("UI titles preserve provider and unknown technical identity", async () => {
   const { eventTitle } = await import("../src/ui/execution-format.mjs");
+
   assert.equal(eventTitle(call("send_message", "collaboration")), "Send agent message");
   assert.equal(eventTitle(call("send_message", "mcp__custom")), "custom / send_message");
   assert.equal(eventTitle(call("send_message", "custom")), "custom.send_message");
@@ -101,6 +109,7 @@ test("UI titles preserve provider and unknown technical identity", async () => {
 });
 test("explicit legacy Code Mode identifiers retain classification", async () => {
   const { codeModeOperation } = await import("../src/shared/tool-catalog.mjs");
+
   for (const name of ["exec", "wait"]) {
     assert.equal(codeModeOperation(call("functions." + name)), name);
     assert.equal(classifyTool(call("functions." + name)).category, "script");
@@ -122,7 +131,9 @@ test("SVG icons distinguish providers and preserve unknown fallback", async () =
       this.children.push(child);
     }
   });
+
   globalThis.document = { createElement: element, createElementNS: element };
+
   try {
     const path = (event) => eventIcon(event).children[0].children[0].attributes.d;
     const providers = [
@@ -136,17 +147,23 @@ test("SVG icons distinguish providers and preserve unknown fallback", async () =
       "usage"
     ];
     const icons = providers.map((toolServer) => path({ kind: "mcp", toolServer, toolName: "method" }));
+
     assert.equal(new Set(icons).size, providers.length);
     const plug = path({ kind: "mcp", toolServer: "future", toolName: "method" });
+
     assert.ok(!icons.includes(plug));
     const unknown = path(call("future_method"));
+
     assert.equal(path(call("send_message", "custom")), unknown);
     assert.equal(path(call("send_message", "mcp__future")), plug);
     assert.notEqual(path(call("send_message", "collaboration")), unknown);
     assert.equal(path({ kind: "mcp", toolServer: "codex_apps", toolName: "github.fetch_file" }), icons[0]);
     assert.notEqual(path(call("spawn_agent", "collaboration")), path(call("wait_agent", "collaboration")));
   } finally {
-    if (previous === undefined) delete globalThis.document;
-    else globalThis.document = previous;
+    if (previous === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = previous;
+    }
   }
 });

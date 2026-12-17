@@ -9,6 +9,7 @@ import { readExecutionSession } from "../src/collector/execution-reader.mjs";
 test("reads complete records from selected session and rejects wrong identity", async () => {
   const root = await mkdtemp(join(tmpdir(), "execution-"));
   const path = join(root, "rollout-test.jsonl");
+
   try {
     const records = [
       { type: "session_meta", payload: { id: "root" } },
@@ -23,8 +24,10 @@ test("reads complete records from selected session and rejects wrong identity", 
         payload: { type: "custom_tool_call", name: "exec", call_id: "c", input: "text('ok')" }
       }
     ];
+
     await writeFile(path, records.map((x) => JSON.stringify(x)).join("\n") + "\ninvalid\n{");
     const result = await readExecutionSession({ root, path }, "root");
+
     assert.equal(result.gaps, 1);
     assert.deepEqual(
       result.events.map((x) => x.title),
@@ -40,6 +43,7 @@ test("reads complete records from selected session and rejects wrong identity", 
 test("execution decoded budget rejects oversized history", async () => {
   const root = await mkdtemp(join(tmpdir(), "execution-budget-"));
   const path = join(root, "rollout-test.jsonl");
+
   try {
     await writeFile(
       path,
@@ -57,12 +61,14 @@ test("execution decoded budget rejects oversized history", async () => {
 test("compressed execution respects decoded budget", async () => {
   const root = await mkdtemp(join(tmpdir(), "execution-zstd-"));
   const path = join(root, "rollout-test.jsonl.zst");
+
   try {
     const log =
       JSON.stringify({ type: "session_meta", payload: { id: "root" } }) +
       "\n" +
       JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call", input: "x".repeat(100000) } }) +
       "\n";
+
     await writeFile(path, zstdCompressSync(log));
     assert.equal((await readExecutionSession({ root, path }, "root")).events.length, 1);
     await assert.rejects(readExecutionSession({ root, path }, "root", undefined, { maxBytes: 1024 }), /limit exceeded/);
@@ -76,6 +82,7 @@ test("append matches cold read including late timestamps and ambiguous call IDs"
   const path = join(root, "rollout-test.jsonl");
   const line = (type, fields, timestamp) =>
     JSON.stringify({ type: "response_item", timestamp, payload: { type, ...fields } }) + "\n";
+
   try {
     await writeFile(
       path,
@@ -94,6 +101,7 @@ test("append matches cold read including late timestamps and ambiguous call IDs"
         line("custom_tool_call_output", { call_id: "c", output: "ok" }, "2026-12-15T00:00:03Z")
     );
     const first = await readExecutionSession({ root, path }, "root");
+
     await appendFile(
       path,
       line(
@@ -109,6 +117,7 @@ test("append matches cold read including late timestamps and ambiguous call IDs"
     );
     const incremental = await readExecutionSession({ root, path }, "root", first);
     const cold = await readExecutionSession({ root, path }, "root");
+
     assert.deepEqual(JSON.parse(JSON.stringify(incremental.events)), JSON.parse(JSON.stringify(cold.events)));
     assert.equal(first.events[1].title, "Group output");
     assert.equal(incremental.events[0].turnId, "turn-b");
@@ -124,6 +133,7 @@ test("lifecycle-only append preserves execution events and matches cold read", a
   const root = await mkdtemp(join(tmpdir(), "execution-turn-"));
   const path = join(root, "rollout-test.jsonl");
   const line = (type, payload) => JSON.stringify({ type, payload }) + "\n";
+
   try {
     await writeFile(
       path,
@@ -132,12 +142,14 @@ test("lifecycle-only append preserves execution events and matches cold read", a
         line("response_item", { type: "message", role: "user", content: [{ type: "input_text", text: "hello" }] })
     );
     const first = await readExecutionSession({ root, path }, "root");
+
     await appendFile(
       path,
       line("event_msg", { type: "task_complete", turn_id: "t", duration_ms: 25, last_agent_message: "not retained" })
     );
     const incremental = await readExecutionSession({ root, path }, "root", first);
     const cold = await readExecutionSession({ root, path }, "root");
+
     assert.equal(first.turnBoundaries.length, 1);
     assert.equal(incremental.turnBoundaries.length, 2);
     assert.equal(incremental.events, first.events);

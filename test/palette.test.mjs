@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { generatePalette } from "../scripts/palette.mjs";
 test("palette is unique, deterministic and prefix stable", () => {
   const colors = generatePalette();
+
   assert.equal(colors.length, 1000);
   assert.equal(new Set(colors).size, 1000);
   assert.ok(colors.every((c) => /^#[0-9A-F]{6}$/.test(c) && c !== "#FFFFFF" && c !== "#000000"));

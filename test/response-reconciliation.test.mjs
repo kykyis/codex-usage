@@ -14,6 +14,7 @@ test("unique response enriches legacy without changing totals or timestamp", () 
     hasLegacy: true,
     gaps: 0
   });
+
   assert.deepEqual(result, { selected: [event(6000, "new")], gaps: 0 });
   assert.equal(legacy[0].model, "old");
 });
@@ -29,11 +30,13 @@ test("ambiguous response attribution preserves totals and reports gaps", () => {
     hasLegacy: true,
     gaps: 0
   });
+
   assert.deepEqual(result, { selected: [event(6000, undefined)], gaps: 3 });
 });
 
 test("response-only mode excludes conflicting IDs", () => {
   const valid = event(1000, "new");
+
   assert.deepEqual(
     reconcileResponses({
       legacy: [],

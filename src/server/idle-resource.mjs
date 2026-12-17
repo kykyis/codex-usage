@@ -11,16 +11,23 @@ export function createIdleResource(
     evictions = 0;
 
   function cancel() {
-    if (timer !== undefined) clock.clearTimeout(timer);
+    if (timer !== undefined) {
+      clock.clearTimeout(timer);
+    }
+
     timer = undefined;
   }
 
   function arm() {
     cancel();
-    if (active || resource === undefined) return;
+
+    if (active || resource === undefined) {
+      return;
+    }
 
     timer = clock.setTimeout(() => {
       timer = undefined;
+
       if (!active && resource !== undefined) {
         resource = undefined;
         evictions++;
@@ -39,9 +46,11 @@ export function createIdleResource(
           resource = factory();
           generation++;
         }
+
         return await operation(resource);
       } finally {
         active--;
+
         if (!active) {
           lastCompletion = now();
           arm();
@@ -59,7 +68,10 @@ export function createIdleResource(
     },
     dispose() {
       cancel();
-      if (!active) resource = undefined;
+
+      if (!active) {
+        resource = undefined;
+      }
     }
   };
 }

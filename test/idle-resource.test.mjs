@@ -15,22 +15,28 @@ test("lazy ownership, idle boundary, concurrent use and cold recovery", async ()
           unrefs++;
         }
       };
+
       timers.set(id, { fn, at: time + ms });
+
       return id;
     },
     clearTimeout(id) {
       timers.delete(id);
     }
   };
+
   function advance(ms) {
     time += ms;
-    for (const [id, t] of timers)
+
+    for (const [id, t] of timers) {
       if (t.at <= time) {
         timers.delete(id);
         t.fn();
       }
+    }
   }
   const life = createIdleResource(() => ({ id: ++created }), { clock, now: () => time });
+
   assert.equal(created, 0);
   assert.equal(await life.use((r) => r.id), 1);
   assert.equal(timers.size, 1);
@@ -46,6 +52,7 @@ test("lazy ownership, idle boundary, concurrent use and cold recovery", async ()
         finish = () => resolve(r.id);
       })
   );
+
   assert.equal(await life.use((r) => r.id), 1);
   advance(600000);
   assert.equal(timers.size, 0);

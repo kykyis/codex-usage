@@ -4,7 +4,7 @@ The production MCP service reads local Codex history through src/collector. See 
 
 ## Reading and reconciliation
 
-Discovery recursively scans sessions and archived_sessions for rollout-_.jsonl and rollout-_.jsonl.zst. Plain files commit only complete newline-terminated records. Compressed files use native Node Zstandard streaming; failed decompression excludes the file.
+Discovery recursively scans sessions and archived*sessions for rollout-*.jsonl and rollout-\_.jsonl.zst. Plain files commit only complete newline-terminated records. Compressed files use native Node Zstandard streaming; failed decompression excludes the file.
 
 Normalized streams are grouped by thread ID. Identical histories and exact prefixes are reconciled to the longest compatible stream. Divergent token histories or conflicting cwd, parent or role metadata exclude the thread. Model conflicts clear attribution and count as gaps. Optional SQLite metadata enriches missing fields and parent edges.
 

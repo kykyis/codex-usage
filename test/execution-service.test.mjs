@@ -16,6 +16,7 @@ test("execution service pages selected history and denies unrelated agents", asy
     },
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
+
   try {
     await writeFile(
       path,
@@ -31,10 +32,12 @@ test("execution service pages selected history and denies unrelated agents", asy
         .join("\n") + "\n"
     );
     const page = await service.read("events", { limit: 1 }, id);
+
     assert.equal(page.events[0].title, "Group output");
     assert.equal(page.events[0].output, undefined);
     assert.equal(page.nextBefore, 1);
     const detail = await service.read("detail", { eventId: page.events[0].id, generation: page.generation }, id);
+
     assert.equal(detail.event.text, "ok");
     assert.equal((await service.read("events", { agentId: "other" }, id)).available, false);
     assert.equal((await service.read("events", { generation: "wrong" }, id)).stale, true);
@@ -46,6 +49,7 @@ test("execution service pages selected history and denies unrelated agents", asy
       }) + "\n"
     );
     const updated = await service.read("events", {}, id);
+
     assert.equal(updated.total, 3);
     assert.equal(updated.events[1].title, "Group output");
     assert.notEqual(updated.generation, page.generation);
@@ -64,10 +68,13 @@ test("JSONL parent metadata discovers a child without SQLite", async () => {
   const paths = [id, child].map((x) => join(root, "rollout-" + x + ".jsonl"));
   const service = createExecutionService({
     discover: async function* () {
-      for (const path of paths) yield { root, path };
+      for (const path of paths) {
+        yield { root, path };
+      }
     },
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
+
   try {
     await writeFile(paths[0], JSON.stringify({ type: "session_meta", payload: { id } }) + "\n");
     await writeFile(
@@ -78,6 +85,7 @@ test("JSONL parent metadata discovers a child without SQLite", async () => {
       }) + "\n"
     );
     const result = await service.read("agents", {}, id);
+
     assert.deepEqual(
       result.agents.map((x) => x.id),
       [id, child]
@@ -104,21 +112,30 @@ test("identical duplicate rollouts are not counted twice", async () => {
   let reads = 0;
   const service = createExecutionService({
     discover: async function* () {
-      for (const path of paths) yield { root, path };
+      for (const path of paths) {
+        yield { root, path };
+      }
     },
     state: async () => ({ parents: new Map(), threads: new Map() }),
     read: async (...args) => {
       reads++;
+
       return readExecutionSession(...args);
     }
   });
+
   try {
     const header = JSON.stringify({ type: "session_meta", payload: { id } }) + "\n";
     const call = (input) =>
       JSON.stringify({ type: "response_item", payload: { type: "custom_tool_call", name: "exec", input } }) + "\n";
-    for (const path of paths) await writeFile(path, header + call("one"));
+
+    for (const path of paths) {
+      await writeFile(path, header + call("one"));
+    }
+
     assert.equal((await service.read("events", {}, id)).total, 1);
     const initialReads = reads;
+
     assert.equal((await service.read("events", {}, id)).total, 1);
     assert.equal(reads, initialReads);
     await writeFile(paths[1], header + call("two"));
@@ -145,11 +162,14 @@ test("late append invalidates lineage and old cursors", async () => {
       timestamp: "2026-12-15T00:00:0" + second + "Z",
       payload: { type: "custom_tool_call", name: "exec", input: String(second) }
     }) + "\n";
+
   try {
     await writeFile(path, JSON.stringify({ type: "session_meta", payload: { id } }) + "\n" + line(2) + line(3));
     const first = await service.read("events", { limit: 1 }, id);
+
     await appendFile(path, line(1));
     const latest = await service.read("events", { limit: 1 }, id);
+
     assert.notEqual(latest.lineage, first.lineage);
     assert.equal(latest.nextBefore, 2);
     assert.equal(
@@ -157,6 +177,7 @@ test("late append invalidates lineage and old cursors", async () => {
       true
     );
     const older = await service.read("events", { before: latest.nextBefore, generation: latest.generation }, id);
+
     assert.deepEqual(
       [...older.events, ...latest.events].map((e) => e.timestamp),
       [1, 2, 3].map((n) => "2026-12-15T00:00:0" + n + "Z")
@@ -178,6 +199,7 @@ test("grouped pagination uses full history and bounded child pages", async () =>
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
   const ts = (n) => new Date(n).toISOString();
+
   try {
     await writeFile(
       path,
@@ -208,6 +230,7 @@ test("grouped pagination uses full history and bounded child pages", async () =>
         .join("\n") + "\n"
     );
     const page = await service.read("events", { view: "grouped", limit: 1 }, id);
+
     assert.equal(page.total, 1);
     assert.equal(page.events[0].group.childCount, 2);
     const child = await service.read(
@@ -215,6 +238,7 @@ test("grouped pagination uses full history and bounded child pages", async () =>
       { view: "grouped", parentId: page.events[0].id, limit: 1, generation: page.generation },
       id
     );
+
     assert.equal(child.total, 2);
     assert.equal(child.nextBefore, 1);
     assert.equal(child.events[0].relation, "exact_call");
@@ -245,13 +269,18 @@ test("Execution agent labels prefer named paths and identify explicit guardians"
   const paths = ids.map((x) => join(root, "rollout-" + x + ".jsonl"));
   const service = createExecutionService({
     discover: async function* () {
-      for (const path of paths) yield { root, path };
+      for (const path of paths) {
+        yield { root, path };
+      }
     },
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
+
   try {
-    for (const [i, path] of paths.entries())
+    for (const [i, path] of paths.entries()) {
       await writeFile(path, JSON.stringify({ type: "session_meta", payload: headers[i] }) + "\n");
+    }
+
     assert.deepEqual(
       (await service.read("agents", {}, id)).agents.map((a) => a.role),
       ["Root", "Ledger", "Coverage", "Guardian", "Darwin", "Subagent"]
@@ -273,6 +302,7 @@ test("target lookup finds older nested shell and rejects stale or missing target
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
   const ts = (n) => new Date(n).toISOString();
+
   try {
     const records = [
       { type: "session_meta", payload: { id } },
@@ -302,23 +332,27 @@ test("target lookup finds older nested shell and rejects stale or missing target
         payload: { type: "message", role: "assistant", content: [{ type: "output_text", text: "later" }] }
       }))
     ];
+
     await writeFile(path, records.map(JSON.stringify).join("\n") + "\n");
     const all = await service.read("events", { before: 3, limit: 3 }, id);
     const shell = all.events.find((e) => e.kind === "shell");
     const call = all.events.find((e) => e.kind === "call");
     const detail = await service.read("detail", { eventId: call.id, generation: all.generation }, id);
+
     assert.equal(detail.event.processReferences[0].eventId, shell.id);
     assert.equal(call.processReferences[0].eventId, shell.id);
     assert.equal(shell.processBackReferences[0].eventId, call.id);
     assert.equal(call.arguments, undefined);
     assert.equal(shell.output, undefined);
     const latest = await service.read("events", { view: "grouped", limit: 1 }, id);
+
     assert.notEqual(latest.events[0].id, call.id);
     const target = await service.read(
       "events",
       { view: "grouped", targetId: shell.id, generation: latest.generation, limit: 1 },
       id
     );
+
     assert.equal(target.targetParent, call.id);
     assert.equal(target.events[0].id, call.id);
     assert.equal(target.events[0].group.referenceCount, 1, "internal edge counted once before child loading");
@@ -328,14 +362,18 @@ test("target lookup finds older nested shell and rejects stale or missing target
       { view: "grouped", parentId: call.id, targetId: shell.id, generation: latest.generation, limit: 1 },
       id
     );
+
     assert.equal(child.events[0].id, shell.id);
     assert.equal(child.events[0].processBackReferences[0].eventId, call.id);
+
     for (const key of ["id", "kind", "processId", "exitCode", "hasArguments", "processBackReferences"]) {
       assert.deepEqual(child.events[0][key], shell[key], `projection parity: ${key}`);
     }
+
     for (const key of ["id", "kind", "hasArguments", "processReferences"]) {
       assert.deepEqual(target.events[0][key], call[key], `projection parity: ${key}`);
     }
+
     assert.equal(child.events[0].arguments, undefined);
     assert.equal(child.events[0].output, undefined);
     const reverse = await service.read(
@@ -343,6 +381,7 @@ test("target lookup finds older nested shell and rejects stale or missing target
       { view: "grouped", targetId: call.id, generation: latest.generation, limit: 1 },
       id
     );
+
     assert.equal(reverse.events[0].id, call.id);
     assert.equal((await service.read("events", { targetId: shell.id, limit: 1 }, id)).events[0].id, shell.id);
     assert.equal((await service.read("events", { targetId: "missing" }, id)).available, false);
@@ -367,6 +406,7 @@ test("terminal observations survive append and disappear on canonical completion
   const service = make(),
     cold = make();
   const line = (x) => JSON.stringify(x) + "\n";
+
   try {
     await writeFile(
       path,
@@ -383,6 +423,7 @@ test("terminal observations survive append and disappear on canonical completion
         })
     );
     const first = await service.read("events", {}, id);
+
     assert.equal(first.observedSessions[0].status, "Running");
     assert.equal(first.terminalOmitted, 2);
     assert.equal(first.terminalPollingUnavailable, true);
@@ -395,6 +436,7 @@ test("terminal observations survive append and disappear on canonical completion
       })
     );
     const next = await service.read("events", {}, id);
+
     assert.equal(next.observedSessions[0].status, "Exited");
     assert.notEqual(next.generation, first.generation);
     assert.deepEqual(next.observedSessions, (await cold.read("events", {}, id)).observedSessions);
@@ -409,6 +451,7 @@ test("terminal observations survive append and disappear on canonical completion
       })
     );
     const done = await service.read("events", {}, id);
+
     assert.deepEqual(done.observedSessions, []);
     assert.equal(done.total, 1);
   } finally {
@@ -433,6 +476,7 @@ test("agent target resolution uses unique explicit paths, never display labels",
       [b, "/root/other/luna"],
       [c, "/root/secret"]
     ]);
+
   assert.equal(resolveAgentTarget(a, allowed, files, paths), a);
   assert.equal(resolveAgentTarget(c, allowed, files, paths), null);
   assert.equal(resolveAgentTarget("luna", allowed, files, paths), null);
@@ -450,7 +494,9 @@ test("saved web and agent operations remain accessible in both projections", asy
   const paths = [id, child, other].map((x) => join(root, "rollout-" + x + ".jsonl"));
   const service = createExecutionService({
     discover: async function* () {
-      for (const path of paths) yield { root, path };
+      for (const path of paths) {
+        yield { root, path };
+      }
     },
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
@@ -459,6 +505,7 @@ test("saved web and agent operations remain accessible in both projections", asy
     timestamp: new Date(n).toISOString(),
     payload: { type: "item_completed", item }
   });
+
   try {
     await writeFile(
       paths[0],
@@ -496,16 +543,21 @@ test("saved web and agent operations remain accessible in both projections", asy
       paths[2],
       JSON.stringify({ type: "session_meta", payload: { id: other, agent_path: "/root/other" } }) + "\n"
     );
+
     for (const view of ["timeline", "grouped"]) {
       const page = await service.read("events", { view }, id);
+
       assert.equal(page.total, 3);
       const web = page.events.find((e) => e.kind === "web");
+
       assert.equal(web.output, undefined);
       const detail = async (e) =>
         (await service.read("detail", { eventId: e.id, generation: page.generation }, id)).event;
+
       assert.match((await detail(web)).text, /saved result/);
       assert.deepEqual((await detail(page.events.find((e) => e.kind === "agent_operation"))).agentTargets, [child]);
       const direct = await detail(page.events.find((e) => e.kind === "call"));
+
       assert.deepEqual(direct.agentTargets, [child]);
       assert.doesNotMatch(direct.text, /private/);
     }
@@ -546,6 +598,7 @@ test("many-to-many references survive both projections and bounded cell pages", 
       item: { type: "CommandExecution", id: "exec-" + process_id, process_id, aggregated_output: "ok" }
     }
   });
+
   try {
     await writeFile(
       path,
@@ -568,6 +621,7 @@ test("many-to-many references survive both projections and bounded cell pages", 
     const timeline = await service.read("events", {}, id);
     const calls = timeline.events.filter((e) => e.kind === "call");
     const shells = timeline.events.filter((e) => e.kind === "shell");
+
     assert.deepEqual(
       calls.map((e) => e.processReferences.length),
       [2, 1]
@@ -577,6 +631,7 @@ test("many-to-many references survive both projections and bounded cell pages", 
       [2, 1]
     );
     const grouped = await service.read("events", { view: "grouped" }, id);
+
     for (const event of [...calls, ...shells]) {
       const target = await service.read(
         "events",
@@ -596,10 +651,12 @@ test("many-to-many references survive both projections and bounded cell pages", 
             id
           )
         : target;
+
       assert.equal(page.events[0].id, event.id);
       assert.deepEqual(page.events[0].processReferences, event.processReferences);
       assert.deepEqual(page.events[0].processBackReferences, event.processBackReferences);
     }
+
     assert.equal(grouped.events.find((e) => e.id === calls[0].id).group.referenceCount, 3);
     assert.equal(grouped.events.find((e) => e.id === calls[1].id).group.referenceCount, 1);
   } finally {
@@ -620,6 +677,7 @@ test("turn projection pages and navigates both ancestor levels", async () => {
   });
   const ts = (n) => new Date(n).toISOString();
   const meta = { turn_id: "t" };
+
   try {
     await writeFile(
       path,
@@ -664,9 +722,11 @@ test("turn projection pages and navigates both ancestor levels", async () => {
         .join("\n") + "\n"
     );
     const timeline = await service.read("events", {}, id);
+
     assert.equal(timeline.total, 3);
     const shell = timeline.events.find((e) => e.kind === "shell");
     const page = await service.read("events", { view: "turn", targetId: shell.id, limit: 1 }, id);
+
     assert.equal(page.total, 1);
     assert.equal(page.events[0].kind, "turn");
     assert.equal(page.events[0].status, "completed");
@@ -676,6 +736,7 @@ test("turn projection pages and navigates both ancestor levels", async () => {
       { view: "turn", parentId: page.targetParent, targetId: shell.id, limit: 1, generation: page.generation },
       id
     );
+
     assert.equal(cell.events[0].kind, "call");
     assert.equal(cell.targetParent, cell.events[0].id);
     const child = await service.read(
@@ -683,6 +744,7 @@ test("turn projection pages and navigates both ancestor levels", async () => {
       { view: "turn", parentId: cell.targetParent, targetId: shell.id, limit: 1, generation: page.generation },
       id
     );
+
     assert.equal(child.events[0].id, shell.id);
     assert.equal(child.targetParent, undefined);
     assert.equal(child.total, 2);
@@ -703,6 +765,7 @@ test("turn lifecycle-only append updates header and preserves source lineage", a
     },
     state: async () => ({ parents: new Map(), threads: new Map() })
   });
+
   try {
     await writeFile(
       path,
@@ -725,6 +788,7 @@ test("turn lifecycle-only append updates header and preserves source lineage", a
         .join("\n") + "\n"
     );
     const first = await service.read("events", { view: "turn" }, id);
+
     assert.equal(first.events[0].status, "running");
     await appendFile(
       path,
@@ -735,6 +799,7 @@ test("turn lifecycle-only append updates header and preserves source lineage", a
       }) + "\n"
     );
     const next = await service.read("events", { view: "turn" }, id);
+
     assert.equal(next.events[0].id, first.events[0].id);
     assert.equal(next.events[0].status, "completed");
     assert.equal(next.events[0].durationMs, 2000);

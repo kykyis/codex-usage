@@ -4,10 +4,12 @@ import { groupExecution } from "../src/collector/execution-grouping.mjs";
 for (const size of [1000, 10000, 50000]) {
   const events = [];
   const ts = (n) => new Date(n).toISOString();
+
   for (let i = 0; i < Math.floor(size / 3); i++) {
     const n = i * 1000,
       id = String(i * 3 + 1),
       callId = "c" + id;
+
     events.push({ id, threadId: "root", kind: "call", toolName: "exec", callId, timestamp: ts(n) });
     events.push({
       id: String(i * 3 + 2),
@@ -27,6 +29,7 @@ for (const size of [1000, 10000, 50000]) {
       cellHeader: { state: "completed", cellId: null }
     });
   }
+
   const start = performance.now();
   const result = groupExecution(events);
   const cold = performance.now() - start;
@@ -36,6 +39,7 @@ for (const size of [1000, 10000, 50000]) {
   ];
   const next = performance.now();
   const updated = groupExecution(append);
+
   console.log(
     JSON.stringify({
       events: events.length,

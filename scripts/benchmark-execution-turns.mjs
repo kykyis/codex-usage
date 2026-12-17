@@ -8,13 +8,18 @@ for (const size of [1000, 10000, 50000]) {
     boundaries = [];
   const ts = (n) => new Date(n).toISOString();
   let ordinal = 0;
+
   for (let i = 0; i < Math.floor(size / 3); i++) {
     const n = i * 1000,
       turnId = "t" + Math.floor(i / 10),
       callId = "c" + i;
-    if (i % 10 === 0)
+
+    if (i % 10 === 0) {
       boundaries.push({ id: String(++ordinal), threadId: "root", turnId, type: "task_started", timestamp: ts(n) });
+    }
+
     const base = { threadId: "root", turnId };
+
     events.push({ ...base, id: String(++ordinal), kind: "call", toolName: "exec", callId, timestamp: ts(n) });
     events.push({
       ...base,
@@ -33,8 +38,12 @@ for (const size of [1000, 10000, 50000]) {
       timestamp: ts(n + 50),
       cellHeader: { state: "completed", cellId: null }
     });
-    if (i % 10 === 9) boundaries.push({ ...base, id: String(++ordinal), type: "task_complete", timestamp: ts(n + 60) });
+
+    if (i % 10 === 9) {
+      boundaries.push({ ...base, id: String(++ordinal), type: "task_complete", timestamp: ts(n + 60) });
+    }
   }
+
   function measure(label, items, markers) {
     global.gc?.();
     const heap = process.memoryUsage().heapUsed,
@@ -46,6 +55,7 @@ for (const size of [1000, 10000, 50000]) {
     const placed =
       projection.roots.filter((e) => e.kind !== "turn").length +
       [...projection.children.values()].reduce((n, list) => n + list.length, 0);
+
     assert.equal(placed, items.length);
     console.log(
       JSON.stringify({

@@ -46,14 +46,17 @@ const builtins = new Map(
     request_plugin_install: ["call", "Request plugin install"]
   })
 );
+
 export function classifyTool(event) {
   const name = event.toolName;
   const ns = event.toolNamespace;
   const external = event.kind === "mcp" || (event.kind === "call" && typeof ns === "string" && ns.startsWith("mcp__"));
+
   if (external) {
     const server = event.toolServer ?? ns?.slice(5);
     const prefix = server === "codex_apps" && typeof name === "string" ? name.split(".")[0] : null;
     const wrapped = prefix && providers.has(prefix) && name.startsWith(prefix + ".");
+
     return {
       category: "mcp",
       label: wrapped ? name.slice(prefix.length + 1) : (name ?? event.title ?? "MCP tool"),
@@ -61,6 +64,7 @@ export function classifyTool(event) {
       identity: name
     };
   }
+
   if (event.kind === "agent_operation") {
     return {
       category: "agent_operation",
@@ -68,10 +72,17 @@ export function classifyTool(event) {
       identity: name
     };
   }
-  if (event.kind !== "call") return { category: event.kind, label: event.title, identity: name };
+
+  if (event.kind !== "call") {
+    return { category: event.kind, label: event.title, identity: name };
+  }
+
   const legacy = ns == null && typeof name === "string" && name.startsWith("collaboration.") ? name.slice(14) : name;
-  if ((ns == null || ns === "collaboration") && agents.has(legacy))
+
+  if ((ns == null || ns === "collaboration") && agents.has(legacy)) {
     return { category: "agent_operation", label: agents.get(legacy), identity: legacy };
+  }
+
   const entry = codeModeOperation(event)
     ? builtins.get(codeModeOperation(event))
     : ns == null
@@ -81,7 +92,11 @@ export function classifyTool(event) {
         : ns === "web" && name === "run"
           ? ["web", "Web tool"]
           : null;
-  if (entry) return { category: entry[0], label: entry[1], identity: name };
+
+  if (entry) {
+    return { category: entry[0], label: entry[1], identity: name };
+  }
+
   return {
     category: "unknown",
     label: ns && name ? ns + "." + name : (name ?? event.title ?? "Tool call"),
@@ -94,8 +109,12 @@ export function isAgentOperation(event) {
 
 // Observed unqualified and explicit legacy functions.* names only. External namespaces never qualify.
 export function codeModeOperation(event) {
-  if (event.kind !== "call" || event.toolNamespace != null) return null;
+  if (event.kind !== "call" || event.toolNamespace != null) {
+    return null;
+  }
+
   const name =
     event.toolName === "functions.wait" ? "wait" : event.toolName === "functions.exec" ? "exec" : event.toolName;
+
   return ["exec", "wait"].includes(name) ? name : null;
 }

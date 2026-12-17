@@ -2,9 +2,14 @@
 const id = (value) => (typeof value === "string" && value.length && value.trim() === value ? value : null);
 const duration = (value) => (Number.isFinite(value) && value >= 0 ? value : null);
 const key = (threadId, turnId) => JSON.stringify([threadId, turnId]);
+
 export function parseTurnBoundary(record, ordinal, threadId) {
   const p = record?.payload;
-  if (record?.type !== "event_msg" || !["task_started", "task_complete", "turn_aborted"].includes(p?.type)) return null;
+
+  if (record?.type !== "event_msg" || !["task_started", "task_complete", "turn_aborted"].includes(p?.type)) {
+    return null;
+  }
+
   return {
     id: String(ordinal),
     threadId,
@@ -21,20 +26,30 @@ export function parseTurnBoundary(record, ordinal, threadId) {
 }
 export function indexTurns(boundaries) {
   const index = new Map();
+
   for (const boundary of boundaries) {
-    if (!boundary.turnId) continue;
+    if (!boundary.turnId) {
+      continue;
+    }
+
     const k = key(boundary.threadId, boundary.turnId);
-    if (!index.has(k))
+
+    if (!index.has(k)) {
       index.set(k, { threadId: boundary.threadId, turnId: boundary.turnId, starts: [], terminals: [] });
+    }
+
     const turn = index.get(k);
+
     (boundary.type === "task_started" ? turn.starts : turn.terminals).push(boundary);
   }
+
   for (const [k, turn] of index) {
     const { starts, terminals } = turn;
     const start = starts.length === 1 ? starts[0] : null;
     const end = terminals.length === 1 ? terminals[0] : null;
     const conflict = starts.length > 1 || terminals.length > 1 || (start && end && Number(start.id) >= Number(end.id));
     const valid = !conflict;
+
     index.set(k, {
       threadId: turn.threadId,
       turnId: turn.turnId,
@@ -58,6 +73,7 @@ export function indexTurns(boundaries) {
       conflict: Boolean(conflict)
     });
   }
+
   return index;
 }
 
@@ -67,20 +83,44 @@ export function turnOwnership(events, index) {
     calls = new Map(),
     outputs = new Map();
   const unique = (map, k, event) => map.set(k, map.has(k) ? null : event);
+
   for (const event of events) {
     const owner = id(event.turnId);
-    if (owner && index.has(key(event.threadId, owner)) && !index.get(key(event.threadId, owner)).conflict)
+
+    if (owner && index.has(key(event.threadId, owner)) && !index.get(key(event.threadId, owner)).conflict) {
       owners.set(event.id, owner);
-    if (!event.callId) continue;
+    }
+
+    if (!event.callId) {
+      continue;
+    }
+
     const k = key(event.threadId, event.callId);
-    if (event.kind === "call") unique(calls, k, event);
-    if (event.kind === "call_output") unique(outputs, k, event);
+
+    if (event.kind === "call") {
+      unique(calls, k, event);
+    }
+
+    if (event.kind === "call_output") {
+      unique(outputs, k, event);
+    }
   }
+
   for (const [k, call] of calls) {
     const output = outputs.get(k);
-    if (!call || !output) continue;
-    if (call.turnId == null && owners.has(output.id)) owners.set(call.id, owners.get(output.id));
-    if (output.turnId == null && owners.has(call.id)) owners.set(output.id, owners.get(call.id));
+
+    if (!call || !output) {
+      continue;
+    }
+
+    if (call.turnId == null && owners.has(output.id)) {
+      owners.set(call.id, owners.get(output.id));
+    }
+
+    if (output.turnId == null && owners.has(call.id)) {
+      owners.set(output.id, owners.get(call.id));
+    }
   }
+
   return owners;
 }

@@ -28,12 +28,14 @@ const modules = [
     JSON.stringify(generatePalette()) +
     "; }"
 ];
+
 for (const path of paths) {
   const source = await read(path);
   const compiled = ts.transpileModule(source, {
     fileName: path.replace(/\.mjs$/, ".js"),
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 }
   }).outputText;
+
   modules.push(JSON.stringify(path) + ": function(module, exports, require) {\n" + compiled + "\n}");
 }
 
@@ -58,7 +60,11 @@ const script = `(() => {
 
 const css = await read("src/ui/styles.css");
 const template = await read("src/ui/index.html");
-if (/<\/script/i.test(script) || /<\/style/i.test(css)) throw Error("Unsafe inline asset");
+
+if (/<\/script/i.test(script) || /<\/style/i.test(css)) {
+  throw Error("Unsafe inline asset");
+}
+
 const option = (value, label, selected) => `<option value="${value}"${selected ? " selected" : ""}>${label}</option>`;
 const html = template
   .replace("<!-- SCOPE_OPTIONS -->", scopes.map((s) => option(s, s, s === defaults.scope)).join(""))

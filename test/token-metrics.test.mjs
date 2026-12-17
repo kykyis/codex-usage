@@ -9,6 +9,7 @@ test("splits provider totals into disjoint categories", () => {
     outputTokens: 200,
     reasoningOutputTokens: 150
   });
+
   assert.deepEqual(actual, { input: 200, cached: 800, output: 50, reasoning: 150, total: 1_200 });
   assert.equal(actual.input + actual.cached + actual.output + actual.reasoning, actual.total);
   assert.equal(cacheHitRatio(actual), 80);

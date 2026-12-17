@@ -8,13 +8,18 @@ const root = await mkdtemp(join(tmpdir(), "execution-bench-"));
 const path = join(root, "rollout-benchmark.jsonl");
 const id = "benchmark";
 const count = Number(process.argv[2] ?? 10000);
-if (!Number.isSafeInteger(count) || count < 1 || count > 100000) throw new Error("Invalid record count");
+
+if (!Number.isSafeInteger(count) || count < 1 || count > 100000) {
+  throw new Error("Invalid record count");
+}
+
 const line = (i) =>
   JSON.stringify({
     type: "response_item",
     timestamp: new Date(1760000000000 + i).toISOString(),
     payload: { type: "custom_tool_call_output", call_id: String(i), output: "x".repeat(1024) }
   }) + "\n";
+
 try {
   await writeFile(
     path,
@@ -31,6 +36,7 @@ try {
     const result = await readExecutionSession({ root, path }, id, previous, { onBytes: (n) => (bytes += n) });
     const elapsedMs = performance.now() - start;
     const after = process.memoryUsage();
+
     console.log(
       JSON.stringify({
         label,
@@ -42,9 +48,11 @@ try {
         rssDelta: after.rss - before.rss
       })
     );
+
     return result;
   }
   const initial = await measure("cold");
+
   await appendFile(path, line(count));
   await measure("append", initial);
 } finally {

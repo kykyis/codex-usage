@@ -11,6 +11,7 @@ export function renderChart(data) {
           (a, b) => b.tokens.total - a.tokens.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
         );
   const legend = $("legend");
+
   legend.replaceChildren();
   const labels =
     mode === "tokens"
@@ -20,15 +21,19 @@ export function renderChart(data) {
           color: palette[j % palette.length],
           value: item.tokens.total
         }));
+
   for (const item of labels.filter((item) => item.value > 0)) {
     const label = el("span");
     const dot = el("i");
+
     dot.className = "dot";
     dot.style.background = item.color;
     label.append(dot, document.createTextNode(item.name));
     legend.append(label);
   }
+
   const ms = data.buckets[0].end - data.buckets[0].start;
+
   $("bucket").textContent =
     ms < 3600000
       ? Math.round(ms / 60000) + " min / bar"
@@ -38,6 +43,7 @@ export function renderChart(data) {
 
   const max = Math.max(1, ...data.buckets.map((b) => b.tokens.total));
   const svg = $("chart");
+
   svg.replaceChildren();
 
   for (let i = 0; i < count; i++) {
@@ -59,6 +65,7 @@ export function renderChart(data) {
 
     amounts.forEach((value, j) => {
       const height = (75 * value) / max;
+
       y -= height;
       group.append(
         shape("rect", { x: (i * 320) / count + 1, y, width: 320 / count - 2, height, fill: entries[j].color })
@@ -81,19 +88,25 @@ export function renderChart(data) {
         const period = el("div", detail.split(" | ")[0]);
         const rows = entries.map(({ name, value, color }) => {
           const row = el("div");
+
           row.className = "row";
           const label = el("span");
+
           label.className = "tip-label";
           const dot = el("i");
+
           dot.className = "dot";
           dot.style.background = color;
           label.append(dot, document.createTextNode(name));
           row.append(label, el("span", value.toLocaleString()));
+
           return row;
         });
         const total = el("div");
+
         total.className = "row tip-total";
         total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
+
         return [period, ...rows, total];
       },
       detail,
@@ -113,7 +126,12 @@ export function renderChart(data) {
 
 function shape(tag, attrs, text) {
   const element = document.createElementNS("http://www.w3.org/2000/svg", tag);
+
   Object.entries(attrs).forEach(([key, value]) => element.setAttribute(key, String(value)));
-  if (text) element.textContent = text;
+
+  if (text) {
+    element.textContent = text;
+  }
+
   return element;
 }

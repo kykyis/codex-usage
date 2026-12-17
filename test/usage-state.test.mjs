@@ -13,8 +13,10 @@ const response = (total, complete = false) => ({
     }
   }
 });
+
 test("initial, refresh, empty and partial coverage", () => {
   const s = createUsageState();
+
   assert.equal(s.start().kind, "loading");
   assert.equal(s.receive(response(42)).kind, "ready");
   assert.equal(s.start().kind, "refreshing");
@@ -23,6 +25,7 @@ test("initial, refresh, empty and partial coverage", () => {
 });
 test("errors preserve same-filter data; reset and unavailable discard it", () => {
   const s = createUsageState();
+
   assert.equal(s.fail().retain, false);
   s.receive(response(42));
   assert.equal(s.receive({ error: { code: -32603 } }).retain, true);

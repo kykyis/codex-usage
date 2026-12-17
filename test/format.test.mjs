@@ -22,10 +22,12 @@ test("compact token formatting and rounding boundaries", () => {
     [999999999999, "1T"],
     [1250000000000, "1.25T"],
     [Number.MAX_SAFE_INTEGER, "9007.2T"]
-  ])
+  ]) {
     assert.equal(formatTokens(n), expected, String(n));
+  }
 });
 test("invalid or imprecise counts are unavailable", () => {
-  for (const n of [NaN, Infinity, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, null, undefined, "1000"])
+  for (const n of [NaN, Infinity, -1, 1.5, Number.MAX_SAFE_INTEGER + 1, null, undefined, "1000"]) {
     assert.equal(formatTokens(n), "—");
+  }
 });

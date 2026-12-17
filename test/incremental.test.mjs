@@ -9,6 +9,7 @@ import { createIncrementalCollector } from "../src/collector/incremental-collect
 import { queryUsage } from "../src/server/usage-query.mjs";
 test("incremental collector matches full scan across append, archive, rewrite and deletion", async () => {
   const home = await mkdtemp(join(tmpdir(), "usage-inc-"));
+
   try {
     await mkdir(join(home, "sessions"));
     await mkdir(join(home, "archived_sessions"));
@@ -31,8 +32,10 @@ test("incremental collector matches full scan across append, archive, rewrite an
     const check = async () => {
       const args = { scope: "Global", period: "All time" };
       const now = Date.parse("2026-12-10");
+
       assert.deepEqual(queryUsage(await c.collect(), args, now), queryUsage(await collectUsage(home), args, now));
     };
+
     await writeFile(p, meta + token(10));
     await check();
     await check();
@@ -53,6 +56,7 @@ test("incremental collector matches full scan across append, archive, rewrite an
 
 test("partial records, concurrent collection, truncation and replacement preserve exact usage", async () => {
   const home = await mkdtemp(join(tmpdir(), "usage-races-"));
+
   try {
     await mkdir(join(home, "sessions"));
     const p = join(home, "sessions", "rollout-a.jsonl");
@@ -73,11 +77,13 @@ test("partial records, concurrent collection, truncation and replacement preserv
     const check = async (expected) => {
       const a = await c.collect(),
         b = await collectUsage(home);
+
       assert.equal(sum(a), expected);
       assert.equal(sum(b), expected);
       assert.deepEqual(a.events, b.events);
       assert.deepEqual(a.coverage, b.coverage);
     };
+
     await writeFile(p, meta + token(10) + "\n" + token(20).slice(0, 30));
     await check(10);
     await appendFile(p, token(20).slice(30));
@@ -88,6 +94,7 @@ test("partial records, concurrent collection, truncation and replacement preserv
     const before = c.metrics.scans;
     const a = c.collect(),
       b = c.collect();
+
     assert.equal(a, b);
     assert.equal(sum(await a), 30);
     assert.equal(c.metrics.scans, before + 1);
@@ -97,6 +104,7 @@ test("partial records, concurrent collection, truncation and replacement preserv
     await writeFile(p, meta + token(7) + "\n" + token(15) + "\n");
     await check(15);
     const replacement = join(home, "replacement");
+
     await writeFile(replacement, meta + token(9) + "\n");
     await rename(replacement, p);
     await check(9);
@@ -109,6 +117,7 @@ test("partial records, concurrent collection, truncation and replacement preserv
 });
 test("long unterminated tail spanning read blocks is deferred until newline", async () => {
   const home = await mkdtemp(join(tmpdir(), "usage-tail-"));
+
   try {
     await mkdir(join(home, "sessions"));
     const p = join(home, "sessions", "rollout-a.jsonl");
@@ -125,6 +134,7 @@ test("long unterminated tail spanning read blocks is deferred until newline", as
       }
     });
     const c = createIncrementalCollector(home);
+
     await writeFile(p, meta + record);
     assert.equal((await c.collect()).events.length, 0);
     assert.equal((await collectUsage(home)).events.length, 0);
@@ -144,6 +154,7 @@ test("long unterminated tail spanning read blocks is deferred until newline", as
 
 test("mutation during read retries from scratch; repeated failures evict cache and recover", async () => {
   const home = await mkdtemp(join(tmpdir(), "usage-mutation-"));
+
   try {
     await mkdir(join(home, "sessions"));
     const p = join(home, "sessions", "rollout-a.jsonl");
@@ -165,14 +176,19 @@ test("mutation during read retries from scratch; repeated failures evict cache a
       read: async (...args) => {
         calls++;
         const result = await readSession(...args);
+
         if (mode === "append") {
           mode = "normal";
           await appendFile(p, token(30));
-        } else if (mode === "fail") throw Error("Injected read failure");
+        } else if (mode === "fail") {
+          throw Error("Injected read failure");
+        }
+
         return result;
       }
     });
     const sum = (s) => s.events.reduce((n, e) => n + e.tokens.total, 0);
+
     await writeFile(p, meta + token(10));
     assert.equal(sum(await c.collect()), 10);
     await appendFile(p, token(20));
@@ -185,6 +201,7 @@ test("mutation during read retries from scratch; repeated failures evict cache a
     mode = "fail";
     calls = 0;
     const failed = await c.collect();
+
     assert.equal(calls, 2);
     assert.equal(failed.coverage.readFailures, 1);
     assert.equal(c.diagnostics().cachedFiles, 0);

@@ -15,10 +15,13 @@ test("runtime and UI version come from package metadata independent of cwd", () 
     [fileURLToPath(new URL("../src/server/live-preview.mjs", import.meta.url))],
     { cwd: tmpdir(), input: requests.map(JSON.stringify).join("\n") + "\n", encoding: "utf8", timeout: 10000 }
   );
+
   assert.equal(result.status, 0, result.stderr);
   const replies = result.stdout.trim().split("\n").map(JSON.parse);
+
   assert.equal(replies.find((r) => r.id === 1).result.serverInfo.version, version);
   const html = replies.find((r) => r.id === 2).result.contents[0].text;
+
   assert.ok(
     html.includes(
       'data-version="' + version + '">' + (version === "0.0.0-local" ? "local" : "v" + version) + "</small>"

@@ -21,10 +21,13 @@ const line = (i) =>
       ...(byTurn ? { internal_chat_message_metadata_passthrough: { turn_id: "t" + Math.floor(i / 100) } } : {})
     }
   }) + "\n";
+
 try {
   const dir = join(home, "sessions");
+
   await mkdir(dir);
   const path = join(dir, "rollout-" + id + ".jsonl");
+
   await writeFile(
     path,
     JSON.stringify({ type: "session_meta", payload: { id } }) +
@@ -41,19 +44,23 @@ try {
             : "") + line(i)
       ).join("")
   );
+
   for (let i = 2; i <= 100; i++) {
     const other = "00000000-0000-0000-0000-" + String(i).padStart(12, "0");
+
     await writeFile(
       join(dir, "rollout-" + other + ".jsonl"),
       JSON.stringify({ type: "session_meta", payload: { id: other } }) + "\n"
     );
   }
+
   async function measure(label, kind, args = {}) {
     global.gc?.();
     const before = process.memoryUsage();
     const start = performance.now();
     const result = await service.read(kind, kind === "events" ? { ...view, ...args } : args, id);
     const elapsedMs = performance.now() - start;
+
     assert.equal(result.available, true);
     console.log(
       JSON.stringify({
@@ -64,10 +71,12 @@ try {
         responseBytes: Buffer.byteLength(JSON.stringify(result))
       })
     );
+
     return result;
   }
   await measure("agents", "agents");
   const cold = await measure("cold page", "events");
+
   assert.equal(cold.total, byTurn ? Math.ceil(count / 100) : count);
   await measure("unchanged page", "events");
   await appendFile(
@@ -81,10 +90,12 @@ try {
       : "") + line(count)
   );
   const updated = await measure("append page", "events");
+
   assert.equal(updated.total, byTurn ? Math.ceil((count + 1) / 100) : count + 1);
   const leaf = byTurn
     ? await measure("turn children", "events", { parentId: updated.events.at(-1).id, generation: updated.generation })
     : updated;
+
   await measure("detail", "detail", { eventId: leaf.events.at(-1).id, generation: updated.generation });
   await measure("older page", "events", { before: updated.nextBefore, generation: updated.generation });
 } finally {

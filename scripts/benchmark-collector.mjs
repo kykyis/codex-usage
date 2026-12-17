@@ -29,10 +29,15 @@ if (process.argv[2] === "--worker") {
   const { createIncrementalCollector } = await import(pathToFileURL(module).href);
   const collector = createIncrementalCollector(home);
   const samples = [];
+
   for (const phase of ["cold", "warm", "warm", "warm", "append", "reload"]) {
-    if (phase === "append") await appendFile(join(home, "sessions", "rollout-0.jsonl"), token(100000, timestamp));
+    if (phase === "append") {
+      await appendFile(join(home, "sessions", "rollout-0.jsonl"), token(100000, timestamp));
+    }
+
     global.gc?.();
     const snapshot = await (phase === "reload" ? collector.fullReload() : collector.collect());
+
     global.gc?.();
     samples.push({
       phase,
@@ -43,37 +48,48 @@ if (process.argv[2] === "--worker") {
       rss: process.memoryUsage().rss
     });
   }
+
   console.log(JSON.stringify(samples));
 } else {
   const baseline = resolve(process.argv[2], "src/server/usage-pipeline.mjs");
   const current = resolve("src/collector/incremental-collector.mjs");
   const sessions = Number(process.argv[3] ?? 100);
   const records = Number(process.argv[4] ?? 100);
+
   assert.ok(Number.isInteger(sessions) && sessions > 0 && sessions <= 5000);
   assert.ok(Number.isInteger(records) && records > 0 && records <= 200);
   const root = await mkdtemp(join(tmpdir(), "usage-bench-"));
+
   try {
     const results = [];
+
     for (const [label, module] of [
       ["baseline", baseline],
       ["current", current]
     ]) {
       const home = join(root, label);
+
       await mkdir(join(home, "sessions"), { recursive: true });
+
       for (let i = 0; i < sessions; i++) {
         const meta = line({ type: "session_meta", payload: { id: String(i), cwd: "/p", source: "cli" } });
         const content = meta + Array.from({ length: records }, (_, j) => token(j + 1, timestamp)).join("");
+
         await writeFile(join(home, "sessions", "rollout-" + i + ".jsonl"), content);
       }
+
       const child = spawnSync(process.execPath, ["--expose-gc", process.argv[1], "--worker", module, home], {
         encoding: "utf8",
         timeout: 600000
       });
+
       assert.equal(child.status, 0, child.stderr || String(child.error));
       results.push(JSON.parse(child.stdout));
     }
+
     const [a, b] = results;
     const deterministic = ({ durationMs, heap, rss, ...rest }) => rest;
+
     assert.deepEqual(b.map(deterministic), a.map(deterministic));
     console.log(JSON.stringify({ sessions, records, baseline: a, current: b }, null, 2));
   } finally {

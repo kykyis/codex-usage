@@ -61,11 +61,21 @@ const executionTools = ["agents", "events", "detail"].map((kind) => ({
 }));
 
 function validateExecution(tool, args) {
-  if (!object(args)) throw invalid("Invalid arguments");
+  if (!object(args)) {
+    throw invalid("Invalid arguments");
+  }
+
   const schema = tool.inputSchema;
-  for (const key of schema.required) if (!Object.hasOwn(args, key)) throw invalid("Invalid arguments");
+
+  for (const key of schema.required) {
+    if (!Object.hasOwn(args, key)) {
+      throw invalid("Invalid arguments");
+    }
+  }
+
   for (const [key, value] of Object.entries(args)) {
     const field = schema.properties[key];
+
     if (
       !Object.hasOwn(schema.properties, key) ||
       !field ||
@@ -75,8 +85,9 @@ function validateExecution(tool, args) {
           value.length > 256 ||
           (field.enum && !field.enum.includes(value))
         : !Number.isSafeInteger(value) || value < field.minimum || value > (field.maximum ?? Number.MAX_SAFE_INTEGER))
-    )
+    ) {
       throw invalid("Invalid arguments");
+    }
   }
 }
 
@@ -125,27 +136,37 @@ export function createDispatcher({ version, usage, ui, execution }) {
       case "resources/templates/list":
         return { resourceTemplates: [] };
       case "resources/read":
-        if (params?.uri !== uri) throw invalid("Unknown resource");
+        if (params?.uri !== uri) {
+          throw invalid("Unknown resource");
+        }
+
         return ui.read();
       case "tools/call": {
         const activeId = threadId(params?._meta);
         const args = params?.arguments;
 
         const executionTool = execution && executionTools.find((t) => t.name === params?.name);
+
         if (executionTool) {
           validateExecution(executionTool, args);
+
           return response("Local execution", await execution.read(executionTool.name.slice(10), args, activeId));
         }
 
         if (params?.name === statsTool.name) {
           validateStats(args);
-          if (!activeId && args.scope !== "Global") return response("Usage unavailable", { available: false });
+
+          if (!activeId && args.scope !== "Global") {
+            return response("Usage unavailable", { available: false });
+          }
+
           return response("Local usage preview", await usage.read(args, activeId));
         }
 
         if (params?.name !== tool.name || (args !== undefined && (!object(args) || Object.keys(args).length))) {
           throw invalid("Invalid tool or arguments");
         }
+
         return response("Integration probe ready.", { ok: true, threadId: activeId });
       }
       default:
