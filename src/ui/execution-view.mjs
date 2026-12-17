@@ -80,6 +80,13 @@ export function createExecutionView(
   const details = new Map();
   const failed = new Map();
 
+  function clearDetails() {
+    details.clear();
+    failed.clear();
+    blockPreferences.clear();
+    renderedDetails.clear();
+  }
+
   function reset() {
     childOrders.clear();
     childPages.clear();
@@ -92,10 +99,7 @@ export function createExecutionView(
     observedSessions = [];
     terminalOmitted = null;
     terminalPollingUnavailable = null;
-    details.clear();
-    failed.clear();
-    blockPreferences.clear();
-    renderedDetails.clear();
+    clearDetails();
     expanded.clear();
     pendingDetails.clear();
     jumpSerial++;
@@ -441,10 +445,7 @@ export function createExecutionView(
     }
 
     if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
-      details.clear();
-      failed.clear();
-      blockPreferences.clear();
-      renderedDetails.clear();
+      clearDetails();
 
       if (!grouped) {
         expanded.clear();
@@ -508,6 +509,27 @@ export function createExecutionView(
     if (request || queue.length) {
       refresh();
     }
+
+    return;
+  }
+
+  function receiveAgents(data) {
+    const select = $("executionAgent");
+
+    select.replaceChildren();
+    agents = data.agents;
+
+    for (const agent of agents) {
+      const option = document.createElement("option");
+
+      option.value = agent.id;
+      option.textContent = agent.role + " · " + agent.id.slice(-8);
+      select.append(option);
+    }
+
+    agentId = data.agents[0]?.id;
+    request = { kind: "events" };
+    refresh();
 
     return;
   }
@@ -600,24 +622,7 @@ export function createExecutionView(
       setStatus(data.gaps ? "Partial history" : "Local history");
 
       if (req.kind === "agents") {
-        const select = $("executionAgent");
-
-        select.replaceChildren();
-        agents = data.agents;
-
-        for (const agent of agents) {
-          const option = document.createElement("option");
-
-          option.value = agent.id;
-          option.textContent = agent.role + " · " + agent.id.slice(-8);
-          select.append(option);
-        }
-
-        agentId = data.agents[0]?.id;
-        request = { kind: "events" };
-        refresh();
-
-        return;
+        return receiveAgents(data);
       }
 
       if (req.kind === "events") {
