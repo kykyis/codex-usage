@@ -10,14 +10,24 @@ import { queryUsage } from "../src/server/usage-query.mjs";
 
 const baseline = await import(pathToFileURL(resolve(process.argv[2], "src/server/usage-pipeline.mjs")).href);
 const home = await mkdtemp(join(tmpdir(), "collector-differential-"));
-const line = value => JSON.stringify(value) + "\n";
+const line = (value) => JSON.stringify(value) + "\n";
 const meta = line({ type: "session_meta", payload: { id: "a", source: "cli" } });
-const token = n => line({
-  type: "event_msg", timestamp: "2026-12-09T12:00:00Z",
-  payload: { type: "token_count", info: { total_token_usage: {
-    input_tokens: n, cached_input_tokens: 0, output_tokens: 0, reasoning_output_tokens: 0
-  } } }
-});
+const token = (n) =>
+  line({
+    type: "event_msg",
+    timestamp: "2026-12-09T12:00:00Z",
+    payload: {
+      type: "token_count",
+      info: {
+        total_token_usage: {
+          input_tokens: n,
+          cached_input_tokens: 0,
+          output_tokens: 0,
+          reasoning_output_tokens: 0
+        }
+      }
+    }
+  });
 
 try {
   await mkdir(join(home, "sessions"));
@@ -36,23 +46,37 @@ try {
       for (const period of periods) {
         const args = { scope, period: period.label, activeId: "a" };
         const result = queryUsage(b, args, now);
-        const legacy = result.buckets ? {...result,buckets:result.buckets.map(({agents,models,...bucket})=>{
-          for(const distribution of [agents,models]) assert.equal(distribution.reduce((sum,[,n])=>sum+n,0),bucket.tokens.total);
-          return bucket;
-        })} : result;
+        const legacy = result.buckets
+          ? {
+              ...result,
+              buckets: result.buckets.map(({ agents, models, ...bucket }) => {
+                for (const distribution of [agents, models])
+                  assert.equal(
+                    distribution.reduce((sum, [, n]) => sum + n, 0),
+                    bucket.tokens.total
+                  );
+                return bucket;
+              })
+            }
+          : result;
         const expected = baseline.queryUsage(a, args, now);
         if (legacy.buckets) {
-          const {buckets, ...rest} = legacy;
-          const {buckets: oldBuckets, ...oldRest} = expected;
+          const { buckets, ...rest } = legacy;
+          const { buckets: oldBuckets, ...oldRest } = expected;
           assert.deepEqual(rest, oldRest);
-          for (const key of ["input","cached","output","reasoning","total"]) {
-            assert.equal(buckets.reduce((n,b)=>n+b.tokens[key],0),oldBuckets.reduce((n,b)=>n+b.tokens[key],0));
+          for (const key of ["input", "cached", "output", "reasoning", "total"]) {
+            assert.equal(
+              buckets.reduce((n, b) => n + b.tokens[key], 0),
+              oldBuckets.reduce((n, b) => n + b.tokens[key], 0)
+            );
           }
         } else assert.deepEqual(legacy, expected);
       }
     }
     assert.deepEqual(current.metrics, old.metrics, label);
-    console.log(JSON.stringify({ label, baseline: old.diagnostics().lastScan, current: current.diagnostics().lastScan }));
+    console.log(
+      JSON.stringify({ label, baseline: old.diagnostics().lastScan, current: current.diagnostics().lastScan })
+    );
   }
 
   await writeFile(file, meta + token(10));
@@ -71,11 +95,24 @@ try {
   await compare("delete");
 
   const root = meta + token(100);
-  const child = line({ type: "session_meta", payload: {
-    id: "b", cwd: "/p", source: { subagent: { thread_spawn: {
-      parent_thread_id: "a", agent_role: "explorer"
-    } } }
-  } }) + line({ type: "turn_context", payload: { model: "luna" } }) + token(20);
+  const child =
+    line({
+      type: "session_meta",
+      payload: {
+        id: "b",
+        cwd: "/p",
+        source: {
+          subagent: {
+            thread_spawn: {
+              parent_thread_id: "a",
+              agent_role: "explorer"
+            }
+          }
+        }
+      }
+    }) +
+    line({ type: "turn_context", payload: { model: "luna" } }) +
+    token(20);
   await writeFile(file, root);
   await writeFile(join(home, "sessions", "rollout-b.jsonl.zst"), zstdCompressSync(child));
   await compare("compressed-subagent");

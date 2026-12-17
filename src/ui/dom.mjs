@@ -1,9 +1,9 @@
-export const $ = id => document.getElementById(id);
+export const $ = (id) => document.getElementById(id);
 export const names = ["Input", "Cached", "Output", "Reasoning"];
 export const colors = ["#60A5FA", "#A78BFA", "#34D399", "#FBBF24"];
 export const keys = ["input", "cached", "output", "reasoning"];
-export const pct = n => n.toFixed(1) + "%";
-export const sum = a => a.reduce((x,y) => x+y, 0);
+export const pct = (n) => n.toFixed(1) + "%";
+export const sum = (a) => a.reduce((x, y) => x + y, 0);
 
 export function el(tag, txt) {
   const e = document.createElement(tag);
@@ -38,12 +38,14 @@ export function beginTooltipRender() {
   hideTooltip();
 }
 
-export function endTooltipRender() { restoreKey = null; }
+export function endTooltipRender() {
+  restoreKey = null;
+}
 
-document.addEventListener("click", event => {
+document.addEventListener("click", (event) => {
   if (pinned && !activeTooltipAnchor?.contains(event.target)) hideTooltip();
 });
-document.addEventListener("keydown", event => {
+document.addEventListener("keydown", (event) => {
   if (event.key === "Escape") hideTooltip();
 });
 
@@ -96,7 +98,7 @@ export function bindTooltip(anchor, content, description, key = null) {
     if (!pinned && activeTooltipAnchor === anchor) hideTooltip();
   }
   anchor.addEventListener("mouseenter", show);
-  anchor.addEventListener("mousemove", event => {
+  anchor.addEventListener("mousemove", (event) => {
     if (!pinned) show(event);
   });
   anchor.addEventListener("focus", () => show());
@@ -117,7 +119,7 @@ export function bindTooltip(anchor, content, description, key = null) {
   }
   if (key !== null) anchor.addEventListener("click", toggle);
 
-  anchor.addEventListener("keydown", event => {
+  anchor.addEventListener("keydown", (event) => {
     if (event.key === "Escape") hideTooltip();
     if (key !== null && (event.key === "Enter" || event.key === " ")) {
       event.preventDefault();

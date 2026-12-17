@@ -4,7 +4,7 @@ export function restorePreference(id, key = id) {
   const control = $(id);
   try {
     const saved = localStorage.getItem("codex-usage." + key);
-    if ([...control.options].some(option => option.value === saved)) control.value = saved;
+    if ([...control.options].some((option) => option.value === saved)) control.value = saved;
   } catch {}
 }
 

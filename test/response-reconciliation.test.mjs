@@ -8,8 +8,11 @@ const event = (timestamp, model) => ({ sessionId: "a", timestamp, tokens, model 
 test("unique response enriches legacy without changing totals or timestamp", () => {
   const legacy = [event(6000, "old")];
   const result = reconcileResponses({
-    legacy, responses: [{ id: "r", event: event(1000, "new") }],
-    conflicts: new Set(), hasLegacy: true, gaps: 0
+    legacy,
+    responses: [{ id: "r", event: event(1000, "new") }],
+    conflicts: new Set(),
+    hasLegacy: true,
+    gaps: 0
   });
   assert.deepEqual(result, { selected: [event(6000, "new")], gaps: 0 });
   assert.equal(legacy[0].model, "old");
@@ -18,16 +21,30 @@ test("unique response enriches legacy without changing totals or timestamp", () 
 test("ambiguous response attribution preserves totals and reports gaps", () => {
   const result = reconcileResponses({
     legacy: [event(6000, "old")],
-    responses: [{ id: "a", event: event(2000, "one") }, { id: "b", event: event(3000, "two") }],
-    conflicts: new Set(), hasLegacy: true, gaps: 0
+    responses: [
+      { id: "a", event: event(2000, "one") },
+      { id: "b", event: event(3000, "two") }
+    ],
+    conflicts: new Set(),
+    hasLegacy: true,
+    gaps: 0
   });
   assert.deepEqual(result, { selected: [event(6000, undefined)], gaps: 3 });
 });
 
 test("response-only mode excludes conflicting IDs", () => {
   const valid = event(1000, "new");
-  assert.deepEqual(reconcileResponses({
-    legacy: [], responses: [{ id: "a", event: valid }, { id: "b", event: event(2000, "bad") }],
-    conflicts: new Set(["b"]), hasLegacy: false, gaps: 1
-  }), { selected: [valid], gaps: 1 });
+  assert.deepEqual(
+    reconcileResponses({
+      legacy: [],
+      responses: [
+        { id: "a", event: valid },
+        { id: "b", event: event(2000, "bad") }
+      ],
+      conflicts: new Set(["b"]),
+      hasLegacy: false,
+      gaps: 1
+    }),
+    { selected: [valid], gaps: 1 }
+  );
 });

@@ -50,14 +50,18 @@ export function createSessionIndex(sessions: readonly SessionMetadata[], edges: 
       if (next === undefined || seen.has(next)) continue;
       seen.add(next);
       const project = byId.get(next)?.projectId;
-      if (project) { projects.add(project); continue; }
+      if (project) {
+        projects.add(project);
+        continue;
+      }
       for (const parent of parents.get(next) ?? []) pending.push(parent);
     }
     return projects.size === 1 ? projects.values().next().value : undefined;
   }
   function select(scope: Scope, activeId: string): ScopeSelection {
     if (scope === "Global") return { ids: descendants(byId.keys()), available: true };
-    if (scope === "Session") return { ids: descendants([activeId]), available: byId.has(activeId) || children.has(activeId) };
+    if (scope === "Session")
+      return { ids: descendants([activeId]), available: byId.has(activeId) || children.has(activeId) };
     const project = projectOf(activeId);
     if (!project) return { ids: new Set(), available: false };
     const ids = new Set<string>();

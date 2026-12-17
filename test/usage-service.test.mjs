@@ -7,15 +7,26 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
   const snapshot = { marker: "snapshot" };
   const models = [{ name: "model" }];
   const collector = {
-    async collect() { calls.push("collect"); return snapshot; },
-    async fullReload() { calls.push("reload"); return snapshot; },
-    diagnostics() { return { scans: 1 }; }
+    async collect() {
+      calls.push("collect");
+      return snapshot;
+    },
+    async fullReload() {
+      calls.push("reload");
+      return snapshot;
+    },
+    diagnostics() {
+      return { scans: 1 };
+    }
   };
   const service = createUsageService({
     async loadPipeline() {
       calls.push("load");
       return {
-        createIncrementalCollector() { calls.push("create"); return collector; },
+        createIncrementalCollector() {
+          calls.push("create");
+          return collector;
+        },
         queryUsage(value, filters) {
           assert.equal(value, snapshot);
           calls.push(["query", filters]);
@@ -29,7 +40,9 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
         calls.push(["warnings", filters]);
         return ["model"];
       },
-      diagnostics() { return { status: "available" }; }
+      diagnostics() {
+        return { status: "available" };
+      }
     }
   });
 
@@ -44,8 +57,8 @@ test("service lazily creates and reuses collector, routes reload and exposes dia
     assert.deepEqual(calls.slice(0, 4), ["load", "create", "collect", ["query", { ...args, activeId: "thread" }]]);
 
     const second = await service.read({ ...args, fullReload: true }, "thread");
-    assert.equal(calls.filter(c => c === "create").length, 1);
-    assert.equal(calls.filter(c => c === "reload").length, 1);
+    assert.equal(calls.filter((c) => c === "create").length, 1);
+    assert.equal(calls.filter((c) => c === "reload").length, 1);
     assert.equal(second.debug.scans, 1);
     assert.equal(second.debug.modelAwareness.status, "available");
     assert.equal(second.debug.lifecycle.collectorGeneration, 1);
@@ -69,7 +82,11 @@ test("unavailable result skips model lookup and collection failure propagates", 
         queryUsage: () => ({ available: false })
       };
     },
-    awareness: { warnings() { assert.fail("unexpected model lookup"); } }
+    awareness: {
+      warnings() {
+        assert.fail("unexpected model lookup");
+      }
+    }
   });
   try {
     const args = { scope: "Global", period: "All time" };

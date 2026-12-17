@@ -5,11 +5,14 @@ import { restorePreference, savePreference } from "./preferences.mjs";
 import { createPolling } from "./polling.mjs";
 import { createUsageState } from "./usage-state.mjs";
 
-let executionActive=false;
-const executionView=createExecutionView(()=>refresh(),setExecutionStatus);
-function setExecutionStatus(message,kind="ready"){
-  $("executionStatus").textContent=message;
-  if(executionActive){$("status").textContent=message;$("status").dataset.state=kind;}
+let executionActive = false;
+const executionView = createExecutionView(() => refresh(), setExecutionStatus);
+function setExecutionStatus(message, kind = "ready") {
+  $("executionStatus").textContent = message;
+  if (executionActive) {
+    $("status").textContent = message;
+    $("status").dataset.state = kind;
+  }
 }
 let debug = false;
 let forceReload = false;
@@ -44,7 +47,7 @@ function applyState(state) {
 
 const polling = createPolling({
   snapshot() {
-    if(executionActive)return executionView.snapshot();
+    if (executionActive) return executionView.snapshot();
     const args = {
       scope: $("scope").value,
       period: $("period").value,
@@ -56,18 +59,34 @@ const polling = createPolling({
     return args;
   },
   send({ id, filterRevision, ...args }) {
-    if(args.execution){setExecutionStatus(args.kind==="agents"?"Loading…":"Refreshing…","loading");window.parent.postMessage({jsonrpc:"2.0",id,method:"tools/call",params:{name:"execution_"+args.kind,arguments:args.args}},"*");return;}
+    if (args.execution) {
+      setExecutionStatus(args.kind === "agents" ? "Loading…" : "Refreshing…", "loading");
+      window.parent.postMessage(
+        { jsonrpc: "2.0", id, method: "tools/call", params: { name: "execution_" + args.kind, arguments: args.args } },
+        "*"
+      );
+      return;
+    }
     applyState(usageState.start());
-    window.parent.postMessage({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "usage_stats", arguments: args } }, "*");
+    window.parent.postMessage(
+      { jsonrpc: "2.0", id, method: "tools/call", params: { name: "usage_stats", arguments: args } },
+      "*"
+    );
   },
   onTimeout(request) {
-    if(Boolean(request?.execution)!==executionActive)return;
-    if(executionActive){setExecutionStatus("Request timed out","error");return;}
+    if (Boolean(request?.execution) !== executionActive) return;
+    if (executionActive) {
+      setExecutionStatus("Request timed out", "error");
+      return;
+    }
     applyState(usageState.fail("Request timed out · reopen panel if needed"));
   },
   onResult(request, message) {
-    if(request.execution){if(executionActive)executionView.receive(request,message);return;}
-    if(executionActive)return;
+    if (request.execution) {
+      if (executionActive) executionView.receive(request, message);
+      return;
+    }
+    if (executionActive) return;
     if (debug && message.result?.structuredContent?.debug) {
       lastDebug = message.result.structuredContent.debug;
       console.log("[Codex Usage]", lastDebug);
@@ -76,18 +95,25 @@ const polling = createPolling({
   }
 });
 
-function switchView(active){
-  if(executionActive===active)return;
-  executionActive=active;
-  $("usageView").hidden=active;$("executionView").hidden=!active;
-  $("usageTab").setAttribute("aria-pressed",String(!active));$("executionTab").setAttribute("aria-pressed",String(active));
+function switchView(active) {
+  if (executionActive === active) return;
+  executionActive = active;
+  $("usageView").hidden = active;
+  $("executionView").hidden = !active;
+  $("usageTab").setAttribute("aria-pressed", String(!active));
+  $("executionTab").setAttribute("aria-pressed", String(active));
   filterRevision++;
-  if(active){executionView.activate();setExecutionStatus("Loading…","loading");}
-  else {executionView.deactivate();applyState(usageState.start());}
+  if (active) {
+    executionView.activate();
+    setExecutionStatus("Loading…", "loading");
+  } else {
+    executionView.deactivate();
+    applyState(usageState.start());
+  }
   refresh();
 }
-$("usageTab").onclick=()=>switchView(false);
-$("executionTab").onclick=()=>switchView(true);
+$("usageTab").onclick = () => switchView(false);
+$("executionTab").onclick = () => switchView(true);
 
 function refresh() {
   polling.refresh();
@@ -95,10 +121,22 @@ function refresh() {
 
 window.codexUsage = Object.freeze({
   debug: Object.freeze({
-    enable() { debug = true; refresh(); },
-    disable() { debug = false; lastDebug = null; },
-    stats() { return lastDebug ? JSON.parse(JSON.stringify(lastDebug)) : null; },
-    fullReload() { debug = true; forceReload = true; refresh(); }
+    enable() {
+      debug = true;
+      refresh();
+    },
+    disable() {
+      debug = false;
+      lastDebug = null;
+    },
+    stats() {
+      return lastDebug ? JSON.parse(JSON.stringify(lastDebug)) : null;
+    },
+    fullReload() {
+      debug = true;
+      forceReload = true;
+      refresh();
+    }
   })
 });
 
@@ -120,7 +158,7 @@ $("scope").onchange = $("period").onchange = () => {
 
 clear();
 
-window.addEventListener("message", event => {
+window.addEventListener("message", (event) => {
   if (event.source !== window.parent || event.data?.jsonrpc !== "2.0") return;
   const message = event.data;
 
@@ -161,13 +199,16 @@ window.addEventListener("pageshow", () => {
   polling.resume();
 });
 
-window.parent.postMessage({
-  jsonrpc: "2.0",
-  id: 1,
-  method: "ui/initialize",
-  params: {
-    protocolVersion: "2026-01-26",
-    appInfo: { name: "Codex Usage", version: $("version").dataset.version },
-    appCapabilities: {}
-  }
-}, "*");
+window.parent.postMessage(
+  {
+    jsonrpc: "2.0",
+    id: 1,
+    method: "ui/initialize",
+    params: {
+      protocolVersion: "2026-01-26",
+      appInfo: { name: "Codex Usage", version: $("version").dataset.version },
+      appCapabilities: {}
+    }
+  },
+  "*"
+);

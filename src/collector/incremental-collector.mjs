@@ -8,7 +8,7 @@ import { createTokenParser, parseResponseUsage } from "../../dist/src/core/token
 const SIGNATURE_SAMPLE_BYTES = 4096;
 const MAX_READ_ATTEMPTS = 2;
 
-const fileIdentity = stat => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(":");
+const fileIdentity = (stat) => [stat.dev, stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(":");
 
 // Cache is process-local, scoped to one home, and replaced on every discovery.
 export function createIncrementalCollector(home, { read = readSession } = {}) {
@@ -28,7 +28,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
   }
 
   async function readBoundarySignature(file, offset) {
-    if (await realpath(file.path) !== file.path) throw new Error("Unsafe session file");
+    if ((await realpath(file.path)) !== file.path) throw new Error("Unsafe session file");
     const handle = await open(file.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
 
     try {
@@ -52,8 +52,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
   }
 
   function canAppend(previous, stat) {
-    return previous?.checkpoint && stat.dev === previous.dev &&
-      stat.ino === previous.ino && stat.size > previous.size;
+    return previous?.checkpoint && stat.dev === previous.dev && stat.ino === previous.ino && stat.size > previous.size;
   }
 
   async function readStableSession(file, next) {
@@ -61,7 +60,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
 
     for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
       const stat = await lstat(file.path);
-      if (!stat.isFile() || await realpath(file.path) !== file.path) throw new Error("Unsafe session file");
+      if (!stat.isFile() || (await realpath(file.path)) !== file.path) throw new Error("Unsafe session file");
       const key = fileIdentity(stat);
 
       if (attempt === 0 && previous?.key === key) {
@@ -74,8 +73,12 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
       let checkpoint = plain ? {} : undefined;
 
       try {
-        if (attempt === 0 && plain && canAppend(previous, stat) &&
-            await readBoundarySignature(file, previous.checkpoint.offset) === previous.signature) {
+        if (
+          attempt === 0 &&
+          plain &&
+          canAppend(previous, stat) &&
+          (await readBoundarySignature(file, previous.checkpoint.offset)) === previous.signature
+        ) {
           checkpoint = previous.checkpoint;
           metrics.appendReads++;
         } else {
@@ -84,8 +87,16 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
 
         const events = [];
         const result = {
-          ...await read(file, createTokenParser, event => events.push(event), parseResponseUsage,
-            checkpoint, bytes => { metrics.bytesRead += bytes; }),
+          ...(await read(
+            file,
+            createTokenParser,
+            (event) => events.push(event),
+            parseResponseUsage,
+            checkpoint,
+            (bytes) => {
+              metrics.bytesRead += bytes;
+            }
+          )),
           events
         };
 
@@ -94,7 +105,13 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
         if (fileIdentity(after) !== key) throw new Error("Session changed during scan");
 
         next.set(file.path, {
-          key, dev: stat.dev, ino: stat.ino, size: stat.size, checkpoint, signature, result
+          key,
+          dev: stat.dev,
+          ino: stat.ino,
+          size: stat.size,
+          checkpoint,
+          signature,
+          result
         });
         return result;
       } catch (error) {
@@ -109,13 +126,13 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
     const started = performance.now();
     const before = { ...metrics };
     const next = new Map();
-    const snapshot = await collectUsage(home, file => readStableSession(file, next));
+    const snapshot = await collectUsage(home, (file) => readStableSession(file, next));
 
     cache = next;
     metrics.scans++;
     lastScan = {
       durationMs: Math.round((performance.now() - started) * 100) / 100,
-      ...Object.fromEntries(Object.keys(metrics).map(key => [key, metrics[key] - before[key]]))
+      ...Object.fromEntries(Object.keys(metrics).map((key) => [key, metrics[key] - before[key]]))
     };
     return snapshot;
   }
@@ -129,7 +146,10 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
       return this.collect();
     },
     collect() {
-      if (!pending) pending = scan().finally(() => { pending = undefined; });
+      if (!pending)
+        pending = scan().finally(() => {
+          pending = undefined;
+        });
       return pending;
     }
   };

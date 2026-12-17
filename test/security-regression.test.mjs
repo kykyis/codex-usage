@@ -19,13 +19,24 @@ test("collector rejects outside paths and symlinked roots; raw messages never en
     const secret = "PRIVATE_CONVERSATION_SENTINEL";
     await writeFile(outside, secret);
     await symlink(outside, join(dir, "rollout-link.jsonl"));
-    await writeFile(join(dir, "rollout-a.jsonl"), [
-      { type: "session_meta", payload: { id: "a", secret } },
-      { type: "response_item", payload: { type: "message", content: secret } }
-    ].map(JSON.stringify).join("\n") + "\n");
+    await writeFile(
+      join(dir, "rollout-a.jsonl"),
+      [
+        { type: "session_meta", payload: { id: "a", secret } },
+        { type: "response_item", payload: { type: "message", content: secret } }
+      ]
+        .map(JSON.stringify)
+        .join("\n") + "\n"
+    );
 
-    await assert.rejects(readSession({ root: dir, path: outside }, createTokenParser, () => {}), /Unsafe/);
-    await assert.rejects(readSession({ root: dir, path: join(dir, "rollout-link.jsonl") }, createTokenParser, () => {}), /Unsafe/);
+    await assert.rejects(
+      readSession({ root: dir, path: outside }, createTokenParser, () => {}),
+      /Unsafe/
+    );
+    await assert.rejects(
+      readSession({ root: dir, path: join(dir, "rollout-link.jsonl") }, createTokenParser, () => {}),
+      /Unsafe/
+    );
     const collector = createIncrementalCollector(home);
     const snapshot = await collector.collect();
     assert.equal(snapshot.sessions.length, 1);
@@ -34,7 +45,9 @@ test("collector rejects outside paths and symlinked roots; raw messages never en
 
     await rm(dir, { recursive: true });
     await symlink(home, dir);
-    await assert.rejects(async () => { for await (const file of discoverSessions(home)) void file; }, /Unsafe/);
+    await assert.rejects(async () => {
+      for await (const file of discoverSessions(home)) void file;
+    }, /Unsafe/);
   } finally {
     await rm(home, { recursive: true, force: true });
   }

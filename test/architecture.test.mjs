@@ -51,7 +51,8 @@ test("production imports respect layer boundaries and have no cycles", () => {
       graph.set(file, edges);
     }
   }
-  const visiting = new Set(), visited = new Set();
+  const visiting = new Set(),
+    visited = new Set();
   function walk(file) {
     assert.ok(graph.has(file), "Missing module: " + file);
     assert.ok(!visiting.has(file), "Dependency cycle: " + file);

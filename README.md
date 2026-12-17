@@ -72,7 +72,6 @@ node scripts/smoke-package.mjs
 
 See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md). Releases are published from matching stable `vX.Y.Z` tags after checks and desktop acceptance.
 
-
 ## Execution view (in development)
 
 Choose **Grouped** (default), **Timeline**, or **By turn**. By turn nests Code Cells and standalone events under observed thread-local turns. Headers show recorded lifecycle status, duration, TTFT and model context window when available. Unresolved ownership stays unassigned; cross-turn cell associations remain navigable references rather than duplicate events. Completed describes the turn terminal record, not success of every operation. Missing duration is unknown; error content is not displayed.

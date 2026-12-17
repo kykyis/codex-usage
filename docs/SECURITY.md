@@ -4,13 +4,13 @@
 
 Codex home is configured internally through CODEX_HOME (default ~/.codex). MCP arguments cannot supply filesystem paths.
 
-| Source | Data used |
-| --- | --- |
-| sessions/ and archived_sessions/ | rollout-*.jsonl and rollout-*.jsonl.zst: timestamps, token counters, session/parent IDs, cwd, roles, model/turn/response IDs, ordinals and context metadata |
-| state_5.sqlite | threads(id, agent_role, cwd); thread_spawn_edges(parent_thread_id, child_thread_id) |
-| state_5.sqlite-wal and -shm | SQLite sidecars may be accessed by the read-only database driver |
-| models_cache.json | fetched_at, models[].slug and visibility |
-| Installed package assets | Package version and generated UI HTML |
+| Source                           | Data used                                                                                                                                                   |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| sessions/ and archived_sessions/ | rollout-_.jsonl and rollout-_.jsonl.zst: timestamps, token counters, session/parent IDs, cwd, roles, model/turn/response IDs, ordinals and context metadata |
+| state_5.sqlite                   | threads(id, agent_role, cwd); thread_spawn_edges(parent_thread_id, child_thread_id)                                                                         |
+| state_5.sqlite-wal and -shm      | SQLite sidecars may be accessed by the read-only database driver                                                                                            |
+| models_cache.json                | fetched_at, models[].slug and visibility                                                                                                                    |
+| Installed package assets         | Package version and generated UI HTML                                                                                                                       |
 
 No direct credential or auth.json reads, source-file writes, runtime subprocesses, external network requests, telemetry, CDN assets or persistent conversation cache. Raw JSONL lines and model catalog contents pass transiently through parsing; normalized usage and metadata are retained in memory. Execution additionally retains selected saved event bodies in its idle-evicted process-local snapshot. UI preferences use localStorage.
 

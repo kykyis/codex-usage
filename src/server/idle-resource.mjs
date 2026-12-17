@@ -1,11 +1,14 @@
 const DEFAULT_IDLE_TIMEOUT_MS = 300000;
 
 // Process-local lazy resource ownership. Idle time starts after the last operation.
-export function createIdleResource(factory, {
-  idleMs = DEFAULT_IDLE_TIMEOUT_MS, clock = globalThis, now = Date.now
-} = {}) {
+export function createIdleResource(
+  factory,
+  { idleMs = DEFAULT_IDLE_TIMEOUT_MS, clock = globalThis, now = Date.now } = {}
+) {
   let resource, timer, lastCompletion;
-  let active = 0, generation = 0, evictions = 0;
+  let active = 0,
+    generation = 0,
+    evictions = 0;
 
   function cancel() {
     if (timer !== undefined) clock.clearTimeout(timer);

@@ -22,17 +22,26 @@ test("actual MCP entrypoint preserves wire contract and rejects invalid requests
     request(13, "tools/call", { name: "usage_probe", arguments: {} }),
     { jsonrpc: "2.0", method: "notifications/initialized" }
   ];
-  const result = spawnSync(process.execPath, [fileURLToPath(new URL("../src/server/live-preview.mjs", import.meta.url))], {
-    cwd: tmpdir(), encoding: "utf8", timeout: 10000,
-    input: requests.map(JSON.stringify).join("\n") + "\n"
-  });
+  const result = spawnSync(
+    process.execPath,
+    [fileURLToPath(new URL("../src/server/live-preview.mjs", import.meta.url))],
+    {
+      cwd: tmpdir(),
+      encoding: "utf8",
+      timeout: 10000,
+      input: requests.map(JSON.stringify).join("\n") + "\n"
+    }
+  );
   assert.equal(result.status, 0, result.stderr);
   const replies = result.stdout.trim().split("\n").map(JSON.parse);
   assert.equal(replies.length, 13);
-  const reply = id => replies.find(r => r.id === id);
+  const reply = (id) => replies.find((r) => r.id === id);
   assert.equal(reply(1).result.protocolVersion, "2025-11-25");
-  assert.deepEqual(reply(2).result.tools.map(t => t.name), ["usage_probe", "usage_stats", "execution_agents", "execution_events", "execution_detail"]);
-  assert.ok(reply(2).result.tools.every(t => t._meta.ui.visibility.includes("app")));
+  assert.deepEqual(
+    reply(2).result.tools.map((t) => t.name),
+    ["usage_probe", "usage_stats", "execution_agents", "execution_events", "execution_detail"]
+  );
+  assert.ok(reply(2).result.tools.every((t) => t._meta.ui.visibility.includes("app")));
   assert.equal(reply(3).result.resources[0].uri, "ui://codex-usage/probe");
   assert.equal(reply(4).error.code, -32602);
   assert.equal(reply(5).error.code, -32602);

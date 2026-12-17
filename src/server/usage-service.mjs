@@ -3,8 +3,8 @@ import { createModelAwareness } from "./model-awareness.mjs";
 
 export function createUsageService({
   loadPipeline = async () => ({
-    ...await import("../collector/incremental-collector.mjs"),
-    ...await import("./usage-query.mjs")
+    ...(await import("../collector/incremental-collector.mjs")),
+    ...(await import("./usage-query.mjs"))
   }),
   awareness = createModelAwareness()
 } = {}) {
@@ -17,7 +17,7 @@ export function createUsageService({
       const { createIncrementalCollector, queryUsage } = await loadPipeline();
       lifecycle ??= createIdleResource(createIncrementalCollector);
 
-      const data = await lifecycle.use(async collector => {
+      const data = await lifecycle.use(async (collector) => {
         const snapshot = await (args.fullReload ? collector.fullReload() : collector.collect());
         const result = queryUsage(snapshot, { ...args, activeId });
 

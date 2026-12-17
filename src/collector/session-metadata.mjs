@@ -1,9 +1,9 @@
 // Provisional JSONL schema adapter. Unknown source variants stay unknown.
-const nonempty = value => typeof value === "string" && value.trim() !== "" ? value : undefined;
+const nonempty = (value) => (typeof value === "string" && value.trim() !== "" ? value : undefined);
 export function extractSessionMetadata(payload) {
   const id = nonempty(payload?.id);
   if (!id) return null;
-  const metadata = {id};
+  const metadata = { id };
   const cwd = nonempty(payload.cwd);
   if (cwd) metadata.cwd = cwd;
   const spawn = payload.source?.subagent?.thread_spawn;
@@ -12,7 +12,7 @@ export function extractSessionMetadata(payload) {
   if (parentId && parentId !== id) metadata.parentId = parentId;
   if (payload.source?.subagent != null || metadata.parentId) metadata.isSubagent = true;
   if (role) metadata.role = role;
-  else if (!parentId && ["cli","vscode","appServer"].includes(payload.source)) metadata.role = "Main agent";
+  else if (!parentId && ["cli", "vscode", "appServer"].includes(payload.source)) metadata.role = "Main agent";
   return metadata;
 }
 
@@ -31,41 +31,62 @@ export function reconcileSessions(streams) {
     groups.set(stream.metadata.id, group);
   }
 
-  const sessions = [], edges = [], events = [], contexts = new Map();
-  let conflicts = 0, gaps = missing;
-  const same = (a,b) => a.timestamp === b.timestamp &&
-    ["input","cached","output","reasoning","total"].every(k => a.tokens[k] === b.tokens[k]);
+  const sessions = [],
+    edges = [],
+    events = [],
+    contexts = new Map();
+  let conflicts = 0,
+    gaps = missing;
+  const same = (a, b) =>
+    a.timestamp === b.timestamp &&
+    ["input", "cached", "output", "reasoning", "total"].every((k) => a.tokens[k] === b.tokens[k]);
   for (const group of groups.values()) {
-    group.sort((a,b)=>b.events.length-a.events.length || a.gaps-b.gaps);
+    group.sort((a, b) => b.events.length - a.events.length || a.gaps - b.gaps);
     const chosen = group[0];
-    const compatible = group.every(s =>
-      ["cwd","parentId","role"].every(k=>!s.metadata[k] || !chosen.metadata[k] || s.metadata[k]===chosen.metadata[k]) &&
-      s.events.every((e,i)=>same(e,chosen.events[i])));
+    const compatible = group.every(
+      (s) =>
+        ["cwd", "parentId", "role"].every(
+          (k) => !s.metadata[k] || !chosen.metadata[k] || s.metadata[k] === chosen.metadata[k]
+        ) && s.events.every((e, i) => same(e, chosen.events[i]))
+    );
     // Also reject conflicting values when the chosen stream lacks metadata.
-    if (!compatible || ["cwd","parentId","role"].some(k=>new Set(group.map(s=>s.metadata[k]).filter(Boolean)).size>1)) {
+    if (
+      !compatible ||
+      ["cwd", "parentId", "role"].some((k) => new Set(group.map((s) => s.metadata[k]).filter(Boolean)).size > 1)
+    ) {
       conflicts++;
       continue;
     }
 
-    const meta = {...chosen.metadata};
+    const meta = { ...chosen.metadata };
     for (const s of group) {
       for (const k of ["cwd", "parentId", "role"]) {
         if (!meta[k] && s.metadata[k]) meta[k] = s.metadata[k];
       }
     }
 
-    sessions.push({id:meta.id,...(meta.cwd&&!meta.parentId?{projectId:meta.cwd}:{}),...(meta.role?{role:meta.role}:{}),...(group.some(s=>s.metadata.isSubagent)?{isSubagent:true}:{})});
-    if (meta.parentId) edges.push({parentId:meta.parentId,childId:meta.id});
+    sessions.push({
+      id: meta.id,
+      ...(meta.cwd && !meta.parentId ? { projectId: meta.cwd } : {}),
+      ...(meta.role ? { role: meta.role } : {}),
+      ...(group.some((s) => s.metadata.isSubagent) ? { isSubagent: true } : {})
+    });
+    if (meta.parentId) edges.push({ parentId: meta.parentId, childId: meta.id });
 
-    for (const [i,event] of chosen.events.entries()) {
-      const models=new Set(group.map(s=>s.events[i]?.model).filter(Boolean));
-      if (models.size>1) gaps++;
-      events.push({...event,model:models.size===1?[...models][0]:undefined,...(meta.role?{role:meta.role}:{})});
+    for (const [i, event] of chosen.events.entries()) {
+      const models = new Set(group.map((s) => s.events[i]?.model).filter(Boolean));
+      if (models.size > 1) gaps++;
+      events.push({
+        ...event,
+        model: models.size === 1 ? [...models][0] : undefined,
+        ...(meta.role ? { role: meta.role } : {})
+      });
     }
     // A longer copy may invalidate an older context after compaction.
-    const latest=group.filter(s=>s.events.length===chosen.events.length);
-    if (chosen.context && latest.every(s=>JSON.stringify(s.context)===JSON.stringify(chosen.context))) contexts.set(meta.id,chosen.context);
+    const latest = group.filter((s) => s.events.length === chosen.events.length);
+    if (chosen.context && latest.every((s) => JSON.stringify(s.context) === JSON.stringify(chosen.context)))
+      contexts.set(meta.id, chosen.context);
     gaps += chosen.gaps;
   }
-  return {sessions,edges,events,contexts,coverage:{missing,conflicts,gaps,complete:false}};
+  return { sessions, edges, events, contexts, coverage: { missing, conflicts, gaps, complete: false } };
 }
