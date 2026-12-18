@@ -41,17 +41,7 @@ export async function readExecutionSession(
       }
 
       if (record?.type === "session_meta") {
-        const next = extractSessionMetadata(record.payload);
-
-        if (!next || (metadata && metadata.id !== next.id)) {
-          throw new Error("Conflicting session metadata");
-        }
-
-        metadata = next;
-
-        if (metadata.id !== expectedThreadId) {
-          throw new Error("Unexpected session identity");
-        }
+        metadata = validateMetadata(record.payload, metadata, expectedThreadId);
 
         return;
       }
@@ -99,4 +89,18 @@ export async function readExecutionSession(
     ordinal,
     decodedBytes
   };
+}
+
+function validateMetadata(payload, previous, expectedThreadId) {
+  const next = extractSessionMetadata(payload);
+
+  if (!next || (previous && previous.id !== next.id)) {
+    throw new Error("Conflicting session metadata");
+  }
+
+  if (next.id !== expectedThreadId) {
+    throw new Error("Unexpected session identity");
+  }
+
+  return next;
 }
