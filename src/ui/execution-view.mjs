@@ -547,6 +547,24 @@ export function createExecutionView(
     return;
   }
 
+  function receiveEvents(req, data) {
+    if (!req.args.parentId && !req.args.targetId) {
+      observedSessions = data.observedSessions ?? [];
+      terminalOmitted = data.terminalOmitted ?? null;
+      terminalPollingUnavailable = data.terminalPollingUnavailable ?? null;
+    }
+
+    if (req.args.targetId) {
+      return receiveTarget(req, data);
+    }
+
+    if (req.args.parentId) {
+      return receiveChildPage(req, data);
+    }
+
+    return receiveRootPage(req, data);
+  }
+
   function receiveAgents(data) {
     const select = $("executionAgent");
 
@@ -592,23 +610,26 @@ export function createExecutionView(
   }
 
   function rejectStalledCursor(req, data) {
-  if (
-    req.kind === "events" &&
-    req.args.before != null &&
-    data.nextBefore != null &&
-    data.nextBefore >= req.args.before
-  ) {
+    if (
+      req.kind !== "events" ||
+      req.args.before == null ||
+      data.nextBefore == null ||
+      !(data.nextBefore >= req.args.before)
+    ) {
+      return false;
+    }
+
     if (req.locateTarget === jumpTarget) {
       jumpTarget = undefined;
     }
-     setStatus("History cursor did not advance", "error");
-     if (request || queue.length) {
+
+    setStatus("History cursor did not advance", "error");
+
+    if (request || queue.length) {
       refresh();
     }
-     return true;
-  }
 
-    return false;
+    return true;
   }
 
   return {
@@ -667,21 +688,7 @@ export function createExecutionView(
       }
 
       if (req.kind === "events") {
-        if (!req.args.parentId && !req.args.targetId) {
-          observedSessions = data.observedSessions ?? [];
-          terminalOmitted = data.terminalOmitted ?? null;
-          terminalPollingUnavailable = data.terminalPollingUnavailable ?? null;
-        }
-
-        if (req.args.targetId) {
-          return receiveTarget(req, data);
-        }
-
-        if (req.args.parentId) {
-          return receiveChildPage(req, data);
-        }
-
-        return receiveRootPage(req, data);
+        return receiveEvents(req, data);
       }
 
       return receiveDetail(req, data);
