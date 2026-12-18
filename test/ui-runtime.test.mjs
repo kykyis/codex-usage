@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync, realpathSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -36,13 +36,16 @@ function fixture() {
         if (this.parentNode) {
           const siblings = this.parentNode.children;
 
-          siblings.splice(siblings.indexOf(this), 1);
+          const index = siblings.indexOf(this);
+
+          assert.ok(index >= 0, "Node must belong to its parent");
+          siblings.splice(index, 1);
           this.parentNode = null;
         }
       },
       append(...children) {
         for (const child of children) {
-          this.insertBefore(child, null);
+          this.insertBefore(typeof child === "string" ? { ...element(), textContent: child } : child, null);
         }
       },
       insertBefore(child, anchor) {
@@ -263,7 +266,7 @@ test("embedded UI handles host error and retains previous data on refresh failur
 });
 
 test("production MCP response renders in the generated UI", () => {
-  const home = mkdtempSync(join(tmpdir(), "usage-ui-e2e-"));
+  const home = mkdtempSync(join(realpathSync(tmpdir()), "usage-ui-e2e-"));
 
   try {
     mkdirSync(join(home, "sessions"));
