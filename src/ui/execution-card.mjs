@@ -1,33 +1,6 @@
 import { eventIcon, eventTitle, duration } from "./execution-format.mjs";
 
-export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJump) {
-  const empty =
-    !scriptLeaf &&
-    !event.group &&
-    event.outputChars === 0 &&
-    event.hasArguments === false &&
-    !event.processNotes?.length &&
-    !event.lateCompletion &&
-    !event.relation &&
-    !(event.kind === "shell" && event.processId != null);
-  const row = document.createElement(empty ? "div" : "details");
-
-  if (scriptLeaf) {
-    row.dataset.scriptId = event.id;
-  } else {
-    row.dataset.eventId = event.id;
-  }
-
-  if (empty) {
-    row.className = "execution-empty";
-  }
-
-  const summary = document.createElement(empty ? "div" : "summary");
-
-  summary.className = "execution-card-grid";
-  const references = document.createElement("span");
-
-  references.className = "execution-card-references";
+function createHeading(event, scriptLeaf) {
   const heading = document.createElement("span");
 
   heading.className = "execution-heading";
@@ -71,19 +44,10 @@ export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJ
       : "Time unknown";
   heading.append(timestamp);
 
-  if (event.cellReference) {
-    const jump = document.createElement("button");
+  return heading;
+}
 
-    jump.type = "button";
-    jump.textContent = "↗ Code cell";
-    jump.onclick = (e) => {
-      e?.preventDefault?.();
-      e?.stopPropagation?.();
-      onCellJump(event.cellReference);
-    };
-    references.append(jump);
-  }
-
+function createMetadata(event) {
   const meta = document.createElement("span");
 
   meta.className = "execution-meta";
@@ -108,14 +72,10 @@ export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJ
     meta.append(attribute);
   }
 
-  if (["unlinked", "ambiguous"].includes(event.relation)) {
-    heading.className += " execution-unlinked";
-  }
+  return meta;
+}
 
-  if (event.status === "failed") {
-    heading.className += " execution-failed";
-  }
-
+function createStatus(event) {
   const status = document.createElement("span");
 
   status.className = "execution-card-status";
@@ -126,6 +86,63 @@ export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJ
     status.dataset.state = state;
   }
 
+  return status;
+}
+
+export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJump) {
+  const empty =
+    !scriptLeaf &&
+    !event.group &&
+    event.outputChars === 0 &&
+    event.hasArguments === false &&
+    !event.processNotes?.length &&
+    !event.lateCompletion &&
+    !event.relation &&
+    !(event.kind === "shell" && event.processId != null);
+  const row = document.createElement(empty ? "div" : "details");
+
+  if (scriptLeaf) {
+    row.dataset.scriptId = event.id;
+  } else {
+    row.dataset.eventId = event.id;
+  }
+
+  if (empty) {
+    row.className = "execution-empty";
+  }
+
+  const summary = document.createElement(empty ? "div" : "summary");
+
+  summary.className = "execution-card-grid";
+  const references = document.createElement("span");
+
+  references.className = "execution-card-references";
+  const heading = createHeading(event, scriptLeaf);
+
+  if (event.cellReference) {
+    const jump = document.createElement("button");
+
+    jump.type = "button";
+    jump.textContent = "↗ Code cell";
+    jump.onclick = (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      onCellJump(event.cellReference);
+    };
+    references.append(jump);
+  }
+
+  const meta = createMetadata(event);
+
+  if (["unlinked", "ambiguous"].includes(event.relation)) {
+    heading.className += " execution-unlinked";
+  }
+
+  if (event.status === "failed") {
+    heading.className += " execution-failed";
+  }
+
+  const status = createStatus(event);
   const sorting = document.createElement("div");
 
   sorting.className = "execution-container-toolbar";
