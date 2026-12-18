@@ -47,6 +47,49 @@ export function resolveAgentTarget(target, allowed, files, agentPaths) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+async function readCatalogHeader(file, resource) {
+  const info = await stat(file.path);
+  const key = fileSignature(file, info);
+  let entry = resource.headers.get(file.path);
+
+  if (!entry || entry.key !== key) {
+    let header;
+
+    await readSessionLines(
+      file,
+      (line) => {
+        const record = JSON.parse(line);
+
+        if (record.type === "session_meta") {
+          header = record.payload;
+        }
+      },
+      undefined,
+      () => {},
+      { firstLineOnly: true, maxDecodedBytes: 2 * 1024 * 1024 }
+    );
+    const meta = extractSessionMetadata(header);
+
+    entry = {
+      key,
+      meta,
+      label: agentLabel(header, meta),
+      agentPath:
+        nonemptyLabel(header?.agent_path) ?? nonemptyLabel(header?.source?.subagent?.thread_spawn?.agent_path)
+    };
+
+    if (fileSignature(file, await stat(file.path)) !== key) {
+      return undefined;
+    }
+
+    if (meta) {
+      resource.headers.set(file.path, entry);
+    }
+  }
+
+  return entry;
+}
+
 export async function catalog(activeId, resource, { home, discover, state }) {
   const metadata = await state(home);
   const files = new Map();
@@ -76,46 +119,9 @@ export async function catalog(activeId, resource, { home, discover, state }) {
       seen.add(file.path);
 
       try {
-        const info = await stat(file.path);
-        const key = fileSignature(file, info);
-        let entry = resource.headers.get(file.path);
+        const entry = await readCatalogHeader(file, resource);
 
-        if (!entry || entry.key !== key) {
-          let header;
-
-          await readSessionLines(
-            file,
-            (line) => {
-              const record = JSON.parse(line);
-
-              if (record.type === "session_meta") {
-                header = record.payload;
-              }
-            },
-            undefined,
-            () => {},
-            { firstLineOnly: true, maxDecodedBytes: 2 * 1024 * 1024 }
-          );
-          const meta = extractSessionMetadata(header);
-
-          entry = {
-            key,
-            meta,
-            label: agentLabel(header, meta),
-            agentPath:
-              nonemptyLabel(header?.agent_path) ?? nonemptyLabel(header?.source?.subagent?.thread_spawn?.agent_path)
-          };
-
-          if (fileSignature(file, await stat(file.path)) !== key) {
-            continue;
-          }
-
-          if (meta) {
-            resource.headers.set(file.path, entry);
-          }
-        }
-
-        if (entry.meta?.id === id) {
+        if (entry?.meta?.id === id) {
           evidence.push(entry);
         }
       } catch {
@@ -154,6 +160,12 @@ export async function catalog(activeId, resource, { home, discover, state }) {
     }
   }
 
+  const allowed = allowedDescendants(activeId, parents);
+
+  return { files, allowed, metadata, labels, agentPaths };
+}
+
+function allowedDescendants(activeId, parents) {
   const allowed = new Set([activeId]);
   // Follow only explicit descendant edges; no unrelated session access.
   let changed = true;
@@ -169,7 +181,7 @@ export async function catalog(activeId, resource, { home, discover, state }) {
     }
   }
 
-  return { files, allowed, metadata, labels, agentPaths };
+  return allowed;
 }
 
 export function exceedsExecutionReadLimit(file, info) {
