@@ -14,36 +14,12 @@ export function projectTurns(
 ): TurnProjection {
   const index = indexTurns(boundaries);
   const owners = turnOwnership(events, index);
-  const turns = new Map<string, TurnNode>(),
+  const turns = createTurnNodes(index),
     children = new Map<string, ExecutionEvent[]>(),
     parents = new Map<string, string>(),
     cellReferences = new Map<string, string>();
   const byId = new Map(events.map((event) => [event.id, event]));
-  const roots: ExecutionNode[] = [];
-
-  for (const turn of index.values()) {
-    if (turn.conflict) {
-      continue;
-    }
-
-    const id = turnKey(turn.threadId, turn.turnId);
-    const node: TurnNode = {
-      id,
-      kind: "turn",
-      threadId: turn.threadId,
-      turnId: turn.turnId,
-      timestamp: turn.start?.timestamp ?? turn.end?.timestamp ?? null,
-      ordinal: turn.start?.id ?? turn.end?.id,
-      status: turn.status,
-      durationMs: turn.durationMs,
-      durationSource: turn.durationSource,
-      ttftMs: turn.ttftMs,
-      modelContextWindow: turn.modelContextWindow
-    };
-
-    turns.set(id, node);
-    roots.push(node);
-  }
+  const roots: ExecutionNode[] = [...turns.values()];
 
   for (const event of events) {
     const owner = owners.get(event.id);
@@ -84,4 +60,33 @@ export function projectTurns(
 
 function ordinal(node: ExecutionNode): number {
   return Number(node.kind === "turn" ? (node.ordinal ?? node.id) : node.id);
+}
+
+function createTurnNodes(index: ReturnType<typeof indexTurns>): Map<string, TurnNode> {
+  const turns = new Map<string, TurnNode>();
+
+  for (const turn of index.values()) {
+    if (turn.conflict) {
+      continue;
+    }
+
+    const id = turnKey(turn.threadId, turn.turnId);
+    const node: TurnNode = {
+      id,
+      kind: "turn",
+      threadId: turn.threadId,
+      turnId: turn.turnId,
+      timestamp: turn.start?.timestamp ?? turn.end?.timestamp ?? null,
+      ordinal: turn.start?.id ?? turn.end?.id,
+      status: turn.status,
+      durationMs: turn.durationMs,
+      durationSource: turn.durationSource,
+      ttftMs: turn.ttftMs,
+      modelContextWindow: turn.modelContextWindow
+    };
+
+    turns.set(id, node);
+  }
+
+  return turns;
 }
