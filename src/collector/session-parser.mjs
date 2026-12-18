@@ -33,13 +33,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
 
     const payload = record?.payload;
 
-    if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
-      metadata = extractSessionMetadata(payload);
-
-      if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) {
-        boundary = payload.subagent_history_start_ordinal;
-      }
-    }
+    acceptMetadata(record, payload);
 
     // Inherited records are not requests made by this thread.
     if (boundary !== undefined && record.type !== "session_meta") {
@@ -72,6 +66,20 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
       hasLegacy = true;
     }
 
+    acceptLegacy(line);
+  }
+
+  function acceptMetadata(record, payload) {
+    if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
+      metadata = extractSessionMetadata(payload);
+
+      if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) {
+        boundary = payload.subagent_history_start_ordinal;
+      }
+    }
+  }
+
+  function acceptLegacy(line) {
     const result = parse(line);
 
     if (result.kind === "invalid" || result.kind === "discontinuity") {
