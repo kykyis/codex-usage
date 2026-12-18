@@ -115,17 +115,7 @@ function parseCompletedItem(p) {
       output: str(item.aggregated_output)
     };
   } else if (item.type === "FileChange") {
-    event = {
-      ...timing,
-      kind: "file_change",
-      title: "File change",
-      arguments: safeArguments(item.changes),
-      stdoutLength: typeof item.stdout === "string" ? item.stdout.length : null,
-      stderrLength: typeof item.stderr === "string" ? item.stderr.length : null,
-      output: outputText(
-        [item.stdout, item.stderr].filter((x) => typeof x === "string").map((text) => ({ type: "text", text }))
-      )
-    };
+    event = parseFileChange(item, timing);
   } else if (item.type === "Extension" && item.kind === "web.search") {
     event = parseWebItem(item, timing);
   } else if (item.type === "CollabAgentToolCall") {
@@ -145,6 +135,20 @@ function parseCompletedItem(p) {
   }
 
   return event;
+}
+
+function parseFileChange(item, timing) {
+  return {
+    ...timing,
+    kind: "file_change",
+    title: "File change",
+    arguments: safeArguments(item.changes),
+    stdoutLength: typeof item.stdout === "string" ? item.stdout.length : null,
+    stderrLength: typeof item.stderr === "string" ? item.stderr.length : null,
+    output: outputText(
+      [item.stdout, item.stderr].filter((x) => typeof x === "string").map((text) => ({ type: "text", text }))
+    )
+  };
 }
 
 function parseToolCall(p) {
@@ -181,20 +185,24 @@ function parseToolCall(p) {
   };
 
   if (codeModeOperation(event) === "wait") {
-    let waitArgs = raw;
-
-    if (typeof waitArgs === "string") {
-      try {
-        waitArgs = JSON.parse(waitArgs);
-      } catch {
-        waitArgs = null;
-      }
-    }
-
-    event.waitCellId = str(waitArgs?.cell_id);
+    event.waitCellId = parseWaitCellId(raw);
   }
 
   return event;
+}
+
+function parseWaitCellId(raw) {
+  let waitArgs = raw;
+
+  if (typeof waitArgs === "string") {
+    try {
+      waitArgs = JSON.parse(waitArgs);
+    } catch {
+      waitArgs = null;
+    }
+  }
+
+  return str(waitArgs?.cell_id);
 }
 
 function parseWebItem(item, timing) {
