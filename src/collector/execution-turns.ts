@@ -18,7 +18,10 @@ export function parseTurnBoundary(raw: unknown, ordinal: number, threadId: strin
   const record = recordValue(raw);
   const p = recordValue(record?.payload);
 
-  if (record?.type !== "event_msg" || (p?.type !== "task_started" && p?.type !== "task_complete" && p?.type !== "turn_aborted")) {
+  if (
+    record?.type !== "event_msg" ||
+    (p?.type !== "task_started" && p?.type !== "task_complete" && p?.type !== "turn_aborted")
+  ) {
     return null;
   }
 
@@ -32,7 +35,11 @@ export function parseTurnBoundary(raw: unknown, ordinal: number, threadId: strin
     durationMs: duration(p.duration_ms),
     ttftMs: duration(p.time_to_first_token_ms),
     modelContextWindow:
-      typeof p.model_context_window === "number" && Number.isSafeInteger(p.model_context_window) && p.model_context_window > 0 ? p.model_context_window : null,
+      typeof p.model_context_window === "number" &&
+      Number.isSafeInteger(p.model_context_window) &&
+      p.model_context_window > 0
+        ? p.model_context_window
+        : null,
     hasError: p.error != null
   };
 }
@@ -64,7 +71,8 @@ export function turnOwnership(events: readonly ExecutionEvent[], index: Readonly
   const owners = new Map<string, string>(),
     calls = new Map<string, ExecutionEvent | null>(),
     outputs = new Map<string, ExecutionEvent | null>();
-  const unique = (map: Map<string, ExecutionEvent | null>, k: string, event: ExecutionEvent) => map.set(k, map.has(k) ? null : event);
+  const unique = (map: Map<string, ExecutionEvent | null>, k: string, event: ExecutionEvent) =>
+    map.set(k, map.has(k) ? null : event);
 
   for (const event of events) {
     const owner = id(event.turnId);

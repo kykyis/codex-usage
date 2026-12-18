@@ -23,7 +23,11 @@ export function outputText(value: unknown): string | null {
     for (const raw of value as unknown[]) {
       const block = recordValue(raw);
 
-      if (block && (block.type === "text" || block.type === "input_text" || block.type === "output_text") && typeof block.text === "string") {
+      if (
+        block &&
+        (block.type === "text" || block.type === "input_text" || block.type === "output_text") &&
+        typeof block.text === "string"
+      ) {
         texts.push(block.text);
       }
     }
@@ -43,7 +47,7 @@ export function characterCount(text: unknown): number | null {
 
   let count = 0;
 
-  for (const character of text) {
+  for (const _character of text) {
     count++;
   }
 

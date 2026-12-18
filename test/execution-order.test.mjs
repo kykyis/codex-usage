@@ -21,6 +21,9 @@ test("ordering uses supplied ordinal for equal timestamps", () => {
   const first = { id: "turn:first", timestamp, ordinal: "1" };
   const second = { id: "turn:second", timestamp, ordinal: "2" };
 
-  assert.deepEqual(orderExecutionEvents([second, first], (node) => Number(node.ordinal)), [first, second]);
+  assert.deepEqual(
+    orderExecutionEvents([second, first], (node) => Number(node.ordinal)),
+    [first, second]
+  );
   assert.deepEqual(orderExecutionEvents([]), []);
 });

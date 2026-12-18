@@ -8,14 +8,14 @@ Maintain a local-first, dependency-light application with explicit contracts, co
 
 ## Components and contracts
 
-| Component | Responsibility | Intended contract |
-| --- | --- | --- |
-| Storage adapters | Safe discovery, bounded reads, decompression and optional SQLite metadata | Raw records and source metadata |
-| Collector | Normalize records, reconcile duplicates and maintain incremental checkpoints | Session metadata, execution events and normalized read results |
-| Domain / Core | Identity, invariants, lifecycle, attribution and aggregation policies | Domain entities, value objects and pure operations |
-| Application / Server | Authorization, source selection, cache lifecycle, queries and projections | Typed requests and application results |
-| MCP transport | Validate external input, dispatch requests and serialize responses | Version-compatible request and response DTOs |
-| UI | Own view state, navigation, polling and rendering | Validated response DTOs and presentation state |
+| Component            | Responsibility                                                               | Intended contract                                              |
+| -------------------- | ---------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| Storage adapters     | Safe discovery, bounded reads, decompression and optional SQLite metadata    | Raw records and source metadata                                |
+| Collector            | Normalize records, reconcile duplicates and maintain incremental checkpoints | Session metadata, execution events and normalized read results |
+| Domain / Core        | Identity, invariants, lifecycle, attribution and aggregation policies        | Domain entities, value objects and pure operations             |
+| Application / Server | Authorization, source selection, cache lifecycle, queries and projections    | Typed requests and application results                         |
+| MCP transport        | Validate external input, dispatch requests and serialize responses           | Version-compatible request and response DTOs                   |
+| UI                   | Own view state, navigation, polling and rendering                            | Validated response DTOs and presentation state                 |
 
 Data flows from storage through normalization, domain policies and application queries to transport DTOs and UI state. This is not the import direction. Core policies must not depend on filesystem, transport or DOM; UI must not import server or collector internals. Shared contracts must be environment-neutral. The composition root wires concrete dependencies. Existing architecture tests enforce current layer boundaries and cycle freedom; update them deliberately when approved boundaries evolve.
 
@@ -29,14 +29,14 @@ Transport DTOs must expose only intended fields, preserve optional/null semantic
 
 ## Extending the application
 
-| Change | Intended extension path |
-| --- | --- |
-| New record or event kind | Add normalization and a typed event variant; define invariants and redaction; update classification, DTO mapping and presentation only where needed. |
-| New tool/provider | Extend the shared tool catalog and relevant parsing/presentation policy; preserve unknown-tool fallback and technical identity. |
+| Change                   | Intended extension path                                                                                                                                            |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| New record or event kind | Add normalization and a typed event variant; define invariants and redaction; update classification, DTO mapping and presentation only where needed.               |
+| New tool/provider        | Extend the shared tool catalog and relevant parsing/presentation policy; preserve unknown-tool fallback and technical identity.                                    |
 | New execution projection | Implement a projection over normalized history with explicit parent/reference semantics; integrate application query and UI mode without changing storage readers. |
-| New usage metric | Define units and missing-value semantics in Core; extend aggregation, response contract and presentation with reconciliation tests. |
-| New storage format | Add a bounded, safe reader behind the collector boundary; preserve normalized contracts and incremental/reconciliation semantics. |
-| New UI behavior | Extend the owning state/controller or renderer; keep transport and DOM concerns separate from pure policies. |
+| New usage metric         | Define units and missing-value semantics in Core; extend aggregation, response contract and presentation with reconciliation tests.                                |
+| New storage format       | Add a bounded, safe reader behind the collector boundary; preserve normalized contracts and incremental/reconciliation semantics.                                  |
+| New UI behavior          | Extend the owning state/controller or renderer; keep transport and DOM concerns separate from pure policies.                                                       |
 
 Prefer exhaustive dispatch for closed variants. Consider registries or interfaces when independently replaceable implementations or recurring extension needs justify them. Do not add a generic plugin framework, service locator or inheritance hierarchy merely to anticipate hypothetical features.
 

@@ -143,9 +143,16 @@ export function createExecutionView(
       setChildNewest,
       childReorders,
       detailRenderers,
-      renderDetail: (event, row) => renderEventDetail(event, row, {
-        details, renderedDetails, failed, blockPreferences, agents, selectAgent, requestDetail
-      }),
+      renderDetail: (event, row) =>
+        renderEventDetail(event, row, {
+          details,
+          renderedDetails,
+          failed,
+          blockPreferences,
+          agents,
+          selectAgent,
+          requestDetail
+        }),
       expanded,
       childPages,
       loadChildren,

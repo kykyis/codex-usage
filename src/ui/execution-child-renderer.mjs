@@ -16,10 +16,12 @@ export function attachExecutionChildren(
   row.append(sorting);
   function currentNodes() {
     const nodes = Array.from(children.children);
+
     return {
       script: nodes.find((node) => node.dataset?.scriptId),
       byId: new Map(nodes.filter((node) => node.dataset?.eventId).map((node) => [node.dataset.eventId, node])),
-      more: pagination.children[0] ??
+      more:
+        pagination.children[0] ??
         nodes.find((node) => node.textContent === "Load older events" && !node.dataset?.eventId)
     };
   }

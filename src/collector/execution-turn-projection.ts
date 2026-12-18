@@ -7,7 +7,11 @@ import type { ExecutionNode, TurnBoundary, TurnNode, TurnProjection } from "./ex
 const turnKey = (threadId: string, turnId: string) => "turn:" + JSON.stringify([threadId, turnId]);
 
 // Input relations are the existing Code Cell projection, not a new inference.
-export function projectTurns(events: readonly ExecutionEvent[], boundaries: readonly TurnBoundary[], cellRelations: ReadonlyMap<string, { readonly parentId?: string | undefined }>): TurnProjection {
+export function projectTurns(
+  events: readonly ExecutionEvent[],
+  boundaries: readonly TurnBoundary[],
+  cellRelations: ReadonlyMap<string, { readonly parentId?: string | undefined }>
+): TurnProjection {
   const index = indexTurns(boundaries);
   const owners = turnOwnership(events, index);
   const turns = new Map<string, TurnNode>(),

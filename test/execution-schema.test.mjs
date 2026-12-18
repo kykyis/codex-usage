@@ -11,7 +11,18 @@ test("execution request schema accepts supported operations", () => {
 });
 
 test("execution request schema rejects malformed boundary values", () => {
-  for (const args of [null, [], { extra: true }, { limit: 0 }, { limit: 201 }, { before: -1 }, { before: 1.5 }, { view: "other" }, { agentId: "" }, { agentId: "a".repeat(257) }]) {
+  for (const args of [
+    null,
+    [],
+    { extra: true },
+    { limit: 0 },
+    { limit: 201 },
+    { before: -1 },
+    { before: 1.5 },
+    { view: "other" },
+    { agentId: "" },
+    { agentId: "a".repeat(257) }
+  ]) {
     assert.equal(validateExecution(tool("events"), args), false);
   }
 

@@ -51,7 +51,6 @@ function partitionEvents(events, relations) {
     children.get(parent).push(event);
   }
 
-
   return { children, roots };
 }
 
@@ -169,7 +168,6 @@ function resolvePageTarget(projection, targetId, parent) {
 
     targetParent = target === targetId ? undefined : target;
   }
-
 
   return { target, targetParent };
 }

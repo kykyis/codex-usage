@@ -39,4 +39,3 @@ export function linkExecutionCalls(events: readonly ExecutionEvent[]): Execution
     return { ...event, relatedEventId, title };
   });
 }
-

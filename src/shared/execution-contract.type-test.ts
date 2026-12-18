@@ -1,4 +1,10 @@
-import type { ExecutionAgentsArgs, ExecutionDetailArgs, ExecutionEventsArgs, ExecutionRequest, ExecutionView } from "./execution-contract.js";
+import type {
+  ExecutionAgentsArgs,
+  ExecutionDetailArgs,
+  ExecutionEventsArgs,
+  ExecutionRequest,
+  ExecutionView
+} from "./execution-contract.js";
 
 type Assert<T extends true> = T;
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

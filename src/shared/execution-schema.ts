@@ -39,11 +39,7 @@ export const executionSchemas = {
 
 export type ExecutionKind = keyof typeof executionSchemas;
 
-type FieldValue<F> = F extends { readonly enum: readonly (infer V)[] }
-  ? V
-  : F extends IntegerField
-    ? number
-    : string;
+type FieldValue<F> = F extends { readonly enum: readonly (infer V)[] } ? V : F extends IntegerField ? number : string;
 
 type SchemaArgs<S extends { properties: object; required: readonly string[] }> = {
   readonly [K in keyof S["properties"] as K extends S["required"][number] ? K : never]: FieldValue<S["properties"][K]>;
@@ -75,12 +71,20 @@ export const executionTools = kinds.map((kind) => ({
 
 function validField(field: Field, value: unknown): boolean {
   if (field.type === "string") {
-    return typeof value === "string" && value.length > 0 && value.length <= 256 &&
-      (!field.enum || field.enum.includes(value));
+    return (
+      typeof value === "string" &&
+      value.length > 0 &&
+      value.length <= 256 &&
+      (!field.enum || field.enum.includes(value))
+    );
   }
 
-  return typeof value === "number" && Number.isSafeInteger(value) &&
-    value >= field.minimum && value <= (field.maximum ?? Number.MAX_SAFE_INTEGER);
+  return (
+    typeof value === "number" &&
+    Number.isSafeInteger(value) &&
+    value >= field.minimum &&
+    value <= (field.maximum ?? Number.MAX_SAFE_INTEGER)
+  );
 }
 
 export function validateExecution(tool: (typeof executionTools)[number], args: unknown): boolean {
