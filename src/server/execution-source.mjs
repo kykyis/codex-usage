@@ -1,6 +1,26 @@
 import { stat } from "node:fs/promises";
 import { fileSignature, exceedsExecutionReadLimit } from "./execution-catalog.mjs";
 
+function canonicalEvent(event) {
+  return JSON.stringify({
+    ...event,
+    relatedEventId: undefined,
+    title: event.kind === "call_output" ? "Tool call output" : event.title
+  });
+}
+
+function compatibleSources(a, b) {
+  const shorter = a.events.length <= b.events.length ? a : b;
+  const longer = shorter === a ? b : a;
+
+  return !(
+    a.gaps ||
+    b.gaps ||
+    ["parentId", "role", "cwd"].some((k) => a.metadata[k] && b.metadata[k] && a.metadata[k] !== b.metadata[k]) ||
+    !shorter.events.every((event, i) => canonicalEvent(event) === canonicalEvent(longer.events[i]))
+  );
+}
+
 export async function selectExecutionSource(candidates, id, resource, read) {
   let file = candidates[0];
   let reconciled, reconciledSignature;
@@ -33,23 +53,7 @@ export async function selectExecutionSource(candidates, id, resource, read) {
         if (chosen) {
           const a = chosen.result,
             b = current;
-          const shorter = a.events.length <= b.events.length ? a : b;
-          const longer = shorter === a ? b : a;
-          const canonical = (event) =>
-            JSON.stringify({
-              ...event,
-              relatedEventId: undefined,
-              title: event.kind === "call_output" ? "Tool call output" : event.title
-            });
-
-          if (
-            a.gaps ||
-            b.gaps ||
-            ["parentId", "role", "cwd"].some(
-              (k) => a.metadata[k] && b.metadata[k] && a.metadata[k] !== b.metadata[k]
-            ) ||
-            !shorter.events.every((event, i) => canonical(event) === canonical(longer.events[i]))
-          ) {
+          if (!compatibleSources(a, b)) {
             return { available: false, reason: "Conflicting duplicate sources" };
           }
 
