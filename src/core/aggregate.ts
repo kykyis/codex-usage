@@ -25,14 +25,20 @@ function add(target: Counts, source: TokenBreakdown): void {
     throw new RangeError("Inconsistent total");
   }
 }
-export function aggregateUsage(
-  events: Iterable<UsageEvent>,
-  ids: ReadonlySet<string>,
-  start: number,
-  end: number,
-  bucketCount = 24,
-  bucketWidth?: number
-) {
+function group(map: Map<string, Counts>, name: string | undefined, tokens: TokenBreakdown) {
+  const key = name?.trim() || "Unknown";
+  const counts = map.get(key) ?? zero();
+
+  add(counts, tokens);
+  map.set(key, counts);
+}
+function addBucket(map: Map<string, number>, name: string | undefined, total: number) {
+  const key = name?.trim() || "Unknown";
+
+  map.set(key, (map.get(key) ?? 0) + total);
+}
+
+function validateInterval(start: number, end: number, bucketCount: number): void {
   if (
     !Number.isFinite(start) ||
     !Number.isFinite(end) ||
@@ -43,6 +49,17 @@ export function aggregateUsage(
   ) {
     throw new RangeError("Invalid aggregation interval");
   }
+}
+
+export function aggregateUsage(
+  events: Iterable<UsageEvent>,
+  ids: ReadonlySet<string>,
+  start: number,
+  end: number,
+  bucketCount = 24,
+  bucketWidth?: number
+) {
+  validateInterval(start, end, bucketCount);
 
   const total = zero();
   const width = bucketWidth ?? (end - start) / bucketCount;
@@ -62,19 +79,6 @@ export function aggregateUsage(
   }));
   const roles = new Map<string, Counts>();
   const models = new Map<string, Counts>();
-
-  function group(map: Map<string, Counts>, name: string | undefined, tokens: TokenBreakdown) {
-    const key = name?.trim() || "Unknown";
-    const counts = map.get(key) ?? zero();
-
-    add(counts, tokens);
-    map.set(key, counts);
-  }
-  function addBucket(map: Map<string, number>, name: string | undefined, total: number) {
-    const key = name?.trim() || "Unknown";
-
-    map.set(key, (map.get(key) ?? 0) + total);
-  }
 
   for (const event of events) {
     if (!ids.has(event.sessionId)) {
