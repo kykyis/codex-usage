@@ -35,6 +35,16 @@ async function fingerprint(file, offset) {
   }
 }
 
+async function canReusePrefix(snapshot, id, identity, file, info) {
+  return
+    snapshot?.id === id &&
+    snapshot.identity === identity &&
+    !file.path.endsWith(".zst") &&
+    info.size > snapshot.size &&
+    snapshot.fingerprint &&
+    snapshot.fingerprint === (await fingerprint(file, snapshot.offset));
+}
+
 export async function loadExecutionSnapshot(source, id, resource, read) {
   const { file, reconciled, reconciledSignature } = source;
   const info = await stat(file.path);
@@ -48,13 +58,7 @@ export async function loadExecutionSnapshot(source, id, resource, read) {
 
   if (!snapshot || snapshot.id !== id || snapshot.signature !== signature) {
     const identity = JSON.stringify([file.path, info.dev, info.ino]);
-    const append =
-      snapshot?.id === id &&
-      snapshot.identity === identity &&
-      !file.path.endsWith(".zst") &&
-      info.size > snapshot.size &&
-      snapshot.fingerprint &&
-      snapshot.fingerprint === (await fingerprint(file, snapshot.offset));
+    const append = await canReusePrefix(snapshot, id, identity, file, info);
 
     // Avoid retaining arbitrarily large selected histories in the panel process.
     if (exceedsExecutionReadLimit(file, info)) {
@@ -79,13 +83,7 @@ export async function loadExecutionSnapshot(source, id, resource, read) {
 
     const after = await stat(file.path);
 
-    if (
-      after.dev !== info.dev ||
-      after.ino !== info.ino ||
-      after.size !== info.size ||
-      after.mtimeMs !== info.mtimeMs ||
-      after.ctimeMs !== info.ctimeMs
-    ) {
+    if (fileSignature(file, after) !== signature) {
       return { available: false, reason: "Session changed during read" };
     }
 
