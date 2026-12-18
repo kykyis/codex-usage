@@ -23,6 +23,10 @@ npm run verify
 
 Review the autofix diff before committing. Formatting and lint errors must be resolved; complexity, nesting and function-length warnings are diagnostic during the refactor. Report skipped checks and their reasons. CI checks the committed code without modifying it.
 
+## Incremental JavaScript type checking
+
+Run `npm run check:ui` to check the isolated UI pagination and request helpers under the strict TypeScript configuration. This pilot is diagnostic and does not emit files or replace the main `npm run check` command. Expand its scope only after verifying the contracts and diagnostics with the locked compiler version.
+
 ## Releases
 
 Follow [regression checks](REGRESSION.md) and desktop acceptance before publishing. Release versions are supplied by tags; source manifests remain at `0.0.0-local`.
