@@ -1,5 +1,38 @@
 import { diffTokens, tokenize, formatScript } from "./execution-syntax.mjs";
 
+function paintFormattedCode(pre, text, language) {
+  let source = language === "js" ? formatScript(text) : text;
+
+  if (language === "json") {
+    try {
+      source = JSON.stringify(JSON.parse(text), null, 2);
+    } catch {}
+  }
+
+  let line = document.createElement("span");
+
+  line.className = "syntax-line";
+  pre.append(line);
+
+  for (const token of language === "diff" ? diffTokens(source) : tokenize(source)) {
+    const parts = token.text.split("\n");
+
+    for (let i = 0; i < parts.length; i++) {
+      if (i) {
+        line = document.createElement("span");
+        line.className = "syntax-line";
+        pre.append(line);
+      }
+
+      const span = document.createElement("span");
+
+      span.className = token.kind ? "syntax-" + token.kind : "";
+      span.textContent = parts[i];
+      line.append(span);
+    }
+  }
+}
+
 function codeBlock(labelText, text, loaded, language, preferences = {}) {
   const box = document.createElement("div");
 
@@ -19,7 +52,6 @@ function codeBlock(labelText, text, loaded, language, preferences = {}) {
     if ((language === "json" || language === "js" || language === "diff") && text.length <= 32000) {
       const toggle = document.createElement("button");
 
-      toggle.textContent = "Formatted";
       let formatted = preferences.formatted !== false;
 
       toggle.textContent = formatted ? "Formatted" : "Raw";
@@ -32,36 +64,7 @@ function codeBlock(labelText, text, loaded, language, preferences = {}) {
           return;
         }
 
-        let source = language === "js" ? formatScript(text) : text;
-
-        if (language === "json") {
-          try {
-            source = JSON.stringify(JSON.parse(text), null, 2);
-          } catch {}
-        }
-
-        let line = document.createElement("span");
-
-        line.className = "syntax-line";
-        pre.append(line);
-
-        for (const token of language === "diff" ? diffTokens(source) : tokenize(source)) {
-          const parts = token.text.split("\n");
-
-          for (let i = 0; i < parts.length; i++) {
-            if (i) {
-              line = document.createElement("span");
-              line.className = "syntax-line";
-              pre.append(line);
-            }
-
-            const span = document.createElement("span");
-
-            span.className = token.kind ? "syntax-" + token.kind : "";
-            span.textContent = parts[i];
-            line.append(span);
-          }
-        }
+        paintFormattedCode(pre, text, language);
       };
 
       toggle.onclick = () => {
