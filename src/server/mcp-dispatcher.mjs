@@ -60,6 +60,39 @@ function response(text, structuredContent) {
   return { content: [{ type: "text", text }], structuredContent };
 }
 
+async function callTool(params, usage, execution) {
+  const activeId = threadId(params?._meta);
+  const args = params?.arguments;
+
+  const executionTool = execution && executionTools.find((t) => t.name === params?.name);
+
+  if (executionTool) {
+    const request = decodeExecutionRequest(executionTool.name, args);
+
+    if (!request) {
+      throw invalid("Invalid arguments");
+    }
+
+    return response("Local execution", await execution.read(request.kind, request.args, activeId));
+  }
+
+  if (params?.name === statsTool.name) {
+    validateStats(args);
+
+    if (!activeId && args.scope !== "Global") {
+      return response("Usage unavailable", { available: false });
+    }
+
+    return response("Local usage preview", await usage.read(args, activeId));
+  }
+
+  if (params?.name !== tool.name || (args !== undefined && (!object(args) || Object.keys(args).length))) {
+    throw invalid("Invalid tool or arguments");
+  }
+
+  return response("Integration probe ready.", { ok: true, threadId: activeId });
+}
+
 export function createDispatcher({ version, usage, ui, execution }) {
   return async function dispatch(method, params) {
     switch (method) {
@@ -83,38 +116,8 @@ export function createDispatcher({ version, usage, ui, execution }) {
         }
 
         return ui.read();
-      case "tools/call": {
-        const activeId = threadId(params?._meta);
-        const args = params?.arguments;
-
-        const executionTool = execution && executionTools.find((t) => t.name === params?.name);
-
-        if (executionTool) {
-          const request = decodeExecutionRequest(executionTool.name, args);
-
-          if (!request) {
-            throw invalid("Invalid arguments");
-          }
-
-          return response("Local execution", await execution.read(request.kind, request.args, activeId));
-        }
-
-        if (params?.name === statsTool.name) {
-          validateStats(args);
-
-          if (!activeId && args.scope !== "Global") {
-            return response("Usage unavailable", { available: false });
-          }
-
-          return response("Local usage preview", await usage.read(args, activeId));
-        }
-
-        if (params?.name !== tool.name || (args !== undefined && (!object(args) || Object.keys(args).length))) {
-          throw invalid("Invalid tool or arguments");
-        }
-
-        return response("Integration probe ready.", { ok: true, threadId: activeId });
-      }
+      case "tools/call":
+        return callTool(params, usage, execution);
       default:
         throw new ProtocolError(-32601, "Method not found");
     }
