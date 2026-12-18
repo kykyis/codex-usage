@@ -86,19 +86,7 @@ export function reconcileSessions(streams) {
       edges.push({ parentId: meta.parentId, childId: meta.id });
     }
 
-    for (const [i, event] of chosen.events.entries()) {
-      const models = new Set(group.map((s) => s.events[i]?.model).filter(Boolean));
-
-      if (models.size > 1) {
-        gaps++;
-      }
-
-      events.push({
-        ...event,
-        model: models.size === 1 ? [...models][0] : undefined,
-        ...(meta.role ? { role: meta.role } : {})
-      });
-    }
+    gaps += appendReconciledEvents(events, group, chosen, meta);
 
     // A longer copy may invalidate an older context after compaction.
     const latest = group.filter((s) => s.events.length === chosen.events.length);
@@ -111,6 +99,26 @@ export function reconcileSessions(streams) {
   }
 
   return { sessions, edges, events, contexts, coverage: { missing, conflicts, gaps, complete: false } };
+}
+
+function appendReconciledEvents(events, group, chosen, meta) {
+  let gaps = 0;
+
+  for (const [i, event] of chosen.events.entries()) {
+    const models = new Set(group.map((s) => s.events[i]?.model).filter(Boolean));
+
+    if (models.size > 1) {
+      gaps++;
+    }
+
+    events.push({
+      ...event,
+      model: models.size === 1 ? [...models][0] : undefined,
+      ...(meta.role ? { role: meta.role } : {})
+    });
+  }
+
+  return gaps;
 }
 
 function compatibleCopies(group, chosen, same) {
