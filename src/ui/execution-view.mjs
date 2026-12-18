@@ -452,7 +452,7 @@ export function createExecutionView(
     return;
   }
 
-  function receiveRootPage(req, data) {
+  function restoreGenerationPages(data) {
     if (grouped && generation !== data.generation) {
       if (sourceLineage && sourceLineage === data.sourceLineage) {
         restoreRootCount = Math.max(restoreRootCount, rows.length);
@@ -473,6 +473,10 @@ export function createExecutionView(
       pendingChildren.clear();
       sourceLineage = data.sourceLineage;
     }
+  }
+
+  function receiveRootPage(req, data) {
+    restoreGenerationPages(data);
 
     if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
       clearDetails();
@@ -587,6 +591,26 @@ export function createExecutionView(
     }
   }
 
+  function rejectStalledCursor(req, data) {
+  if (
+    req.kind === "events" &&
+    req.args.before != null &&
+    data.nextBefore != null &&
+    data.nextBefore >= req.args.before
+  ) {
+    if (req.locateTarget === jumpTarget) {
+      jumpTarget = undefined;
+    }
+     setStatus("History cursor did not advance", "error");
+     if (request || queue.length) {
+      refresh();
+    }
+     return true;
+  }
+
+    return false;
+  }
+
   return {
     activate() {
       reset();
@@ -632,22 +656,7 @@ export function createExecutionView(
         return receiveUnavailable(req, data);
       }
 
-      if (
-        req.kind === "events" &&
-        req.args.before != null &&
-        data.nextBefore != null &&
-        data.nextBefore >= req.args.before
-      ) {
-        if (req.locateTarget === jumpTarget) {
-          jumpTarget = undefined;
-        }
-
-        setStatus("History cursor did not advance", "error");
-
-        if (request || queue.length) {
-          refresh();
-        }
-
+      if (rejectStalledCursor(req, data)) {
         return;
       }
 
