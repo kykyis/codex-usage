@@ -25,9 +25,10 @@ Usage remains the default tab. Execution shares the single polling coordinator a
 - `execution-order.mjs`: nested ordering preferences.
 - `execution-navigation.mjs`: reference menus and navigation callbacks.
 - `execution-root-renderer.mjs`, `execution-child-renderer.mjs`: root and nested DOM reconciliation.
-- `execution-event-renderer.mjs`, `execution-card.mjs`: event filtering, disclosure and card construction.
+- `execution-filter.mjs`: event visibility policy.
+- `execution-event-renderer.mjs`, `execution-card.mjs`: disclosure and card construction; detail rendering is delegated through a callback.
 - `execution-event-detail.mjs`: detail rendering and agent links; requests are delegated to the controller.
 - `execution-format.mjs`, `execution-syntax.mjs`, `execution-code.mjs`: presentation, syntax processing and code blocks.
 - `execution-display.mjs`: diagnostics, terminal sessions and navigation reveal.
 
-The bundler explicitly lists browser modules. New imports must be included in that list. Root and nested ordering are independent; raw source remains the copy payload.
+The bundler explicitly lists browser modules. New imports must be included in that list. The build rejects unbundled imports and missing template placeholders before writing generated HTML. Root and nested ordering are independent; raw source remains the copy payload.
