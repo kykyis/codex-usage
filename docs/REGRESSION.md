@@ -2,13 +2,17 @@
 
 ## Current gates
 
-CI runs on main pushes and pull requests using Node 22 on Ubuntu: npm ci --ignore-scripts, npm run check, npm test, npm run build, npm run package, isolated package smoke, independently compiled baseline comparison and a small collector benchmark.
+CI runs on main pushes and pull requests using Node 22. The Ubuntu `quality` job checks formatting, lint, TypeScript, tests, build, package, isolated package smoke, independently compiled collector baseline comparison and collector/execution benchmarks. The `macos` job runs tests, package and isolated smoke checks. Both install locked dependencies with `npm ci --ignore-scripts`.
 
 Regression suites cover token parsing and accounting, session graph and attribution, compressed and incremental rollouts, security, model catalog, MCP transport and runtime, lifecycle, polling, formatting, generated UI and architecture boundaries. Test presence does not establish that a particular revision passed.
 
 ## Desktop acceptance
 
 Before publication, verify native Usage tab installation, thread switching, all scopes and periods, context visibility, model warnings, refresh and Sleep, saved preferences, loading/error states, debug commands and full reload. Check hover and pinned tooltip geometry, outside-click/Escape dismissal, scrolling, resizing, header/footer spacing and themes. Automated DOM fixtures do not establish actual desktop geometry or lifecycle behavior.
+
+### Execution View acceptance after refactoring
+
+Verify Grouped, Timeline and All modes; independent root and nested sorting; pagination in both directions; retention of loaded pages and expanded cards after refresh; navigation to unloaded turns and cells; incoming/outgoing references; agent switching; detail retry and chunk loading; raw copy; narrow layouts and status alignment. Compare with the accepted pre-refactor behavior. Record the tested source SHA, CI run, desktop results and any limitations before merge or release.
 
 ## Distribution rules
 
