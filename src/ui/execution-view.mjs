@@ -386,6 +386,10 @@ export function createExecutionView(
       return;
     }
 
+    revealLoadedTarget(page);
+  }
+
+  function revealLoadedTarget(page) {
     expanded.add(jumpTarget);
     const targetEvent = page?.events.find((event) => event.id === jumpTarget);
 
@@ -600,12 +604,10 @@ export function createExecutionView(
     details.set(event.id, { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset });
     const update = detailRenderers.get(event.id);
 
-    if (update) {
-      if (expanded.has(event.id) || expanded.has("script:" + event.id)) {
-        update();
-      }
-    } else {
+    if (!update) {
       render();
+    } else if (expanded.has(event.id) || expanded.has("script:" + event.id)) {
+      update();
     }
 
     if (queue.length) {
