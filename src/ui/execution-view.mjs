@@ -278,35 +278,39 @@ export function createExecutionView(
     pendingDetails.clear();
   }
 
-  function receiveUnavailable(req, data) {
-    if (req.args.targetId || req.locateTarget) {
-      if (req.jumpSerial !== jumpSerial || (req.args.targetId ?? req.locateTarget) !== jumpTarget) {
-        if (request || queue.length) {
-          refresh();
-        }
-
-        return;
-      }
-
-      if (data?.stale && jumpRecovery++ === 0) {
-        clearPendingRequests();
-        request = { kind: "events", locateTarget: jumpTarget };
-        refresh();
-
-        return;
-      }
-
-      jumpTarget = undefined;
-      setStatus("Target unavailable · refresh history", "error");
-
-      if (data?.stale) {
-        request = { kind: "events" };
-        refresh();
-      } else if (queue.length) {
+  function receiveUnavailableTarget(req, data) {
+    if (req.jumpSerial !== jumpSerial || (req.args.targetId ?? req.locateTarget) !== jumpTarget) {
+      if (request || queue.length) {
         refresh();
       }
 
       return;
+    }
+
+    if (data?.stale && jumpRecovery++ === 0) {
+      clearPendingRequests();
+      request = { kind: "events", locateTarget: jumpTarget };
+      refresh();
+
+      return;
+    }
+
+    jumpTarget = undefined;
+    setStatus("Target unavailable · refresh history", "error");
+
+    if (data?.stale) {
+      request = { kind: "events" };
+      refresh();
+    } else if (queue.length) {
+      refresh();
+    }
+
+    return;
+  }
+
+  function receiveUnavailable(req, data) {
+    if (req.args.targetId || req.locateTarget) {
+      return receiveUnavailableTarget(req, data);
     }
 
     setStatus(data?.stale ? "History changed · refresh" : "Execution unavailable", "error");
