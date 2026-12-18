@@ -128,6 +128,17 @@ export function detailBlock(event, text, loaded, detail, preferences = new Map()
 
   const container = document.createElement("div");
 
+  appendArguments(container, event, text, detail, script, block);
+  appendOutput(container, event, text, detail, block);
+
+  if (!detail.argumentLength && !detail.hasOutput) {
+    container.append(block("Details", "No saved content", false));
+  }
+
+  return container;
+}
+
+function appendArguments(container, event, text, detail, script, block) {
   if (detail.argumentLength > 0) {
     const args = text.slice(0, detail.argumentLength);
     let shell;
@@ -155,30 +166,13 @@ export function detailBlock(event, text, loaded, detail, preferences = new Map()
       );
 
       if (event.kind === "file_change" && args.length === detail.argumentLength) {
-        let changes;
-
-        try {
-          changes = JSON.parse(args);
-        } catch {}
-
-        if (Array.isArray(changes)) {
-          for (const [i, change] of changes.entries()) {
-            if (typeof change?.diff === "string") {
-              container.append(
-                block(
-                  "Diff · " + (typeof change.path === "string" ? change.path : String(i + 1)),
-                  change.diff,
-                  true,
-                  "diff"
-                )
-              );
-            }
-          }
-        }
+        appendDiffs(container, args, block);
       }
     }
   }
+}
 
+function appendOutput(container, event, text, detail, block) {
   if (detail.hasOutput && text.length >= detail.outputStart) {
     const output = text.slice(detail.outputStart);
 
@@ -203,10 +197,24 @@ export function detailBlock(event, text, loaded, detail, preferences = new Map()
       );
     }
   }
+}
 
-  if (!detail.argumentLength && !detail.hasOutput) {
-    container.append(block("Details", "No saved content", false));
+function appendDiffs(container, args, block) {
+  let changes;
+
+  try {
+    changes = JSON.parse(args);
+  } catch {}
+
+  if (!Array.isArray(changes)) {
+    return;
   }
 
-  return container;
+  for (const [i, change] of changes.entries()) {
+    if (typeof change?.diff === "string") {
+      container.append(
+        block("Diff · " + (typeof change.path === "string" ? change.path : String(i + 1)), change.diff, true, "diff")
+      );
+    }
+  }
 }
