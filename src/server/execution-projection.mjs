@@ -32,6 +32,14 @@ function referenceCount(events, navigation) {
   return edges.size;
 }
 
+function groupMetrics(root, members, navigation) {
+  return {
+    childCount: members.length,
+    childKinds: childKinds(members),
+    referenceCount: referenceCount([root, ...members].filter(Boolean), navigation)
+  };
+}
+
 function partitionEvents(events, relations) {
   const children = new Map(),
     roots = [];
@@ -82,9 +90,7 @@ export function executionProjection(snapshot, grouped) {
         {
           cellId: group.cellId,
           state: group.state,
-          childCount: members.length,
-          childKinds: childKinds(members),
-          referenceCount: referenceCount([byId.get(group.id), ...members].filter(Boolean), snapshot.processNavigation)
+          ...groupMetrics(byId.get(group.id), members, snapshot.processNavigation)
         }
       ];
     })
@@ -117,9 +123,7 @@ export function turnProjection(snapshot) {
 
     groups.set(id, {
       ...group,
-      childCount: members.length,
-      childKinds: childKinds(members),
-      referenceCount: referenceCount([byId.get(id), ...members].filter(Boolean), snapshot.processNavigation)
+      ...groupMetrics(byId.get(id), members, snapshot.processNavigation)
     });
   }
 
