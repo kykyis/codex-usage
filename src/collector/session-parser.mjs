@@ -5,80 +5,198 @@ const CONTEXT_BASELINE_TOKENS = 12000;
 
 export function createSessionParser(createParser, parseResponseUsage, checkpoint) {
   const parse = checkpoint?.parse ?? createParser();
-  let {metadata = null, model, gaps = 0, boundary, context = null, hasLegacy = false} = checkpoint ?? {};
-  const {legacy = [], responses = [], seen = new Map(), turnModels = new Map(), conflicts = new Set()} = checkpoint ?? {};
+  let { metadata = null, model, gaps = 0, boundary, context = null, hasLegacy = false } = checkpoint ?? {};
+  const {
+    legacy = [],
+    responses = [],
+    seen = new Map(),
+    turnModels = new Map(),
+    conflicts = new Set()
+  } = checkpoint ?? {};
 
   function accept(line) {
     let record;
+
     try {
       record = JSON.parse(line);
     } catch {
       gaps++;
+
       return;
     }
+
     if (!record || typeof record !== "object") {
       gaps++;
+
       return;
     }
 
     const payload = record?.payload;
-    if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
-      metadata = extractSessionMetadata(payload);
-      if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) boundary = payload.subagent_history_start_ordinal;
-    }
+
+    acceptMetadata(record, payload);
 
     // Inherited records are not requests made by this thread.
     if (boundary !== undefined && record.type !== "session_meta") {
-      if (!Number.isSafeInteger(record.ordinal)) { gaps++; return; }
-      if (record.ordinal < boundary) return;
+      if (!Number.isSafeInteger(record.ordinal)) {
+        gaps++;
+
+        return;
+      }
+
+      if (record.ordinal < boundary) {
+        return;
+      }
     }
 
-    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) context = null;
-    if (record.type === "event_msg" && payload?.type === "token_count" && payload.info != null) {
-      const used=payload.info.last_token_usage?.total_tokens, capacity=payload.info.model_context_window;
-      const timestamp=Date.parse(record.timestamp);
-      context=Number.isSafeInteger(used)&&used>=0&&Number.isSafeInteger(capacity)&&capacity>0&&Number.isFinite(timestamp)
-        ? {used,capacity,timestamp,percent:capacity<=CONTEXT_BASELINE_TOKENS?100:100-Math.round(100*Math.max(0,capacity-Math.max(CONTEXT_BASELINE_TOKENS,used))/(capacity-CONTEXT_BASELINE_TOKENS))} : null;
-    }
+    updateContext(record, payload);
 
     if (record?.type === "turn_context") {
       model = typeof payload?.model === "string" ? payload.model : undefined;
-      if (model && typeof payload.turn_id === "string") turnModels.set(payload.turn_id,model);
+
+      if (model && typeof payload.turn_id === "string") {
+        turnModels.set(payload.turn_id, model);
+      }
     }
 
     if (parseResponseUsage && record?.type === "token_usage_record") {
-      const response = parseResponseUsage(record);
-      if (response.kind !== "usage" || !metadata || payload.thread_id !== metadata.id ||
-          typeof payload.response_id !== "string" || !payload.response_id) {
-        gaps++;
-      } else {
-        const explicit = typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
-        const event = {sessionId:metadata.id,timestamp:response.timestamp,tokens:response.tokens,...(explicit?{model:explicit}:{})};
-        const previous = seen.get(payload.response_id);
-        if (!previous) {
-          seen.set(payload.response_id, event);
-          responses.push({ id: payload.response_id, event });
-        } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
-          conflicts.add(payload.response_id);
-          gaps++;
-        }
+      acceptResponse(record, payload);
+    }
+
+    if (isLegacyUsage(record, payload)) {
+      hasLegacy = true;
+    }
+
+    acceptLegacy(line);
+  }
+
+  function acceptMetadata(record, payload) {
+    if (record?.type === "session_meta" && typeof payload?.id === "string" && metadata === null) {
+      metadata = extractSessionMetadata(payload);
+
+      if (Number.isSafeInteger(payload.subagent_history_start_ordinal) && payload.subagent_history_start_ordinal >= 0) {
+        boundary = payload.subagent_history_start_ordinal;
       }
     }
-    if (record?.type === "event_msg" && payload?.type === "token_count" && payload.info != null) hasLegacy = true;
+  }
 
+  function acceptLegacy(line) {
     const result = parse(line);
-    if(result.kind === "invalid" || result.kind === "discontinuity") gaps++;
-    if(result.kind === "usage") {
-      if(!metadata) { gaps++; return; }
-      legacy.push({sessionId:metadata.id,timestamp:result.timestamp,tokens:result.tokens,...(model?{model}:{})});
+
+    if (result.kind === "invalid" || result.kind === "discontinuity") {
+      gaps++;
+    }
+
+    if (result.kind === "usage") {
+      if (!metadata) {
+        gaps++;
+
+        return;
+      }
+
+      legacy.push({
+        sessionId: metadata.id,
+        timestamp: result.timestamp,
+        tokens: result.tokens,
+        ...(model ? { model } : {})
+      });
+    }
+  }
+
+  function updateContext(record, payload) {
+    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
+      context = null;
+    }
+
+    if (isLegacyUsage(record, payload)) {
+      context = contextUsage(record, payload);
+    }
+  }
+
+  function acceptResponse(record, payload) {
+    const response = parseResponseUsage(record);
+
+    if (
+      response.kind !== "usage" ||
+      !metadata ||
+      payload.thread_id !== metadata.id ||
+      typeof payload.response_id !== "string" ||
+      !payload.response_id
+    ) {
+      gaps++;
+    } else {
+      const explicit =
+        typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
+      const event = {
+        sessionId: metadata.id,
+        timestamp: response.timestamp,
+        tokens: response.tokens,
+        ...(explicit ? { model: explicit } : {})
+      };
+      const previous = seen.get(payload.response_id);
+
+      if (!previous) {
+        seen.set(payload.response_id, event);
+        responses.push({ id: payload.response_id, event });
+      } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
+        conflicts.add(payload.response_id);
+        gaps++;
+      }
     }
   }
 
   function finish(offset) {
-    if (checkpoint !== undefined) Object.assign(checkpoint,{parse,metadata,model,gaps,boundary,context,hasLegacy,legacy,responses,seen,turnModels,conflicts,offset});
-    const result = reconcileResponses({responses,conflicts,legacy,hasLegacy,gaps});
+    if (checkpoint !== undefined) {
+      Object.assign(checkpoint, {
+        parse,
+        metadata,
+        model,
+        gaps,
+        boundary,
+        context,
+        hasLegacy,
+        legacy,
+        responses,
+        seen,
+        turnModels,
+        conflicts,
+        offset
+      });
+    }
+
+    const result = reconcileResponses({ responses, conflicts, legacy, hasLegacy, gaps });
+
     return { metadata, context, ...result };
   }
 
   return { accept, finish };
+}
+
+function contextUsage(record, payload) {
+  const used = payload.info.last_token_usage?.total_tokens,
+    capacity = payload.info.model_context_window;
+  const timestamp = Date.parse(record.timestamp);
+
+  return Number.isSafeInteger(used) &&
+    used >= 0 &&
+    Number.isSafeInteger(capacity) &&
+    capacity > 0 &&
+    Number.isFinite(timestamp)
+    ? {
+        used,
+        capacity,
+        timestamp,
+        percent:
+          capacity <= CONTEXT_BASELINE_TOKENS
+            ? 100
+            : 100 -
+              Math.round(
+                (100 * Math.max(0, capacity - Math.max(CONTEXT_BASELINE_TOKENS, used))) /
+                  (capacity - CONTEXT_BASELINE_TOKENS)
+              )
+      }
+    : null;
+}
+
+function isLegacyUsage(record, payload) {
+  return record.type === "event_msg" && payload?.type === "token_count" && payload.info != null;
 }

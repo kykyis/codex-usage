@@ -1,30 +1,62 @@
 const DEFAULT_REQUEST_TIMEOUT_MS = 30000;
 
 // Browser-safe controller; embedded in the MCP HTML without external scripts.
-export function createPolling({send, snapshot, onTimeout, onResult, clock = globalThis, timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS}) {
-  let connected = false, visible = true, suspended = false, interval = 0;
-  let timer, watchdog, pending, queued = false, nextId = 2;
+export function createPolling({
+  send,
+  snapshot,
+  onTimeout,
+  onResult,
+  clock = globalThis,
+  timeoutMs = DEFAULT_REQUEST_TIMEOUT_MS
+}) {
+  let connected = false,
+    visible = true,
+    suspended = false,
+    interval = 0;
+  let timer,
+    watchdog,
+    pending,
+    queued = false,
+    nextId = 2;
   const ready = () => connected && visible && !suspended;
+
   function stop() {
-    if (timer !== undefined) clock.clearInterval(timer);
+    if (timer !== undefined) {
+      clock.clearInterval(timer);
+    }
+
     timer = undefined;
   }
 
   function stopWatchdog() {
-    if (watchdog !== undefined) clock.clearTimeout(watchdog);
+    if (watchdog !== undefined) {
+      clock.clearTimeout(watchdog);
+    }
+
     watchdog = undefined;
   }
 
   function schedule() {
     stop();
-    if (ready() && interval && !pending?.timedOut)
-      timer = clock.setInterval(() => { if (!pending) refresh(); }, interval);
+
+    if (ready() && interval && !pending?.timedOut) {
+      timer = clock.setInterval(() => {
+        if (!pending) {
+          refresh();
+        }
+      }, interval);
+    }
   }
   function refresh() {
     queued = true;
-    if (!ready() || pending) return;
+
+    if (!ready() || pending) {
+      return;
+    }
+
     queued = false;
-    const request = {id: nextId++, ...snapshot()};
+    const request = { id: nextId++, ...snapshot() };
+
     pending = request;
     watchdog = clock.setTimeout(() => {
       request.timedOut = true;
@@ -33,9 +65,13 @@ export function createPolling({send, snapshot, onTimeout, onResult, clock = glob
     }, timeoutMs);
     send(request);
   }
+
   return {
     connect() {
-      if (connected) return;
+      if (connected) {
+        return;
+      }
+
       connected = true;
       schedule();
       refresh();
@@ -43,13 +79,22 @@ export function createPolling({send, snapshot, onTimeout, onResult, clock = glob
     setInterval(ms) {
       interval = ms;
       schedule();
-      if (ms && ready()) refresh();
+
+      if (ms && ready()) {
+        refresh();
+      }
     },
     setVisible(value) {
-      if (visible === value) return;
+      if (visible === value) {
+        return;
+      }
+
       visible = value;
       schedule();
-      if (ready() && (interval || queued)) refresh();
+
+      if (ready() && (interval || queued)) {
+        refresh();
+      }
     },
     suspend() {
       suspended = true;
@@ -57,24 +102,43 @@ export function createPolling({send, snapshot, onTimeout, onResult, clock = glob
       stopWatchdog();
     },
     resume() {
-      if (!suspended) return;
+      if (!suspended) {
+        return;
+      }
+
       suspended = false;
+
       if (pending) {
         pending.timedOut = true;
         onTimeout(pending);
       }
+
       schedule();
-      if (ready() && (interval || queued)) refresh();
+
+      if (ready() && (interval || queued)) {
+        refresh();
+      }
     },
     refresh,
     receive(message) {
-      if (!pending || message.id !== pending.id) return;
+      if (!pending || message.id !== pending.id) {
+        return;
+      }
+
       const request = pending;
+
       pending = undefined;
       stopWatchdog();
-      if (!suspended) onResult(request, message);
+
+      if (!suspended) {
+        onResult(request, message);
+      }
+
       schedule();
-      if (queued && ready()) refresh();
+
+      if (queued && ready()) {
+        refresh();
+      }
     }
   };
 }

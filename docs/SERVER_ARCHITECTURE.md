@@ -15,3 +15,14 @@ Transport does not depend on the collector. Dispatcher calls the service and res
 usage_stats requires scope and period; debug and fullReload are optional booleans. Missing host thread identity makes non-Global requests unavailable. Model warnings are limited to Session and periods up to seven days. Only recognized gpt version/class names are compared against newer visible catalog entries in the same class. Unknown models are not guessed.
 
 App visibility is host metadata, not authentication. See [security](SECURITY.md) and [regression](REGRESSION.md).
+
+## Execution service
+
+- `execution-service.mjs`: orchestration, cache ownership and request dispatch.
+- `execution-catalog.mjs`: authorized agent catalog, target resolution, file signatures and read limits.
+- `execution-source.mjs`: source selection and reconciliation.
+- `execution-snapshot.mjs`: snapshot loading and generation identity.
+- `execution-projection.mjs`: timeline, grouped and turn projections and pagination.
+- `execution-detail.mjs`: detail chunks and agent navigation metadata.
+
+Source selection and snapshot loading share the same size limits. Agent navigation must retain the catalog authorization boundary.

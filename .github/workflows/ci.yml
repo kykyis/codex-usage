@@ -14,9 +14,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - run: npm run lint
       - run: npm run check
       - run: npm test
       - run: npm run build
@@ -60,3 +62,15 @@ jobs:
           for count in 1000 10000 50000; do
             node --expose-gc scripts/benchmark-execution-service.mjs "$count" --turn | tee -a "$GITHUB_STEP_SUMMARY"
           done
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package
+      - run: node scripts/smoke-package.mjs

@@ -2,13 +2,17 @@
 
 ## Current gates
 
-CI runs on main pushes and pull requests using Node 22 on Ubuntu: npm ci --ignore-scripts, npm run check, npm test, npm run build, npm run package, isolated package smoke, independently compiled baseline comparison and a small collector benchmark.
+CI runs on main pushes and pull requests using Node 22. The Ubuntu `quality` job checks formatting, lint, TypeScript, tests, build, package, isolated package smoke, independently compiled collector baseline comparison and collector/execution benchmarks. The `macos` job runs tests, package and isolated smoke checks. Both install locked dependencies with `npm ci --ignore-scripts`.
 
 Regression suites cover token parsing and accounting, session graph and attribution, compressed and incremental rollouts, security, model catalog, MCP transport and runtime, lifecycle, polling, formatting, generated UI and architecture boundaries. Test presence does not establish that a particular revision passed.
 
 ## Desktop acceptance
 
 Before publication, verify native Usage tab installation, thread switching, all scopes and periods, context visibility, model warnings, refresh and Sleep, saved preferences, loading/error states, debug commands and full reload. Check hover and pinned tooltip geometry, outside-click/Escape dismissal, scrolling, resizing, header/footer spacing and themes. Automated DOM fixtures do not establish actual desktop geometry or lifecycle behavior.
+
+### Execution View acceptance after refactoring
+
+Verify Grouped, Timeline and All modes; independent root and nested sorting; pagination in both directions; retention of loaded pages and expanded cards after refresh; navigation to unloaded turns and cells; incoming/outgoing references; agent switching; detail retry and chunk loading; raw copy; narrow layouts and status alignment. Compare with the accepted pre-refactor behavior. Record the tested source SHA, CI run, desktop results and any limitations before merge or release.
 
 ## Distribution rules
 
@@ -22,42 +26,41 @@ Baseline: 75baf6cfb0a67ad92b45803415a186e67cedd314, independently compiled. CI r
 
 100 sessions, 10,000 token records, separate Node processes, GC before/after each scan. Single run; warm median of three scans. Times in ms, memory in decimal MB.
 
-| Metric | Baseline | Current |
-|---|---:|---:|
-| Cold | 144.64 | 131.53 |
-| Warm median | 15.58 | 14.21 |
-| Append | 11.47 | 12.72 |
-| Reload | 116.46 | 114.01 |
-| Cold heap | 8.61 | 8.64 |
-| Cold RSS | 90.88 | 83.62 |
-| Reload heap | 8.65 | 8.68 |
-| Reload RSS | 110.34 | 104.33 |
+| Metric      | Baseline | Current |
+| ----------- | -------: | ------: |
+| Cold        |   144.64 |  131.53 |
+| Warm median |    15.58 |   14.21 |
+| Append      |    11.47 |   12.72 |
+| Reload      |   116.46 |  114.01 |
+| Cold heap   |     8.61 |    8.64 |
+| Cold RSS    |    90.88 |   83.62 |
+| Reload heap |     8.65 |    8.68 |
+| Reload RSS  |   110.34 |  104.33 |
 
 No substantial degradation observed in this run. This is not a statistical performance guarantee or a host memory measurement. Medium/Large passed in run 48654117468. Version 1.1.0 published in run 48655498478 by explicit user approval. User subsequently confirmed primary desktop functions; debug and detailed lifecycle verification remain unverified.
 
 ### Extended benchmark
 
-| Profile / metric | Baseline | Current |
-|---|---:|---:|
-| Medium cold ms | 832.96 | 797.55 |
-| Medium warm median ms | 99.76 | 95.89 |
-| Medium append ms | 96.80 | 74.63 |
-| Medium reload ms | 765.33 | 691.16 |
-| Large cold ms | 4961.04 | 4846.28 |
-| Large warm median ms | 531.37 | 534.03 |
-| Large append ms | 504.65 | 487.25 |
-| Large reload ms | 4565.08 | 4658.36 |
-| Large cold heap MB | 290.94 | 290.95 |
-| Large cold RSS MB | 472.34 | 475.32 |
-| Large reload heap MB | 290.96 | 291.01 |
-| Large reload RSS MB | 921.94 | 879.20 |
+| Profile / metric      | Baseline | Current |
+| --------------------- | -------: | ------: |
+| Medium cold ms        |   832.96 |  797.55 |
+| Medium warm median ms |    99.76 |   95.89 |
+| Medium append ms      |    96.80 |   74.63 |
+| Medium reload ms      |   765.33 |  691.16 |
+| Large cold ms         |  4961.04 | 4846.28 |
+| Large warm median ms  |   531.37 |  534.03 |
+| Large append ms       |   504.65 |  487.25 |
+| Large reload ms       |  4565.08 | 4658.36 |
+| Large cold heap MB    |   290.94 |  290.95 |
+| Large cold RSS MB     |   472.34 |  475.32 |
+| Large reload heap MB  |   290.96 |  291.01 |
+| Large reload RSS MB   |   921.94 |  879.20 |
 
 Medium: 1,000 sessions, 100,000 records. Large: 5,000 sessions, 1,000,000 records. Deterministic counters and totals matched. Single run per profile, no statistical speedup claim. High RSS after reload is an existing limitation. These profiles use plain synthetic rollouts, not real desktop workloads.
 
 ### 1.1.1 UI polish
 
 Source-only UI changes, no collector or accounting changes. Fake DOM tests cover labels, tooltip content and dismissal; actual browser geometry and desktop themes require manual acceptance.
-
 
 ## Execution regression
 

@@ -17,3 +17,18 @@ Generated UI tests use controlled DOM/host fixtures. Real geometry, themes and l
 ## Execution
 
 Usage remains the default tab. Execution shares the single polling coordinator and reads only the selected host thread or related agent. Events are paged in chronological order by the service; the UI reverses them by default and persists the sort preference. Minute grouping uses local time. No inferred nested call tree. Details are fetched on expansion in chunks, split by explicit offsets, rendered as text and reused across unchanged refreshes. Raw copy preserves saved content; simple script layout and JSON formatting are display-only. Real scroll anchoring, clipboard and narrow-panel layout require Desktop acceptance.
+
+### Execution module boundaries
+
+- `execution-view.mjs`: controller, request queue, revision and generation handling, expansion state.
+- `execution-pages.mjs`: page merging, ordering and request construction.
+- `execution-order.mjs`: nested ordering preferences.
+- `execution-navigation.mjs`: reference menus and navigation callbacks.
+- `execution-root-renderer.mjs`, `execution-child-renderer.mjs`: root and nested DOM reconciliation.
+- `execution-filter.mjs`: event visibility policy.
+- `execution-event-renderer.mjs`, `execution-card.mjs`: disclosure and card construction; detail rendering is delegated through a callback.
+- `execution-event-detail.mjs`: detail rendering and agent links; requests are delegated to the controller.
+- `execution-format.mjs`, `execution-syntax.mjs`, `execution-code.mjs`: presentation, syntax processing and code blocks.
+- `execution-display.mjs`: diagnostics, terminal sessions and navigation reveal.
+
+The bundler explicitly lists browser modules. New imports must be included in that list. The build rejects unbundled imports and missing template placeholders before writing generated HTML. Root and nested ordering are independent; raw source remains the copy payload.

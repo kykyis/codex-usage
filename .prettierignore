@@ -1,0 +1,6 @@
+node_modules/
+dist/
+release-package/
+coverage/
+package-lock.json
+docs/images/

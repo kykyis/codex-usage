@@ -9,6 +9,7 @@ export function createUsageState() {
   return {
     reset() {
       previous = false;
+
       return state("loading", "Loading…");
     },
     start() {
@@ -18,22 +19,36 @@ export function createUsageState() {
       return state("error", previous ? message + " · showing previous data" : message);
     },
     receive(message) {
-      if (message?.error || message?.result?.isError) return this.fail();
+      if (message?.error || message?.result?.isError) {
+        return this.fail();
+      }
 
       const data = message?.result?.structuredContent;
+
       if (data?.available === false) {
         previous = false;
+
         return state("unavailable", "Usage data unavailable");
       }
 
-      if (data?.available !== true || !Number.isFinite(data.total?.total) || data.total.total < 0 ||
-          !Array.isArray(data.buckets) || !data.buckets.length || !Array.isArray(data.agents) || !Array.isArray(data.models)) {
+      if (
+        data?.available !== true ||
+        !Number.isFinite(data.total?.total) ||
+        data.total.total < 0 ||
+        !Array.isArray(data.buckets) ||
+        !data.buckets.length ||
+        !Array.isArray(data.agents) ||
+        !Array.isArray(data.models)
+      ) {
         return this.fail("Invalid usage response");
       }
 
       previous = true;
       const partial = data.coverage?.complete !== true ? " · partial coverage" : "";
-      return data.total.total === 0 ? state("empty", "No recorded usage" + partial, data) : state("ready", "Updated" + partial, data);
+
+      return data.total.total === 0
+        ? state("empty", "No recorded usage" + partial, data)
+        : state("ready", "Updated" + partial, data);
     }
   };
 }

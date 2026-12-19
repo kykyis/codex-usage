@@ -1,0 +1,109 @@
+/**
+ * @template {{id: string}} T
+ * @param {T[]} incoming
+ * @param {T[]} current
+ */
+export function sameEvents(incoming, current) {
+  const byId = new Map(current.map((event) => [event.id, event]));
+
+  return incoming.every((event) => JSON.stringify(byId.get(event.id)) === JSON.stringify(event));
+}
+/**
+ * @template {{id: string}} T
+ * @param {T[]} older
+ * @param {T[]} newer
+ */
+export function mergePages(older, newer) {
+  const seen = new Set();
+
+  return [...older, ...newer].filter((event) => {
+    if (seen.has(event.id)) {
+      return false;
+    }
+
+    seen.add(event.id);
+
+    return true;
+  });
+}
+
+/**
+ * @template {{id: string, timestamp: string}} T
+ * @param {T[]} rows
+ * @param {{events: T[], nextBefore: number | null, total?: number}} data
+ * @param {number | null | undefined} requestedBefore
+ * @param {boolean | string | undefined} sameLineage
+ */
+export function mergeRootPage(rows, data, requestedBefore, sameLineage) {
+  let before;
+
+  if (requestedBefore != null) {
+    rows = mergePages(data.events, rows);
+  } else if (sameLineage && rows.length) {
+    const incoming = new Map(data.events.map((event) => [event.id, event]));
+    const overlap = rows.some((event) => incoming.has(event.id));
+    const existing = new Set(rows.map((event) => event.id));
+
+    rows = overlap
+      ? [
+          ...rows.map((event) => incoming.get(event.id) ?? event),
+          ...data.events.filter((event) => !existing.has(event.id))
+        ]
+      : data.events;
+
+    if (overlap && rows.every((event) => Number.isFinite(Date.parse(event.timestamp)))) {
+      rows.sort((a, b) => Date.parse(a.timestamp) - Date.parse(b.timestamp) || Number(a.id) - Number(b.id));
+    }
+  } else {
+    rows = data.events;
+  }
+
+  before = data.nextBefore;
+
+  if (requestedBefore == null && sameLineage && data.total != null) {
+    before = Math.max(0, data.total - rows.length) || null;
+  }
+
+  return { rows, before };
+}
+
+/**
+ * @typedef {{kind: "agents" | "events" | "detail", locateTarget?: string, before?: number | null, parentId?: string, targetId?: string, eventId?: string, offset?: number}} ExecutionIntent
+ * @typedef {{revision: number, jumpSerial: number, agentId: string | undefined, grouped: boolean, mode: string, generation: string | undefined}} ExecutionContext
+ */
+
+/**
+ * @param {ExecutionIntent} next
+ * @param {ExecutionContext} context
+ */
+export function executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation }) {
+  const { kind, locateTarget, ...args } = next;
+
+  return {
+    execution: true,
+    revision,
+    kind,
+    locateTarget,
+    jumpSerial,
+    args:
+      kind === "agents"
+        ? {}
+        : {
+            ...args,
+            ...(agentId ? { agentId } : {}),
+            ...(kind === "events" && grouped ? { view: mode } : {}),
+            ...(generation && (kind === "detail" || args.before != null || args.parentId || args.targetId)
+              ? { generation }
+              : {})
+          }
+  };
+}
+
+/**
+ * @template T
+ * @param {T[]} events
+ * @param {boolean} newestFirst
+ */
+export function orderedEvents(events, newestFirst) {
+  return newestFirst ? [...events].reverse() : events;
+}
