@@ -34,17 +34,18 @@ export function staticProcessIds(source) {
   return [...ids];
 }
 
+const processKey = (thread, id) => JSON.stringify([thread, id]);
+
 export function processReferences(events) {
   const shells = new Map(),
     refs = new Map();
-  const key = (thread, id) => JSON.stringify([thread, id]);
 
   for (const event of events) {
     if (event.kind !== "shell" || event.processId == null) {
       continue;
     }
 
-    const k = key(event.threadId, event.processId);
+    const k = processKey(event.threadId, event.processId);
 
     shells.set(k, shells.has(k) ? null : event);
   }
@@ -55,7 +56,7 @@ export function processReferences(events) {
     }
 
     const links = staticProcessIds(event.arguments).flatMap((id) => {
-      const target = shells.get(key(event.threadId, id));
+      const target = shells.get(processKey(event.threadId, id));
 
       return target ? [{ processId: id, eventId: target.id, provenance: "static_literal" }] : [];
     });
@@ -72,14 +73,13 @@ export function processNavigation(events) {
   const links = processReferences(events);
   const summaries = new Map();
   const counts = new Map();
-  const key = (thread, id) => JSON.stringify([thread, id]);
 
   for (const event of events) {
     if (event.kind !== "shell" || event.processId == null) {
       continue;
     }
 
-    const k = key(event.threadId, event.processId);
+    const k = processKey(event.threadId, event.processId);
 
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
@@ -90,22 +90,7 @@ export function processNavigation(events) {
     }
 
     const references = links.get(event.id) ?? [];
-    const ids = staticProcessIds(event.arguments);
-    const notes = ids
-      .filter((id) => !references.some((ref) => ref.processId === id))
-      .map(
-        (id) =>
-          "Process #" +
-          id +
-          ": " +
-          ((counts.get(key(event.threadId, id)) ?? 0) > 1
-            ? "Ambiguous reference"
-            : "Process not found in available history")
-      );
-
-    if (!ids.length && typeof event.arguments === "string" && event.arguments.includes("write_stdin")) {
-      notes.push("Process reference not established (dynamic ID or unsupported syntax)");
-    }
+    const notes = processNotes(event, references, counts);
 
     if (references.length || notes.length) {
       summaries.set(event.id, { processReferences: references, processNotes: notes });
@@ -120,6 +105,27 @@ export function processNavigation(events) {
   }
 
   return summaries;
+}
+
+function processNotes(event, references, counts) {
+  const ids = staticProcessIds(event.arguments);
+  const notes = ids
+    .filter((id) => !references.some((ref) => ref.processId === id))
+    .map(
+      (id) =>
+        "Process #" +
+        id +
+        ": " +
+        ((counts.get(processKey(event.threadId, id)) ?? 0) > 1
+          ? "Ambiguous reference"
+          : "Process not found in available history")
+    );
+
+  if (!ids.length && typeof event.arguments === "string" && event.arguments.includes("write_stdin")) {
+    notes.push("Process reference not established (dynamic ID or unsupported syntax)");
+  }
+
+  return notes;
 }
 
 function tokenizeVerifiedPrefix(source) {
