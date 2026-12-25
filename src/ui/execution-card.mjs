@@ -90,15 +90,7 @@ function createStatus(event) {
 }
 
 export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJump) {
-  const empty =
-    !scriptLeaf &&
-    !event.group &&
-    event.outputChars === 0 &&
-    event.hasArguments === false &&
-    !event.processNotes?.length &&
-    !event.lateCompletion &&
-    !event.relation &&
-    !(event.kind === "shell" && event.processId != null);
+  const empty = isEmptyCard(event, scriptLeaf);
   const row = document.createElement(empty ? "div" : "details");
 
   if (scriptLeaf) {
@@ -162,4 +154,17 @@ export function createExecutionCard(event, scriptLeaf, renderNavigation, onCellJ
   }
 
   return { row, summary, sorting, empty };
+}
+
+function isEmptyCard(event, scriptLeaf) {
+  return (
+    !scriptLeaf &&
+    !event.group &&
+    event.outputChars === 0 &&
+    event.hasArguments === false &&
+    !event.processNotes?.length &&
+    !event.lateCompletion &&
+    !event.relation &&
+    !(event.kind === "shell" && event.processId != null)
+  );
 }
