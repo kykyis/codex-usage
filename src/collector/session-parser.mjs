@@ -35,17 +35,8 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
 
     acceptMetadata(record, payload);
 
-    // Inherited records are not requests made by this thread.
-    if (boundary !== undefined && record.type !== "session_meta") {
-      if (!Number.isSafeInteger(record.ordinal)) {
-        gaps++;
-
-        return;
-      }
-
-      if (record.ordinal < boundary) {
-        return;
-      }
+    if (!acceptOrdinal(record)) {
+      return;
     }
 
     updateContext(record, payload);
@@ -67,6 +58,21 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
 
     acceptLegacy(line);
+  }
+
+  // Inherited records are not requests made by this thread.
+  function acceptOrdinal(record) {
+    if (boundary === undefined || record.type === "session_meta") {
+      return true;
+    }
+
+    if (!Number.isSafeInteger(record.ordinal)) {
+      gaps++;
+
+      return false;
+    }
+
+    return record.ordinal >= boundary;
   }
 
   function acceptMetadata(record, payload) {
