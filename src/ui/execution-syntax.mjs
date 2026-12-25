@@ -69,13 +69,13 @@ export function formatScript(source) {
       continue;
     }
 
-    if (ch === "(" || ch === "[" || ch === "{") {
+    if ("([{".includes(ch)) {
       depth++;
       out += ch;
       continue;
     }
 
-    if (ch === ")" || ch === "]" || ch === "}") {
+    if (")]}".includes(ch)) {
       depth--;
 
       if (depth < 0) {
