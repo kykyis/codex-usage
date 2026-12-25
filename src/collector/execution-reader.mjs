@@ -20,45 +20,48 @@ export async function readExecutionSession(
   const events = previous ? previous.events.slice() : [];
   const previousCount = events.length;
   const turnBoundaries = previous?.turnBoundaries?.slice() ?? [];
+
+  function acceptLine(line) {
+    ordinal++;
+    decodedBytes += Buffer.byteLength(line) + 1;
+
+    if (decodedBytes > maxBytes) {
+      throw new Error("Execution read limit exceeded");
+    }
+
+    let record;
+
+    try {
+      record = JSON.parse(line);
+    } catch {
+      gaps++;
+
+      return;
+    }
+
+    if (record?.type === "session_meta") {
+      metadata = validateMetadata(record.payload, metadata, expectedThreadId);
+
+      return;
+    }
+
+    terminalSessions = observeTerminalSessions(terminalSessions, record, ordinal);
+    const boundary = parseTurnBoundary(record, ordinal, expectedThreadId);
+
+    if (boundary) {
+      turnBoundaries.push(boundary);
+    }
+
+    const event = parseExecutionRecord(record, ordinal, expectedThreadId);
+
+    if (event) {
+      events.push(event);
+    }
+  }
+
   const offset = await readSessionLines(
     file,
-    (line) => {
-      ordinal++;
-      decodedBytes += Buffer.byteLength(line) + 1;
-
-      if (decodedBytes > maxBytes) {
-        throw new Error("Execution read limit exceeded");
-      }
-
-      let record;
-
-      try {
-        record = JSON.parse(line);
-      } catch {
-        gaps++;
-
-        return;
-      }
-
-      if (record?.type === "session_meta") {
-        metadata = validateMetadata(record.payload, metadata, expectedThreadId);
-
-        return;
-      }
-
-      terminalSessions = observeTerminalSessions(terminalSessions, record, ordinal);
-      const boundary = parseTurnBoundary(record, ordinal, expectedThreadId);
-
-      if (boundary) {
-        turnBoundaries.push(boundary);
-      }
-
-      const event = parseExecutionRecord(record, ordinal, expectedThreadId);
-
-      if (event) {
-        events.push(event);
-      }
-    },
+    acceptLine,
     previous ? { offset: previous.offset } : undefined,
     onBytes,
     { maxDecodedBytes: maxBytes }
