@@ -501,9 +501,7 @@ export function createExecutionView(
     }
   }
 
-  function receiveRootPage(req, data) {
-    restoreGenerationPages(data);
-
+  function skipRootUpdate(req, data) {
     if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
       clearDetails();
 
@@ -525,6 +523,16 @@ export function createExecutionView(
         refresh();
       }
 
+      return true;
+    }
+
+    return false;
+  }
+
+  function receiveRootPage(req, data) {
+    restoreGenerationPages(data);
+
+    if (skipRootUpdate(req, data)) {
       return;
     }
 
@@ -646,6 +654,26 @@ export function createExecutionView(
     return true;
   }
 
+  function acceptResponse(req) {
+    if (!req.args.parentId && req.args.before != null && pendingRootBefore === req.args.before) {
+      pendingRootBefore = undefined;
+    }
+
+    if (req.args.generation && req.args.generation !== generation) {
+      return false;
+    }
+
+    if (req.kind === "detail") {
+      pendingDetails.delete(req.args.eventId);
+    }
+
+    if (req.args.parentId && !req.args.targetId) {
+      pendingChildren.delete(req.args.parentId);
+    }
+
+    return true;
+  }
+
   return {
     activate() {
       reset();
@@ -669,20 +697,8 @@ export function createExecutionView(
         return;
       }
 
-      if (!req.args.parentId && req.args.before != null && pendingRootBefore === req.args.before) {
-        pendingRootBefore = undefined;
-      }
-
-      if (req.args.generation && req.args.generation !== generation) {
+      if (!acceptResponse(req)) {
         return;
-      }
-
-      if (req.kind === "detail") {
-        pendingDetails.delete(req.args.eventId);
-      }
-
-      if (req.args.parentId && !req.args.targetId) {
-        pendingChildren.delete(req.args.parentId);
       }
 
       const data = message.result?.structuredContent;
