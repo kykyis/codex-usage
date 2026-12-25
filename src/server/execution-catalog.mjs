@@ -91,20 +91,7 @@ async function readCatalogHeader(file, resource) {
 
 export async function catalog(activeId, resource, { home, discover, state }) {
   const metadata = await state(home);
-  const files = new Map();
-
-  for await (const file of discover(home)) {
-    const id = basename(file.path).match(/([0-9a-f-]{36})\.jsonl(?:\.zst)?$/i)?.[1];
-
-    if (!id || !uuid.test(id)) {
-      continue;
-    }
-
-    const group = files.get(id) ?? [];
-
-    group.push(file);
-    files.set(id, group);
-  }
+  const files = await discoverCatalogFiles(home, discover);
 
   const parents = new Map(metadata.parents);
   const labels = new Map();
@@ -128,29 +115,7 @@ export async function catalog(activeId, resource, { home, discover, state }) {
       }
     }
 
-    const explicit = new Set(evidence.map((e) => e.meta.parentId).filter(Boolean));
-
-    if (parents.has(id)) {
-      explicit.add(parents.get(id));
-    }
-
-    if (explicit.size > 1) {
-      parents.delete(id);
-    } else if (explicit.size === 1) {
-      parents.set(id, [...explicit][0]);
-    }
-
-    const names = new Set(evidence.map((e) => e.label).filter(Boolean));
-
-    if (names.size === 1) {
-      labels.set(id, [...names][0]);
-    }
-
-    const paths = new Set(evidence.map((e) => e.agentPath).filter(Boolean));
-
-    if (paths.size === 1) {
-      agentPaths.set(id, [...paths][0]);
-    }
+    applyCatalogEvidence(id, evidence, parents, labels, agentPaths);
   }
 
   for (const path of resource.headers.keys()) {
@@ -162,6 +127,51 @@ export async function catalog(activeId, resource, { home, discover, state }) {
   const allowed = allowedDescendants(activeId, parents);
 
   return { files, allowed, metadata, labels, agentPaths };
+}
+
+async function discoverCatalogFiles(home, discover) {
+  const files = new Map();
+
+  for await (const file of discover(home)) {
+    const id = basename(file.path).match(/([0-9a-f-]{36})\.jsonl(?:\.zst)?$/i)?.[1];
+
+    if (!id || !uuid.test(id)) {
+      continue;
+    }
+
+    const group = files.get(id) ?? [];
+
+    group.push(file);
+    files.set(id, group);
+  }
+
+  return files;
+}
+
+function applyCatalogEvidence(id, evidence, parents, labels, agentPaths) {
+  const explicit = new Set(evidence.map((e) => e.meta.parentId).filter(Boolean));
+
+  if (parents.has(id)) {
+    explicit.add(parents.get(id));
+  }
+
+  if (explicit.size > 1) {
+    parents.delete(id);
+  } else if (explicit.size === 1) {
+    parents.set(id, [...explicit][0]);
+  }
+
+  const names = new Set(evidence.map((e) => e.label).filter(Boolean));
+
+  if (names.size === 1) {
+    labels.set(id, [...names][0]);
+  }
+
+  const paths = new Set(evidence.map((e) => e.agentPath).filter(Boolean));
+
+  if (paths.size === 1) {
+    agentPaths.set(id, [...paths][0]);
+  }
 }
 
 function allowedDescendants(activeId, parents) {
