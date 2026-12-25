@@ -107,21 +107,7 @@ export async function readSessionLines(
       reader = createInterface({ input, crlfDelay: Infinity });
     }
 
-    for await (const line of reader ?? []) {
-      await onLine(line);
-
-      if (firstLineOnly) {
-        break;
-      }
-    }
-
-    if (completion && !firstLineOnly) {
-      const error = await completion;
-
-      if (error) {
-        throw error;
-      }
-    }
+    await consumeLines(reader, onLine, firstLineOnly, completion);
 
     return end;
   } finally {
@@ -135,6 +121,24 @@ export async function readSessionLines(
     }
 
     await handle.close();
+  }
+}
+
+async function consumeLines(reader, onLine, firstLineOnly, completion) {
+  for await (const line of reader ?? []) {
+    await onLine(line);
+
+    if (firstLineOnly) {
+      break;
+    }
+  }
+
+  if (completion && !firstLineOnly) {
+    const error = await completion;
+
+    if (error) {
+      throw error;
+    }
   }
 }
 
