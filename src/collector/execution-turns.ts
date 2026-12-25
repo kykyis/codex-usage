@@ -124,19 +124,20 @@ function summarizeTurn(turn: TurnAccumulator): TurnLifecycle {
   const start = starts.length === 1 ? (starts[0] ?? null) : null;
   const end = terminals.length === 1 ? (terminals[0] ?? null) : null;
   const conflict = starts.length > 1 || terminals.length > 1 || reversedBoundaries(start, end);
-  const valid = !conflict;
+  const validStart = conflict ? null : start;
+  const validEnd = conflict ? null : end;
 
   return {
     threadId: turn.threadId,
     turnId: turn.turnId,
-    start: valid ? start : null,
-    end: valid ? end : null,
-    status: turnStatus(valid, start, end),
-    durationMs: valid ? (end?.durationMs ?? null) : null,
-    durationSource: valid && end?.durationMs != null ? "explicit" : null,
-    ttftMs: valid ? (end?.ttftMs ?? null) : null,
-    modelContextWindow: valid ? (start?.modelContextWindow ?? null) : null,
-    conflict: Boolean(conflict)
+    start: validStart,
+    end: validEnd,
+    status: turnStatus(!conflict, validStart, validEnd),
+    durationMs: validEnd?.durationMs ?? null,
+    durationSource: validEnd?.durationMs != null ? "explicit" : null,
+    ttftMs: validEnd?.ttftMs ?? null,
+    modelContextWindow: validStart?.modelContextWindow ?? null,
+    conflict
   };
 }
 
