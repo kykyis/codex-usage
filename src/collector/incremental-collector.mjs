@@ -27,39 +27,6 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
     };
   }
 
-  async function readBoundarySignature(file, offset) {
-    if ((await realpath(file.path)) !== file.path) {
-      throw new Error("Unsafe session file");
-    }
-
-    const handle = await open(file.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-
-    try {
-      const stat = await handle.stat();
-
-      if (!stat.isFile() || stat.size < offset) {
-        throw new Error("Changed session file");
-      }
-
-      const size = Math.min(SIGNATURE_SAMPLE_BYTES, offset);
-      const first = Buffer.alloc(size);
-      const last = Buffer.alloc(size);
-      const a = await handle.read(first, 0, size, 0);
-      const b = await handle.read(last, 0, size, offset - size);
-
-      metrics.bytesRead += a.bytesRead + b.bytesRead;
-
-      if (a.bytesRead !== size || b.bytesRead !== size) {
-        throw new Error("Changed session file");
-      }
-
-      // Hash only boundary samples, never retain conversation bytes.
-      return createHash("sha256").update(first).update(last).digest("hex");
-    } finally {
-      await handle.close();
-    }
-  }
-
   function canAppend(previous, stat) {
     return previous?.checkpoint && stat.dev === previous.dev && stat.ino === previous.ino && stat.size > previous.size;
   }
@@ -91,7 +58,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
           attempt === 0 &&
           plain &&
           canAppend(previous, stat) &&
-          (await readBoundarySignature(file, previous.checkpoint.offset)) === previous.signature
+          (await readBoundarySignature(file, previous.checkpoint.offset, metrics)) === previous.signature
         ) {
           checkpoint = previous.checkpoint;
           metrics.appendReads++;
@@ -114,7 +81,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
           events
         };
 
-        const signature = checkpoint ? await readBoundarySignature(file, checkpoint.offset) : undefined;
+        const signature = checkpoint ? await readBoundarySignature(file, checkpoint.offset, metrics) : undefined;
         const after = await lstat(file.path);
 
         if (fileIdentity(after) !== key) {
@@ -180,4 +147,37 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
       return pending;
     }
   };
+}
+
+async function readBoundarySignature(file, offset, metrics) {
+  if ((await realpath(file.path)) !== file.path) {
+    throw new Error("Unsafe session file");
+  }
+
+  const handle = await open(file.path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+
+  try {
+    const stat = await handle.stat();
+
+    if (!stat.isFile() || stat.size < offset) {
+      throw new Error("Changed session file");
+    }
+
+    const size = Math.min(SIGNATURE_SAMPLE_BYTES, offset);
+    const first = Buffer.alloc(size);
+    const last = Buffer.alloc(size);
+    const a = await handle.read(first, 0, size, 0);
+    const b = await handle.read(last, 0, size, offset - size);
+
+    metrics.bytesRead += a.bytesRead + b.bytesRead;
+
+    if (a.bytesRead !== size || b.bytesRead !== size) {
+      throw new Error("Changed session file");
+    }
+
+    // Hash only boundary samples, never retain conversation bytes.
+    return createHash("sha256").update(first).update(last).digest("hex");
+  } finally {
+    await handle.close();
+  }
 }
