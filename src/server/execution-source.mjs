@@ -50,18 +50,11 @@ export async function selectExecutionSource(candidates, id, resource, read) {
           return { available: false, reason: "Session changed during read" };
         }
 
-        if (chosen) {
-          const a = chosen.result,
-            b = current;
+        if (chosen && !compatibleSources(chosen.result, current)) {
+          return { available: false, reason: "Conflicting duplicate sources" };
+        }
 
-          if (!compatibleSources(a, b)) {
-            return { available: false, reason: "Conflicting duplicate sources" };
-          }
-
-          if (b.events.length > a.events.length) {
-            chosen = { file: candidate, result: b };
-          }
-        } else {
+        if (!chosen || current.events.length > chosen.result.events.length) {
           chosen = { file: candidate, result: current };
         }
       }
