@@ -15,6 +15,13 @@ export function extractSessionMetadata(payload) {
     metadata.cwd = cwd;
   }
 
+  applyAgentMetadata(metadata, payload);
+
+  return metadata;
+}
+
+function applyAgentMetadata(metadata, payload) {
+  const { id } = metadata;
   const spawn = payload.source?.subagent?.thread_spawn;
   const parentId = nonempty(payload.parent_thread_id) ?? nonempty(spawn?.parent_thread_id);
   const role = nonempty(payload.agent_role) ?? nonempty(spawn?.agent_role) ?? nonempty(payload.source?.subagent?.other);
@@ -32,8 +39,6 @@ export function extractSessionMetadata(payload) {
   } else if (!parentId && ["cli", "vscode", "appServer"].includes(payload.source)) {
     metadata.role = "Main agent";
   }
-
-  return metadata;
 }
 
 // Select one complete normalized stream per thread. Identical prefixes are
