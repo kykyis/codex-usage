@@ -5,15 +5,7 @@ import { aggregateUsage } from "../../dist/src/core/aggregate.js";
 const periods = new Map(periodConfig.map((p) => [p.label, p.duration]));
 
 export function queryUsage(snapshot, { scope, period, activeId }, now = Date.now()) {
-  if (
-    !scopes.includes(scope) ||
-    !periods.has(period) ||
-    !Number.isSafeInteger(now) ||
-    now < 1 ||
-    (scope !== "Global" && (typeof activeId !== "string" || !activeId))
-  ) {
-    throw new RangeError("Invalid usage query");
-  }
+  validateQuery(scope, period, activeId, now);
 
   const index = createSessionIndex(snapshot.sessions, snapshot.edges);
   const selection = index.select(scope, activeId);
@@ -23,6 +15,31 @@ export function queryUsage(snapshot, { scope, period, activeId }, now = Date.now
     return { available: false, coverage };
   }
 
+  const { start, bucketCount, width } = usageWindow(snapshot, selection, period, now);
+  const stats = aggregateUsage(snapshot.events, selection.ids, start, now, bucketCount, width);
+
+  return {
+    available: true,
+    coverage,
+    ...stats,
+    context: scope === "Session" ? (snapshot.contexts?.get(activeId) ?? null) : null,
+    updatedAt: now
+  };
+}
+
+function validateQuery(scope, period, activeId, now) {
+  if (
+    !scopes.includes(scope) ||
+    !periods.has(period) ||
+    !Number.isSafeInteger(now) ||
+    now < 1 ||
+    (scope !== "Global" && (typeof activeId !== "string" || !activeId))
+  ) {
+    throw new RangeError("Invalid usage query");
+  }
+}
+
+function usageWindow(snapshot, selection, period, now) {
   const duration = periods.get(period);
   let start = duration === null ? now - 1 : now - duration;
 
@@ -40,13 +57,6 @@ export function queryUsage(snapshot, { scope, period, activeId }, now = Date.now
     duration === null
       ? 60000 * 2 ** Math.max(0, Math.ceil(Math.log2((now - start) / bucketCount / 60000)))
       : duration / bucketCount;
-  const stats = aggregateUsage(snapshot.events, selection.ids, start, now, bucketCount, width);
 
-  return {
-    available: true,
-    coverage,
-    ...stats,
-    context: scope === "Session" ? (snapshot.contexts?.get(activeId) ?? null) : null,
-    updatedAt: now
-  };
+  return { start, bucketCount, width };
 }
