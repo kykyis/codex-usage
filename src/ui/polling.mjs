@@ -66,6 +66,12 @@ export function createPolling({
     send(request);
   }
 
+  function refreshIfNeeded() {
+    if (ready() && (interval || queued)) {
+      refresh();
+    }
+  }
+
   return {
     connect() {
       if (connected) {
@@ -92,9 +98,7 @@ export function createPolling({
       visible = value;
       schedule();
 
-      if (ready() && (interval || queued)) {
-        refresh();
-      }
+      refreshIfNeeded();
     },
     suspend() {
       suspended = true;
@@ -115,9 +119,7 @@ export function createPolling({
 
       schedule();
 
-      if (ready() && (interval || queued)) {
-        refresh();
-      }
+      refreshIfNeeded();
     },
     refresh,
     receive(message) {
