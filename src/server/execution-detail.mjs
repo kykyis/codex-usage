@@ -47,13 +47,9 @@ export function executionDetail(snapshot, args, allowed, files, agentPaths, reso
 }
 
 function detailText(args, output) {
-  const argumentText =
-    typeof args === "string"
-      ? args
-      : args == null
-        ? ""
-        : JSON.stringify(args, null, 2);
+  const argumentText = typeof args === "string" ? args : args == null ? "" : JSON.stringify(args, null, 2);
   const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
+
   return {
     argumentText,
     text,

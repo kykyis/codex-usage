@@ -10,6 +10,7 @@ export function renderChart(data) {
       : [...data[mode]].sort(
           (a, b) => b.tokens.total - a.tokens.total || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
         );
+
   renderLegend(data, mode, ranked);
 
   const ms = data.buckets[0].end - data.buckets[0].start;
@@ -99,12 +100,7 @@ function renderBucket(svg, bucket, mode, ranked, i, count, max) {
     sum(amounts).toLocaleString();
 
   svg.append(group);
-  bindTooltip(
-    group,
-    () => renderBucketTooltip(detail, entries, amounts),
-    detail,
-    mode + ":" + bucket.start
-  );
+  bindTooltip(group, () => renderBucketTooltip(detail, entries, amounts), detail, mode + ":" + bucket.start);
 }
 
 function renderBucketTooltip(detail, entries, amounts) {

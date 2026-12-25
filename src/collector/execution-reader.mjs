@@ -59,13 +59,9 @@ export async function readExecutionSession(
     }
   }
 
-  const offset = await readSessionLines(
-    file,
-    acceptLine,
-    previous ? { offset: previous.offset } : undefined,
-    onBytes,
-    { maxDecodedBytes: maxBytes }
-  );
+  const offset = await readSessionLines(file, acceptLine, previous ? { offset: previous.offset } : undefined, onBytes, {
+    maxDecodedBytes: maxBytes
+  });
 
   if (!metadata || metadata.id !== expectedThreadId) {
     throw new Error("Missing session identity");
