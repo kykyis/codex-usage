@@ -117,6 +117,10 @@ export function eventTitle(event) {
     return tool.provider ? tool.provider + " / " + tool.label : (tool.label ?? event.title ?? "Event");
   }
 
+  return activityTitle(event);
+}
+
+function activityTitle(event) {
   if (event.kind === "agent") {
     return (
       "Subagent " +
