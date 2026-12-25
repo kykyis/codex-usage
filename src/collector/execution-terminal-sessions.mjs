@@ -26,6 +26,10 @@ export function observeTerminalSessions(previous, record, ordinal) {
     return null;
   }
 
+  return terminalSnapshot(previous, p, section, record, ordinal);
+}
+
+function terminalSnapshot(previous, p, section, record, ordinal) {
   const sessions = new Map(p.full ? [] : (previous?.sessions ?? []));
 
   applySessionPatch(sessions, section, record, ordinal);
