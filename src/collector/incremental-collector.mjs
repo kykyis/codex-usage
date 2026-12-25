@@ -66,20 +66,7 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
           metrics.fullReads++;
         }
 
-        const events = [];
-        const result = {
-          ...(await read(
-            file,
-            createTokenParser,
-            (event) => events.push(event),
-            parseResponseUsage,
-            checkpoint,
-            (bytes) => {
-              metrics.bytesRead += bytes;
-            }
-          )),
-          events
-        };
+        const result = await readUsageEvents(file, checkpoint, read, metrics);
 
         const signature = checkpoint ? await readBoundarySignature(file, checkpoint.offset, metrics) : undefined;
         const after = await lstat(file.path);
@@ -180,4 +167,21 @@ async function readBoundarySignature(file, offset, metrics) {
   } finally {
     await handle.close();
   }
+}
+
+async function readUsageEvents(file, checkpoint, read, metrics) {
+  const events = [];
+  return {
+    ...(await read(
+      file,
+      createTokenParser,
+      (event) => events.push(event),
+      parseResponseUsage,
+      checkpoint,
+      (bytes) => {
+        metrics.bytesRead += bytes;
+      }
+    )),
+    events
+  };
 }
