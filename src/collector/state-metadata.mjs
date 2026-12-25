@@ -9,28 +9,7 @@ export async function readStateMetadata(home = getCodexHome()) {
   let db;
 
   try {
-    const root = await realpath(resolve(home));
-    const path = join(root, "state_5.sqlite");
-    const stat = await lstat(path);
-
-    if (!stat.isFile() || stat.isSymbolicLink() || (await realpath(path)) !== path) {
-      throw new Error("Unsafe state database");
-    }
-
-    for (const suffix of ["-wal", "-shm"]) {
-      try {
-        const side = await lstat(path + suffix);
-
-        if (!side.isFile() || side.isSymbolicLink()) {
-          throw new Error("Unsafe sidecar");
-        }
-      } catch (e) {
-        if (e.code !== "ENOENT") {
-          throw e;
-        }
-      }
-    }
-
+    const path = await validatedStatePath(home);
     const { DatabaseSync } = await import("node:sqlite");
 
     db = new DatabaseSync(path, { readOnly: true });
@@ -57,4 +36,30 @@ export async function readStateMetadata(home = getCodexHome()) {
   } finally {
     db?.close();
   }
+}
+
+async function validatedStatePath(home) {
+  const root = await realpath(resolve(home));
+  const path = join(root, "state_5.sqlite");
+  const stat = await lstat(path);
+
+  if (!stat.isFile() || stat.isSymbolicLink() || (await realpath(path)) !== path) {
+    throw new Error("Unsafe state database");
+  }
+
+  for (const suffix of ["-wal", "-shm"]) {
+    try {
+      const side = await lstat(path + suffix);
+
+      if (!side.isFile() || side.isSymbolicLink()) {
+        throw new Error("Unsafe sidecar");
+      }
+    } catch (e) {
+      if (e.code !== "ENOENT") {
+        throw e;
+      }
+    }
+  }
+
+  return path;
 }
