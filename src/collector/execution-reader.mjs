@@ -12,6 +12,15 @@ export async function readExecutionSession(
   previous,
   { maxBytes = 128 * 1024 * 1024, onBytes = () => {} } = {}
 ) {
+  const parser = createExecutionParser(expectedThreadId, previous, maxBytes);
+  const offset = await readSessionLines(file, parser.acceptLine, previous ? { offset: previous.offset } : undefined, onBytes, {
+    maxDecodedBytes: maxBytes
+  });
+
+  return parser.finish(offset);
+}
+
+function createExecutionParser(expectedThreadId, previous, maxBytes) {
   let terminalSessions = previous?.terminalSessions ?? null;
   let metadata = previous?.metadata ?? null;
   let ordinal = previous?.ordinal ?? 0;
@@ -59,35 +68,35 @@ export async function readExecutionSession(
     }
   }
 
-  const offset = await readSessionLines(file, acceptLine, previous ? { offset: previous.offset } : undefined, onBytes, {
-    maxDecodedBytes: maxBytes
-  });
+  function finish(offset) {
+    if (!metadata || metadata.id !== expectedThreadId) {
+      throw new Error("Missing session identity");
+    }
 
-  if (!metadata || metadata.id !== expectedThreadId) {
-    throw new Error("Missing session identity");
+    // Unknown timestamps retain their recorded position relative to each other.
+    // Sort known timestamps without inventing timestamps for unknown records.
+    const appended = events.slice(previousCount);
+
+    if (previous && appended.length === 0) {
+      return { turnBoundaries, terminalSessions, metadata, events: previous.events, offset, gaps, ordinal, decodedBytes };
+    }
+
+    // Reuse immutable event objects; only linked outputs need a new object.
+    const ordered = orderExecutionEvents(events);
+
+    return {
+      turnBoundaries,
+      terminalSessions,
+      metadata,
+      events: linkExecutionCalls(ordered),
+      offset,
+      gaps,
+      ordinal,
+      decodedBytes
+    };
   }
 
-  // Unknown timestamps retain their recorded position relative to each other.
-  // Sort known timestamps without inventing timestamps for unknown records.
-  const appended = events.slice(previousCount);
-
-  if (previous && appended.length === 0) {
-    return { turnBoundaries, terminalSessions, metadata, events: previous.events, offset, gaps, ordinal, decodedBytes };
-  }
-
-  // Reuse immutable event objects; only linked outputs need a new object.
-  const ordered = orderExecutionEvents(events);
-
-  return {
-    turnBoundaries,
-    terminalSessions,
-    metadata,
-    events: linkExecutionCalls(ordered),
-    offset,
-    gaps,
-    ordinal,
-    decodedBytes
-  };
+  return { acceptLine, finish };
 }
 
 function validateMetadata(payload, previous, expectedThreadId) {
