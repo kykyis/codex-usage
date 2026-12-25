@@ -53,6 +53,7 @@ export async function selectExecutionSource(candidates, id, resource, read) {
         if (chosen) {
           const a = chosen.result,
             b = current;
+
           if (!compatibleSources(a, b)) {
             return { available: false, reason: "Conflicting duplicate sources" };
           }

@@ -74,8 +74,7 @@ async function readCatalogHeader(file, resource) {
       key,
       meta,
       label: agentLabel(header, meta),
-      agentPath:
-        nonemptyLabel(header?.agent_path) ?? nonemptyLabel(header?.source?.subagent?.thread_spawn?.agent_path)
+      agentPath: nonemptyLabel(header?.agent_path) ?? nonemptyLabel(header?.source?.subagent?.thread_spawn?.agent_path)
     };
 
     if (fileSignature(file, await stat(file.path)) !== key) {
