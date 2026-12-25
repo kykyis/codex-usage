@@ -49,19 +49,9 @@ export async function readSessionLines(
   let bounded;
 
   try {
-    const stat = await handle.stat();
-
-    if (!stat.isFile()) {
-      throw new Error("Not a regular session file");
-    }
-
-    const incremental = checkpoint !== undefined;
-    const start = checkpoint?.offset ?? 0;
-    let end = stat.size;
-
-    if (incremental && (path.endsWith(".zst") || start > end)) {
-      throw new Error("Invalid checkpoint");
-    }
+    const range = await sessionRange(handle, path, checkpoint);
+    const { start } = range;
+    let { end } = range;
 
     if (!path.endsWith(".zst")) {
       if (firstLineOnly) {
@@ -122,6 +112,24 @@ export async function readSessionLines(
 
     await handle.close();
   }
+}
+
+async function sessionRange(handle, path, checkpoint) {
+  const stat = await handle.stat();
+
+  if (!stat.isFile()) {
+    throw new Error("Not a regular session file");
+  }
+
+  const incremental = checkpoint !== undefined;
+  const start = checkpoint?.offset ?? 0;
+  const end = stat.size;
+
+  if (incremental && (path.endsWith(".zst") || start > end)) {
+    throw new Error("Invalid checkpoint");
+  }
+
+  return { start, end };
 }
 
 async function consumeLines(reader, onLine, firstLineOnly, completion) {
