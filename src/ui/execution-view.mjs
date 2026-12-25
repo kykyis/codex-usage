@@ -344,6 +344,29 @@ export function createExecutionView(
     return;
   }
 
+  function extendTargetPage(page, wanted, parent) {
+    if (page?.events.some((event) => event.id === wanted)) {
+      return false;
+    }
+
+    if (page && page.before === null) {
+      jumpTarget = undefined;
+      setStatus("Target unavailable in loaded history", "error");
+
+      return true;
+    }
+
+    request = {
+      kind: "events",
+      ...(parent ? { parentId: parent } : {}),
+      ...(page?.before != null ? { before: page.before } : {}),
+      locateTarget: jumpTarget
+    };
+    refresh();
+
+    return true;
+  }
+
   function receiveTarget(req, data) {
     if (req.jumpSerial !== jumpSerial || req.args.targetId !== jumpTarget) {
       if (request || queue.length) {
@@ -358,22 +381,7 @@ export function createExecutionView(
     const page = parent ? childPages.get(parent) : { events: rows, before };
     const wanted = data.targetParent && data.targetParent !== parent ? data.targetParent : jumpTarget;
 
-    if (!page?.events.some((event) => event.id === wanted)) {
-      if (page && page.before === null) {
-        jumpTarget = undefined;
-        setStatus("Target unavailable in loaded history", "error");
-
-        return;
-      }
-
-      request = {
-        kind: "events",
-        ...(parent ? { parentId: parent } : {}),
-        ...(page?.before != null ? { before: page.before } : {}),
-        locateTarget: jumpTarget
-      };
-      refresh();
-
+    if (extendTargetPage(page, wanted, parent)) {
       return;
     }
 
