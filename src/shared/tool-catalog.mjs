@@ -68,6 +68,10 @@ export function classifyTool(event) {
     return { category: event.kind, label: event.title, identity: name };
   }
 
+  return classifyCall(event, name, ns);
+}
+
+function classifyCall(event, name, ns) {
   const legacy = ns == null && typeof name === "string" && name.startsWith("collaboration.") ? name.slice(14) : name;
 
   if ((ns == null || ns === "collaboration") && agents.has(legacy)) {
