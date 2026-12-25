@@ -31,15 +31,7 @@ export function createUsageState() {
         return state("unavailable", "Usage data unavailable");
       }
 
-      if (
-        data?.available !== true ||
-        !Number.isFinite(data.total?.total) ||
-        data.total.total < 0 ||
-        !Array.isArray(data.buckets) ||
-        !data.buckets.length ||
-        !Array.isArray(data.agents) ||
-        !Array.isArray(data.models)
-      ) {
+      if (invalidUsage(data)) {
         return this.fail("Invalid usage response");
       }
 
@@ -51,4 +43,16 @@ export function createUsageState() {
         : state("ready", "Updated" + partial, data);
     }
   };
+}
+
+function invalidUsage(data) {
+  return (
+    data?.available !== true ||
+    !Number.isFinite(data.total?.total) ||
+    data.total.total < 0 ||
+    !Array.isArray(data.buckets) ||
+    !data.buckets.length ||
+    !Array.isArray(data.agents) ||
+    !Array.isArray(data.models)
+  );
 }
