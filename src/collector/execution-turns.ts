@@ -123,7 +123,7 @@ function summarizeTurn(turn: TurnAccumulator): TurnLifecycle {
   const { starts, terminals } = turn;
   const start = starts.length === 1 ? (starts[0] ?? null) : null;
   const end = terminals.length === 1 ? (terminals[0] ?? null) : null;
-  const conflict = starts.length > 1 || terminals.length > 1 || (start && end && Number(start.id) >= Number(end.id));
+  const conflict = starts.length > 1 || terminals.length > 1 || reversedBoundaries(start, end);
   const valid = !conflict;
 
   return {
@@ -138,6 +138,10 @@ function summarizeTurn(turn: TurnAccumulator): TurnLifecycle {
     modelContextWindow: valid ? (start?.modelContextWindow ?? null) : null,
     conflict: Boolean(conflict)
   };
+}
+
+function reversedBoundaries(start: TurnBoundary | null, end: TurnBoundary | null): boolean {
+  return start !== null && end !== null && Number(start.id) >= Number(end.id);
 }
 
 function turnStatus(valid: boolean, start: TurnBoundary | null, end: TurnBoundary | null): TurnStatus {
