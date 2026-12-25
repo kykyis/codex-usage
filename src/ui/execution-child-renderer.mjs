@@ -106,18 +106,22 @@ export function attachExecutionChildren(
       ordered.push(more);
     }
 
-    for (let i = 0; i < ordered.length; i++) {
-      const node = ordered[i];
-      const anchor = children.children[i] ?? null;
-
-      if (node !== anchor) {
-        if (children.moveBefore && node.parentNode === children) {
-          children.moveBefore(node, anchor);
-        } else {
-          children.insertBefore(node, anchor);
-        }
-      }
-    }
+    reorderNodes(children, ordered);
   });
   row.append(children);
+}
+
+function reorderNodes(children, ordered) {
+  for (let i = 0; i < ordered.length; i++) {
+    const node = ordered[i];
+    const anchor = children.children[i] ?? null;
+
+    if (node !== anchor) {
+      if (children.moveBefore && node.parentNode === children) {
+        children.moveBefore(node, anchor);
+      } else {
+        children.insertBefore(node, anchor);
+      }
+    }
+  }
 }
