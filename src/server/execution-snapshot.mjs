@@ -36,13 +36,14 @@ async function fingerprint(file, offset) {
 }
 
 async function canReusePrefix(snapshot, id, identity, file, info) {
-  return
+  return (
     snapshot?.id === id &&
     snapshot.identity === identity &&
     !file.path.endsWith(".zst") &&
     info.size > snapshot.size &&
     snapshot.fingerprint &&
-    snapshot.fingerprint === (await fingerprint(file, snapshot.offset));
+    snapshot.fingerprint === (await fingerprint(file, snapshot.offset))
+  );
 }
 
 export async function loadExecutionSnapshot(source, id, resource, read) {
