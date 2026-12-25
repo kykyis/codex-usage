@@ -483,6 +483,24 @@ export function createExecutionView(
     }
   }
 
+  function scheduleRootRestoration() {
+    if (grouped && before != null && rows.length < restoreRootCount) {
+      request = { kind: "events", before };
+    } else {
+      restoreRootCount = 0;
+    }
+  }
+
+  function renderRootUpdate(incremental, previousIds, canReconcile, previousRows) {
+    if (incremental) {
+      appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
+    } else if (canReconcile && reconcileRoot) {
+      reconcileRoot(previousRows);
+    } else {
+      render();
+    }
+  }
+
   function receiveRootPage(req, data) {
     restoreGenerationPages(data);
 
@@ -528,19 +546,9 @@ export function createExecutionView(
 
     ({ rows, before } = mergeRootPage(rows, data, req.args.before, sameLineage));
 
-    if (grouped && before != null && rows.length < restoreRootCount) {
-      request = { kind: "events", before };
-    } else {
-      restoreRootCount = 0;
-    }
+    scheduleRootRestoration();
 
-    if (incremental) {
-      appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
-    } else if (canReconcile && reconcileRoot) {
-      reconcileRoot(previousRows);
-    } else {
-      render();
-    }
+    renderRootUpdate(incremental, previousIds, canReconcile, previousRows);
 
     restoreExpanded(rows);
 
