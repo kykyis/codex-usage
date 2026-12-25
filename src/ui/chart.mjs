@@ -101,34 +101,36 @@ function renderBucket(svg, bucket, mode, ranked, i, count, max) {
   svg.append(group);
   bindTooltip(
     group,
-    () => {
-      const period = el("div", detail.split(" | ")[0]);
-      const rows = entries.map(({ name, value, color }) => {
-        const row = el("div");
-
-        row.className = "row";
-        const label = el("span");
-
-        label.className = "tip-label";
-        const dot = el("i");
-
-        dot.className = "dot";
-        dot.style.background = color;
-        label.append(dot, document.createTextNode(name));
-        row.append(label, el("span", value.toLocaleString()));
-
-        return row;
-      });
-      const total = el("div");
-
-      total.className = "row tip-total";
-      total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
-
-      return [period, ...rows, total];
-    },
+    () => renderBucketTooltip(detail, entries, amounts),
     detail,
     mode + ":" + bucket.start
   );
+}
+
+function renderBucketTooltip(detail, entries, amounts) {
+  const period = el("div", detail.split(" | ")[0]);
+  const rows = entries.map(({ name, value, color }) => {
+    const row = el("div");
+
+    row.className = "row";
+    const label = el("span");
+
+    label.className = "tip-label";
+    const dot = el("i");
+
+    dot.className = "dot";
+    dot.style.background = color;
+    label.append(dot, document.createTextNode(name));
+    row.append(label, el("span", value.toLocaleString()));
+
+    return row;
+  });
+  const total = el("div");
+
+  total.className = "row tip-total";
+  total.append(el("span", "Total"), el("span", sum(amounts).toLocaleString()));
+
+  return [period, ...rows, total];
 }
 
 function shape(tag, attrs, text) {
