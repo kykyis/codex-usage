@@ -11,13 +11,7 @@ export function executionDetail(snapshot, args, allowed, files, agentPaths, reso
   snapshot.processNavigation ??= processNavigation(snapshot.events);
   const references = snapshot.processNavigation.get(event.id)?.processReferences;
   const output = event.output;
-  const argumentText =
-    typeof event.arguments === "string"
-      ? event.arguments
-      : event.arguments == null
-        ? ""
-        : JSON.stringify(event.arguments, null, 2);
-  const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
+  const { argumentText, text, outputStart } = detailText(event.arguments, output);
   const start = args.offset ?? 0;
   const limit = 16000;
   let end = Math.min(start + limit, text.length);
@@ -42,13 +36,28 @@ export function executionDetail(snapshot, args, allowed, files, agentPaths, reso
       ...agentTargetMetadata(event, allowed, files, agentPaths, resolveAgentTarget),
       text: text.slice(start, end),
       argumentLength: argumentText.length,
-      outputStart: argumentText.length + (argumentText && output != null ? 2 : 0),
+      outputStart,
       argumentFormat: typeof event.arguments === "string" ? "text" : "json",
       hasOutput: output != null,
       stdoutLength: event.stdoutLength,
       stderrLength: event.stderrLength
     },
     nextOffset: end < text.length ? end : null
+  };
+}
+
+function detailText(args, output) {
+  const argumentText =
+    typeof args === "string"
+      ? args
+      : args == null
+        ? ""
+        : JSON.stringify(args, null, 2);
+  const text = argumentText + (argumentText && output != null ? "\n\n" : "") + (output ?? "");
+  return {
+    argumentText,
+    text,
+    outputStart: argumentText.length + (argumentText && output != null ? 2 : 0)
   };
 }
 
