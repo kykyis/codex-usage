@@ -1,8 +1,7 @@
 import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
-import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 const modulePath = process.env.EXECUTION_BENCH_MODULE;
 const { readExecutionSession } = await import(
