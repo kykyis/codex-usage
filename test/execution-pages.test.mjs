@@ -11,7 +11,8 @@ import {
   createRequestQueue,
   rootRenderStrategy,
   createPageRestoration,
-  createJumpState
+  createJumpState,
+  createDetailState
 } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
@@ -280,4 +281,34 @@ test("clearing a revealed target preserves its serial until invalidation", () =>
   assert.equal(jump.cell, true);
   jump.invalidate();
   assert.notEqual(jump.serial, serial);
+});
+
+test("detail requests deduplicate pending work and allow explicit retry", () => {
+  const state = createDetailState();
+
+  assert.equal(state.needsLoad("a"), true);
+  assert.equal(state.begin("a"), true);
+  assert.equal(state.begin("a"), false);
+  assert.equal(state.needsLoad("a"), false);
+  state.complete("a");
+  state.fail("a", 5);
+  assert.equal(state.needsLoad("a"), false);
+  assert.equal(state.failed.get("a"), 5);
+  assert.equal(state.begin("a"), true);
+  assert.equal(state.failed.has("a"), false);
+});
+
+test("detail cache appends chunks and clears independently of pending requests", () => {
+  const state = createDetailState();
+
+  state.begin("a");
+  state.accept(0, { event: { id: "a", text: "first" }, nextOffset: 5 });
+  state.complete("a");
+  state.begin("a");
+  state.accept(5, { event: { id: "a", text: "second" }, nextOffset: null });
+  assert.equal(state.details.get("a").text, "firstsecond");
+  state.clearCache();
+  assert.equal(state.needsLoad("a"), false);
+  state.clearPending();
+  assert.equal(state.needsLoad("a"), true);
 });
