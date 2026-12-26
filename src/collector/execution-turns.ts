@@ -121,8 +121,8 @@ export function turnOwnership(events: readonly ExecutionEvent[], index: Readonly
 
 function summarizeTurn(turn: TurnAccumulator): TurnLifecycle {
   const { starts, terminals } = turn;
-  const start = starts.length === 1 ? (starts[0] ?? null) : null;
-  const end = terminals.length === 1 ? (terminals[0] ?? null) : null;
+  const start = uniqueBoundary(starts);
+  const end = uniqueBoundary(terminals);
   const conflict = starts.length > 1 || terminals.length > 1 || reversedBoundaries(start, end);
   const validStart = conflict ? null : start;
   const validEnd = conflict ? null : end;
@@ -163,4 +163,8 @@ function turnStatus(valid: boolean, start: TurnBoundary | null, end: TurnBoundar
   }
 
   return start ? "running" : "unknown";
+}
+
+function uniqueBoundary(boundaries: readonly TurnBoundary[]): TurnBoundary | null {
+  return boundaries.length === 1 ? (boundaries[0] ?? null) : null;
 }
