@@ -32,6 +32,10 @@ const paths = [
   "src/ui/execution-event-renderer.mjs",
   "src/ui/execution-controls.mjs",
   "src/ui/execution-target.mjs",
+  "src/ui/execution-view-state.mjs",
+  "src/ui/execution-view-rendering.mjs",
+  "src/ui/execution-view-responses.mjs",
+  "src/ui/execution-view-controls.mjs",
   "src/ui/execution-view.mjs",
   "src/ui/app.mjs"
 ];
