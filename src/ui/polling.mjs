@@ -15,43 +15,20 @@ export function createPolling({
     interval = 0;
   const timer = createTimerSlot(clock, "clearInterval");
   const watchdog = createTimerSlot(clock, "clearTimeout");
-  let pending,
-    queued = false,
-    nextId = 2;
   const ready = () => connected && visible && !suspended;
+  const requests = createPollingRequests({ send, snapshot, onTimeout, clock, timeoutMs, watchdog, timer, ready });
 
   function schedule() {
-    schedulePolling(timer, clock, ready() && interval && !pending?.timedOut, interval, () => {
-      if (!pending) {
-        refresh();
+    schedulePolling(timer, clock, ready() && interval && !requests.pending?.timedOut, interval, () => {
+      if (!requests.pending) {
+        requests.refresh();
       }
     });
   }
 
-  function refresh() {
-    queued = true;
-
-    if (!ready() || pending) {
-      return;
-    }
-
-    queued = false;
-    const request = { id: nextId++, ...snapshot() };
-
-    pending = request;
-    watchdog.set(
-      clock.setTimeout(() => {
-        request.timedOut = true;
-        timer.clear();
-        onTimeout(pending);
-      }, timeoutMs)
-    );
-    send(request);
-  }
-
   function refreshIfNeeded() {
-    if (ready() && (interval || queued)) {
-      refresh();
+    if (ready() && (interval || requests.queued)) {
+      requests.refresh();
     }
   }
 
@@ -63,14 +40,14 @@ export function createPolling({
 
       connected = true;
       schedule();
-      refresh();
+      requests.refresh();
     },
     setInterval(ms) {
       interval = ms;
       schedule();
 
       if (ms && ready()) {
-        refresh();
+        requests.refresh();
       }
     },
     setVisible(value) {
@@ -95,25 +72,19 @@ export function createPolling({
 
       suspended = false;
 
-      if (pending) {
-        pending.timedOut = true;
-        onTimeout(pending);
-      }
+      requests.timeoutPending();
 
       schedule();
 
       refreshIfNeeded();
     },
-    refresh,
+    refresh: requests.refresh,
     receive(message) {
-      if (!pending || message.id !== pending.id) {
+      const request = requests.complete(message.id);
+
+      if (!request) {
         return;
       }
-
-      const request = pending;
-
-      pending = undefined;
-      watchdog.clear();
 
       if (!suspended) {
         onResult(request, message);
@@ -121,8 +92,8 @@ export function createPolling({
 
       schedule();
 
-      if (queued && ready()) {
-        refresh();
+      if (requests.queued && ready()) {
+        requests.refresh();
       }
     }
   };
@@ -151,4 +122,59 @@ function schedulePolling(timer, clock, enabled, interval, tick) {
   if (enabled) {
     timer.set(clock.setInterval(tick, interval));
   }
+}
+
+function createPollingRequests({ send, snapshot, onTimeout, clock, timeoutMs, watchdog, timer, ready }) {
+  let pending,
+    queued = false,
+    nextId = 2;
+
+  function refresh() {
+    queued = true;
+
+    if (!ready() || pending) {
+      return;
+    }
+
+    queued = false;
+    const request = { id: nextId++, ...snapshot() };
+
+    pending = request;
+    watchdog.set(
+      clock.setTimeout(() => {
+        request.timedOut = true;
+        timer.clear();
+        onTimeout(pending);
+      }, timeoutMs)
+    );
+    send(request);
+  }
+
+  return {
+    get pending() {
+      return pending;
+    },
+    get queued() {
+      return queued;
+    },
+    refresh,
+    timeoutPending() {
+      if (pending) {
+        pending.timedOut = true;
+        onTimeout(pending);
+      }
+    },
+    complete(id) {
+      if (!pending || id !== pending.id) {
+        return;
+      }
+
+      const request = pending;
+
+      pending = undefined;
+      watchdog.clear();
+
+      return request;
+    }
+  };
 }
