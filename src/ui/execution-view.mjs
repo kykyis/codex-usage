@@ -32,19 +32,7 @@ export function createExecutionView(
 ) {
   const view = createViewState();
   const historyState = createExecutionHistoryState();
-  const {
-    childState,
-    childPages,
-    childOrders,
-    childNewest,
-    setChildNewest,
-    restoration,
-    rootRequest,
-    history,
-    requests,
-    diagnostics,
-    jump
-  } = historyState;
+  const { childState, childPages, requests, history, jump, rootRequest } = historyState;
 
   const jumpTo = createJumpAction(jump, requests, refresh);
   const navigation = createExecutionNavigation(jumpTo);
@@ -53,7 +41,6 @@ export function createExecutionView(
   const selectAgent = createAgentSelection(view, requests, refresh, () => reset());
   const detailState = createDetailState();
   const expanded = new Set();
-  const { details, failed } = detailState;
   const { restoreExpanded, requestDetail, loadDetail, loadChildren } = createExecutionLoads({
     expanded,
     childPages,
@@ -75,39 +62,19 @@ export function createExecutionView(
     clearPendingRequests
   });
 
-  const { clearDetails, reset } = createExecutionReset({
-    childOrders,
-    childState,
-    clearHistory: history.clear,
-    diagnostics,
+  const { clearDetails, reset, rendering } = createViewPresentation(historyState, {
+    view,
     detailState,
     blockPreferences,
     renderedDetails,
     expanded,
-    jump,
-    rootRequest,
-    restoration,
-    requests,
-    advanceRevision: view.advanceRevision,
-    render
-  });
-  const rendering = createExecutionRendering({
-    getState: () => ({ rows: history.rows, before: history.before, ...view.presentation() }),
-    diagnostics,
     navigation,
     jumpTo,
-    childNewest,
-    setChildNewest,
-    details,
-    renderedDetails,
-    failed,
-    blockPreferences,
     selectAgent,
     requestDetail,
-    expanded,
-    childPages,
     loadChildren,
-    loadDetail
+    loadDetail,
+    render
   });
 
   function render() {
@@ -410,4 +377,50 @@ function createAgentSelection(view, requests, refresh, reset) {
     requests.prioritize({ kind: "events" });
     refresh();
   };
+}
+
+function createViewPresentation(
+  historyState,
+  { view, detailState, blockPreferences, renderedDetails, expanded, navigation, jumpTo, selectAgent, requestDetail,
+    loadChildren, loadDetail, render }
+) {
+  const { childState, childPages, history, requests, jump, rootRequest } = historyState;
+  const { details, failed } = detailState;
+
+  const { clearDetails, reset } = createExecutionReset({
+    childOrders: historyState.childOrders,
+    childState,
+    clearHistory: history.clear,
+    diagnostics: historyState.diagnostics,
+    detailState,
+    blockPreferences,
+    renderedDetails,
+    expanded,
+    jump,
+    rootRequest,
+    restoration: historyState.restoration,
+    requests,
+    advanceRevision: view.advanceRevision,
+    render
+  });
+  const rendering = createExecutionRendering({
+    getState: () => ({ rows: history.rows, before: history.before, ...view.presentation() }),
+    diagnostics: historyState.diagnostics,
+    navigation,
+    jumpTo,
+    childNewest: historyState.childNewest,
+    setChildNewest: historyState.setChildNewest,
+    details,
+    renderedDetails,
+    failed,
+    blockPreferences,
+    selectAgent,
+    requestDetail,
+    expanded,
+    childPages,
+    loadChildren,
+    loadDetail
+  });
+
+  return { clearDetails, reset, rendering };
 }
