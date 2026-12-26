@@ -22,15 +22,16 @@ export function extractSessionMetadata(payload) {
 
 function applyAgentMetadata(metadata, payload) {
   const { id } = metadata;
-  const spawn = payload.source?.subagent?.thread_spawn;
+  const subagent = payload.source?.subagent;
+  const spawn = subagent?.thread_spawn;
   const parentId = nonempty(payload.parent_thread_id) ?? nonempty(spawn?.parent_thread_id);
-  const role = nonempty(payload.agent_role) ?? nonempty(spawn?.agent_role) ?? nonempty(payload.source?.subagent?.other);
+  const role = nonempty(payload.agent_role) ?? nonempty(spawn?.agent_role) ?? nonempty(subagent?.other);
 
   if (parentId && parentId !== id) {
     metadata.parentId = parentId;
   }
 
-  if (payload.source?.subagent != null || metadata.parentId) {
+  if (subagent != null || metadata.parentId) {
     metadata.isSubagent = true;
   }
 
