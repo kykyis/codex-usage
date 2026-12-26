@@ -18,7 +18,7 @@ import {
   createChildPageState,
   createRootPageRequest
 } from "./execution-pages.mjs";
-import { renderTerminalSessions } from "./execution-display.mjs";
+import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 import {
   savedExecutionMode,
@@ -87,6 +87,7 @@ export function createExecutionView(
     getPage: (parent) => (parent ? childPages.get(parent) : { events: rows, before }),
     refresh,
     render,
+    revealExecutionTarget,
     loadDetail,
     setStatus,
     clearPendingRequests
