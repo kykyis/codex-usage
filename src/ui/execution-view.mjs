@@ -377,7 +377,7 @@ export function createExecutionView(
     }
   }
 
-  function skipRootUpdate(req, data) {
+  function skipRootUpdate(req, data, diagnosticsChanged) {
     if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
       clearDetails();
 
@@ -393,7 +393,8 @@ export function createExecutionView(
       req.args.before == null &&
       rows.length &&
       sameEvents(data.events, rows) &&
-      !observedSessions.length
+      !observedSessions.length &&
+      !diagnosticsChanged
     ) {
       if (requests.hasPending()) {
         refresh();
@@ -405,10 +406,10 @@ export function createExecutionView(
     return false;
   }
 
-  function receiveRootPage(req, data) {
+  function receiveRootPage(req, data, diagnosticsChanged) {
     restoreGenerationPages(data);
 
-    if (skipRootUpdate(req, data)) {
+    if (skipRootUpdate(req, data, diagnosticsChanged)) {
       return;
     }
 
@@ -420,7 +421,10 @@ export function createExecutionView(
       before: req.args.before,
       locating: !!req.locateTarget,
       hasTerminalDiagnostics:
-        !!observedSessions.length || terminalOmitted != null || terminalPollingUnavailable != null,
+        diagnosticsChanged ||
+        !!observedSessions.length ||
+        terminalOmitted != null ||
+        terminalPollingUnavailable != null,
       canAppend: !!appendRootPage,
       canReconcile: !!reconcileRoot
     });
@@ -448,13 +452,23 @@ export function createExecutionView(
     return;
   }
 
-  function receiveEvents(req, data) {
-    if (!req.args.parentId && !req.args.targetId) {
-      observedSessions = data.observedSessions ?? [];
-      terminalOmitted = data.terminalOmitted ?? null;
-      terminalPollingUnavailable = data.terminalPollingUnavailable ?? null;
-    }
+  function updateTerminalDiagnostics(data) {
+    const sessions = data.observedSessions ?? [];
+    const omitted = data.terminalOmitted ?? null;
+    const unavailable = data.terminalPollingUnavailable ?? null;
+    const changed =
+      JSON.stringify(observedSessions) !== JSON.stringify(sessions) ||
+      terminalOmitted !== omitted ||
+      terminalPollingUnavailable !== unavailable;
 
+    observedSessions = sessions;
+    terminalOmitted = omitted;
+    terminalPollingUnavailable = unavailable;
+
+    return changed;
+  }
+
+  function receiveEvents(req, data) {
     if (req.args.targetId) {
       return receiveTarget(req, data);
     }
@@ -463,7 +477,9 @@ export function createExecutionView(
       return receiveChildPage(req, data);
     }
 
-    return receiveRootPage(req, data);
+    const diagnosticsChanged = updateTerminalDiagnostics(data);
+
+    return receiveRootPage(req, data, diagnosticsChanged);
   }
 
   function receiveAgents(data) {
@@ -513,12 +529,12 @@ export function createExecutionView(
   }
 
   function acceptResponse(req) {
-    if (!req.args.parentId) {
-      rootRequest.complete(req.args.before);
-    }
-
     if (req.args.generation && req.args.generation !== generation) {
       return false;
+    }
+
+    if (!req.args.parentId) {
+      rootRequest.complete(req.args.before);
     }
 
     if (req.kind === "detail") {
