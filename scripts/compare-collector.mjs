@@ -8,7 +8,12 @@ import { createIncrementalCollector } from "../src/collector/incremental-collect
 import { scopes, periods } from "../src/shared/usage-config.mjs";
 import { queryUsage } from "../src/server/usage-query.mjs";
 
-const baseline = await import(pathToFileURL(resolve(process.argv[2], "src/server/usage-pipeline.mjs")).href);
+const immediate = process.argv.includes("--refactor");
+const baselinePath = immediate ? "src/collector/incremental-collector.mjs" : "src/server/usage-pipeline.mjs";
+const baseline = await import(pathToFileURL(resolve(process.argv[2], baselinePath)).href);
+const baselineQuery = immediate
+  ? (await import(pathToFileURL(resolve(process.argv[2], "src/server/usage-query.mjs")).href)).queryUsage
+  : baseline.queryUsage;
 const home = await mkdtemp(join(tmpdir(), "collector-differential-"));
 const line = (value) => JSON.stringify(value) + "\n";
 const meta = line({ type: "session_meta", payload: { id: "a", source: "cli" } });
@@ -48,6 +53,11 @@ try {
       for (const period of periods) {
         const args = { scope, period: period.label, activeId: "a" };
         const result = queryUsage(b, args, now);
+        if (immediate) {
+          assert.deepEqual(result, baselineQuery(a, args, now), label);
+          continue;
+        }
+
         const legacy = result.buckets
           ? {
               ...result,
@@ -63,7 +73,7 @@ try {
               })
             }
           : result;
-        const expected = baseline.queryUsage(a, args, now);
+        const expected = baselineQuery(a, args, now);
 
         if (legacy.buckets) {
           const { buckets, ...rest } = legacy;
