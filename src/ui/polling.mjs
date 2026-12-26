@@ -21,16 +21,13 @@ export function createPolling({
   const ready = () => connected && visible && !suspended;
 
   function schedule() {
-    timer.clear();
-
-    if (ready() && interval && !pending?.timedOut) {
-      timer.set(clock.setInterval(() => {
-        if (!pending) {
-          refresh();
-        }
-      }, interval));
-    }
+    schedulePolling(timer, clock, ready() && interval && !pending?.timedOut, interval, () => {
+      if (!pending) {
+        refresh();
+      }
+    });
   }
+
   function refresh() {
     queued = true;
 
@@ -144,4 +141,12 @@ function createTimerSlot(clock, clearMethod) {
       handle = undefined;
     }
   };
+}
+
+function schedulePolling(timer, clock, enabled, interval, tick) {
+  timer.clear();
+
+  if (enabled) {
+    timer.set(clock.setInterval(tick, interval));
+  }
 }
