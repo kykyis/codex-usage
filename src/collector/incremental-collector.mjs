@@ -31,7 +31,9 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
     const started = performance.now();
     const before = { ...metrics };
     const next = new Map();
-    const snapshot = await collectUsage(home, (file) => readStableSession(file, next, cache.get(file.path), read, metrics));
+    const snapshot = await collectUsage(home, (file) =>
+      readStableSession(file, next, cache.get(file.path), read, metrics)
+    );
 
     cache = next;
     metrics.scans++;
@@ -123,7 +125,6 @@ function canAppend(previous, stat) {
 }
 
 async function readStableSession(file, next, previous, read, metrics) {
-
   for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
     const stat = await lstat(file.path);
 

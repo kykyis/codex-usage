@@ -88,8 +88,7 @@ export async function loadExecutionSnapshot(source, id, resource, read) {
       return { available: false, reason: "Session changed during read" };
     }
 
-    const stablePrefix =
-      preservesSnapshotPrefix(append, reconciled, snapshot, result);
+    const stablePrefix = preservesSnapshotPrefix(append, reconciled, snapshot, result);
 
     snapshot = {
       id,
@@ -110,8 +109,8 @@ export async function loadExecutionSnapshot(source, id, resource, read) {
 function preservesSnapshotPrefix(append, reconciled, snapshot, result) {
   return (
     append &&
-      !reconciled &&
-      snapshot.events.length <= result.events.length &&
-      snapshot.events.every((event, i) => event === result.events[i])
+    !reconciled &&
+    snapshot.events.length <= result.events.length &&
+    snapshot.events.every((event, i) => event === result.events[i])
   );
 }

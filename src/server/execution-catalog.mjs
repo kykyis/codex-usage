@@ -21,7 +21,9 @@ function agentLabel(header, meta) {
   const path = nonemptyLabel(header?.agent_path) ?? nonemptyLabel(spawn?.agent_path);
   const label = agentPathLabel(path);
 
-  return label ?? nonemptyLabel(header?.agent_nickname) ?? nonemptyLabel(spawn?.agent_nickname) ?? nonemptyLabel(meta?.role);
+  return (
+    label ?? nonemptyLabel(header?.agent_nickname) ?? nonemptyLabel(spawn?.agent_nickname) ?? nonemptyLabel(meta?.role)
+  );
 }
 
 export function resolveAgentTarget(target, allowed, files, agentPaths) {

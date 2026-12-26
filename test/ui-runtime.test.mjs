@@ -26,9 +26,9 @@ function createElementFactory(scrollTargets) {
       remove() {
         if (this.parentNode) {
           const siblings = this.parentNode.children;
-  
+
           const index = siblings.indexOf(this);
-  
+
           assert.ok(index >= 0, "Node must belong to its parent");
           siblings.splice(index, 1);
           this.parentNode = null;
@@ -43,18 +43,18 @@ function createElementFactory(scrollTargets) {
         if (child === anchor) {
           return;
         }
-  
+
         if (child.fragment) {
           for (const node of [...child.children]) {
             this.insertBefore(node, anchor);
           }
-  
+
           return;
         }
-  
+
         child.remove?.();
         const index = anchor == null ? this.children.length : this.children.indexOf(anchor);
-  
+
         assert.ok(index >= 0, "Anchor must belong to parent");
         this.children.splice(index, 0, child);
         child.parentNode = this;
@@ -63,7 +63,7 @@ function createElementFactory(scrollTargets) {
         for (const child of this.children) {
           child.parentNode = null;
         }
-  
+
         this.children = [];
         this.append(...children);
       },
@@ -84,7 +84,7 @@ function createElementFactory(scrollTargets) {
       },
       querySelectorAll(selector) {
         const key = selector === "[data-event-id]" ? "eventId" : selector === "[data-script-id]" ? "scriptId" : null;
-  
+
         return this.children.flatMap((child) => [
           ...(key && child.dataset?.[key] != null ? [child] : []),
           ...(child.querySelectorAll?.(selector) ?? [])
@@ -92,11 +92,11 @@ function createElementFactory(scrollTargets) {
       },
       querySelector(selector) {
         this.sub ??= new Map();
-  
+
         if (!this.sub.has(selector)) {
           this.sub.set(selector, element());
         }
-  
+
         return this.sub.get(selector);
       }
     };

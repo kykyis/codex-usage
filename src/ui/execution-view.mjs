@@ -3,7 +3,16 @@ import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
 import { createRootRenderer, updateRootPagination } from "./execution-root-renderer.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
-import { sameEvents, mergePages, mergeRootPage, executionRequest, orderedEvents, mergeDetail, stalledCursor, createRequestQueue } from "./execution-pages.mjs";
+import {
+  sameEvents,
+  mergePages,
+  mergeRootPage,
+  executionRequest,
+  orderedEvents,
+  mergeDetail,
+  stalledCursor,
+  createRequestQueue
+} from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 
@@ -247,7 +256,6 @@ export function createExecutionView(
     requests.prioritize({ kind: "events" });
     refresh();
   }
-
 
   bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory });
 
@@ -606,9 +614,7 @@ export function createExecutionView(
   }
 
   function rejectStalledCursor(req, data) {
-    if (
-      !stalledCursor(req.kind, req.args.before, data.nextBefore)
-    ) {
+    if (!stalledCursor(req.kind, req.args.before, data.nextBefore)) {
       return false;
     }
 
@@ -749,7 +755,15 @@ function renderAgentOptions(agents) {
   }
 }
 
-function bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory }) {
+function bindExecutionControls({
+  changeMode,
+  closeOutsideMenu,
+  render,
+  selectAgent,
+  changeOrder,
+  loadOlder,
+  refreshHistory
+}) {
   $("executionMode").onchange = changeMode;
   document.addEventListener("click", closeOutsideMenu);
   $("executionFilter").onchange = render;

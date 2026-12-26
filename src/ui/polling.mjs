@@ -39,11 +39,13 @@ export function createPolling({
     const request = { id: nextId++, ...snapshot() };
 
     pending = request;
-    watchdog.set(clock.setTimeout(() => {
-      request.timedOut = true;
-      timer.clear();
-      onTimeout(pending);
-    }, timeoutMs));
+    watchdog.set(
+      clock.setTimeout(() => {
+        request.timedOut = true;
+        timer.clear();
+        onTimeout(pending);
+      }, timeoutMs)
+    );
     send(request);
   }
 

@@ -194,7 +194,6 @@ function toolCallArguments(p, agentMessage) {
     args.message = "[unavailable]";
   }
 
-
   return { raw, args };
 }
 

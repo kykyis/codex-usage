@@ -93,8 +93,10 @@ function sharesCellOwner(
   owner: ReturnType<ReturnType<typeof turnOwnership>["get"]>,
   owners: ReturnType<typeof turnOwnership>
 ): boolean {
-  return !!cell &&
+  return (
+    !!cell &&
     cell.threadId === event.threadId &&
     owners.get(cell.id) === owner &&
-    (owner != null || (cell.turnId == null && event.turnId == null));
+    (owner != null || (cell.turnId == null && event.turnId == null))
+  );
 }

@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergePages, mergeRootPage, sameEvents, executionRequest, orderedEvents, mergeDetail, stalledCursor, createRequestQueue } from "../src/ui/execution-pages.mjs";
+import {
+  mergePages,
+  mergeRootPage,
+  sameEvents,
+  executionRequest,
+  orderedEvents,
+  mergeDetail,
+  stalledCursor,
+  createRequestQueue
+} from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
 

@@ -206,6 +206,7 @@ function acceptResponse(record, payload, { parseResponseUsage, metadata, turnMod
       responses.push({ id: payload.response_id, event });
     } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
       conflicts.add(payload.response_id);
+
       return 1;
     }
   }
