@@ -31,9 +31,8 @@ export function createExecutionView(
     lineage,
     sourceLineage,
     before,
-    request,
     revision = 0;
-  const queue = [];
+  const requests = createRequestQueue();
   let rows = [];
   let observedSessions = [];
   let terminalOmitted = null,
@@ -49,7 +48,7 @@ export function createExecutionView(
     jumpToCell = cell;
     jumpTarget = target;
     $("executionFilter").value = "all";
-    request = { kind: "events", targetId: target };
+    requests.prioritize({ kind: "events", targetId: target });
     refresh();
   }
   const navigation = createExecutionNavigation(jumpTo);
@@ -61,7 +60,7 @@ export function createExecutionView(
     agentId = id;
     $("executionAgent").value = id;
     reset();
-    request = { kind: "events" };
+    requests.prioritize({ kind: "events" });
     refresh();
   }
   const pendingDetails = new Set();
@@ -96,8 +95,8 @@ export function createExecutionView(
     pendingRootBefore = undefined;
     restoreRootCount = 0;
     restoreChildCounts.clear();
-    queue.length = 0;
-    request = undefined;
+    requests.clearQueued();
+    requests.clearPriority();
     revision++;
     render();
   }
@@ -181,7 +180,7 @@ export function createExecutionView(
 
     failed.delete(id);
     pendingDetails.add(id);
-    queue.push({ kind: "detail", eventId: id, offset });
+    requests.enqueue({ kind: "detail", eventId: id, offset });
     refresh();
   }
 
@@ -198,7 +197,7 @@ export function createExecutionView(
     }
 
     pendingChildren.add(id);
-    queue.push({ kind: "events", parentId: id, before });
+    requests.enqueue({ kind: "events", parentId: id, before });
     refresh();
   }
   function changeMode() {
@@ -210,7 +209,7 @@ export function createExecutionView(
     } catch {}
 
     reset();
-    request = { kind: "events" };
+    requests.prioritize({ kind: "events" });
     refresh();
   }
 
@@ -240,12 +239,12 @@ export function createExecutionView(
     }
 
     pendingRootBefore = before;
-    request = { kind: "events", before };
+    requests.prioritize({ kind: "events", before });
     refresh();
   }
 
   function refreshHistory() {
-    request = { kind: "events" };
+    requests.prioritize({ kind: "events" });
     refresh();
   }
 
@@ -253,14 +252,14 @@ export function createExecutionView(
   bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory });
 
   function clearPendingRequests() {
-    queue.length = 0;
+    requests.clearQueued();
     pendingChildren.clear();
     pendingDetails.clear();
   }
 
   function receiveUnavailableTarget(req, data) {
     if (req.jumpSerial !== jumpSerial || (req.args.targetId ?? req.locateTarget) !== jumpTarget) {
-      if (request || queue.length) {
+      if (requests.hasPending()) {
         refresh();
       }
 
@@ -269,7 +268,7 @@ export function createExecutionView(
 
     if (data?.stale && jumpRecovery++ === 0) {
       clearPendingRequests();
-      request = { kind: "events", locateTarget: jumpTarget };
+      requests.prioritize({ kind: "events", locateTarget: jumpTarget });
       refresh();
 
       return;
@@ -279,9 +278,9 @@ export function createExecutionView(
     setStatus("Target unavailable · refresh history", "error");
 
     if (data?.stale) {
-      request = { kind: "events" };
+      requests.prioritize({ kind: "events" });
       refresh();
-    } else if (queue.length) {
+    } else if (requests.hasQueued()) {
       refresh();
     }
 
@@ -302,7 +301,7 @@ export function createExecutionView(
         clearPendingRequests();
       }
 
-      request = { kind: "events" };
+      requests.prioritize({ kind: "events" });
       refresh();
     } else if (req.kind === "detail") {
       failed.set(req.args.eventId, req.args.offset ?? 0);
@@ -314,10 +313,10 @@ export function createExecutionView(
         render();
       }
 
-      if (queue.length) {
+      if (requests.hasQueued()) {
         refresh();
       }
-    } else if (request || queue.length) {
+    } else if (requests.hasPending()) {
       refresh();
     }
 
@@ -336,12 +335,12 @@ export function createExecutionView(
       return true;
     }
 
-    request = {
+    requests.prioritize({
       kind: "events",
       ...(parent ? { parentId: parent } : {}),
       ...(page?.before != null ? { before: page.before } : {}),
       locateTarget: jumpTarget
-    };
+    });
     refresh();
 
     return true;
@@ -349,7 +348,7 @@ export function createExecutionView(
 
   function receiveTarget(req, data) {
     if (req.jumpSerial !== jumpSerial || req.args.targetId !== jumpTarget) {
-      if (request || queue.length) {
+      if (requests.hasPending()) {
         refresh();
       }
 
@@ -367,7 +366,7 @@ export function createExecutionView(
 
     if (data.targetParent && data.targetParent !== req.args.parentId) {
       expanded.add(data.targetParent);
-      request = { kind: "events", parentId: data.targetParent, targetId: jumpTarget };
+      requests.prioritize({ kind: "events", parentId: data.targetParent, targetId: jumpTarget });
       render();
       refresh();
 
@@ -397,7 +396,7 @@ export function createExecutionView(
       loadDetail(target);
     }
 
-    if (queue.length) {
+    if (requests.hasQueued()) {
       refresh();
     }
 
@@ -435,13 +434,13 @@ export function createExecutionView(
     restoreExpanded(page.events);
 
     if (req.jumpSerial === jumpSerial && req.locateTarget && req.locateTarget === jumpTarget) {
-      request = { kind: "events", parentId: req.args.parentId, targetId: jumpTarget };
+      requests.prioritize({ kind: "events", parentId: req.args.parentId, targetId: jumpTarget });
       refresh();
 
       return;
     }
 
-    if (queue.length) {
+    if (requests.hasQueued()) {
       refresh();
     }
 
@@ -473,7 +472,7 @@ export function createExecutionView(
 
   function scheduleRootRestoration() {
     if (grouped && before != null && rows.length < restoreRootCount) {
-      request = { kind: "events", before };
+      requests.prioritize({ kind: "events", before });
     } else {
       restoreRootCount = 0;
     }
@@ -498,7 +497,7 @@ export function createExecutionView(
       }
 
       pendingDetails.clear();
-      queue.length = 0;
+      requests.clearQueued();
     } else if (
       !req.locateTarget &&
       generation === data.generation &&
@@ -507,7 +506,7 @@ export function createExecutionView(
       sameEvents(data.events, rows) &&
       !observedSessions.length
     ) {
-      if (request || queue.length) {
+      if (requests.hasPending()) {
         refresh();
       }
 
@@ -549,10 +548,10 @@ export function createExecutionView(
     restoreExpanded(rows);
 
     if (req.jumpSerial === jumpSerial && req.locateTarget === jumpTarget && jumpTarget) {
-      request = { kind: "events", targetId: jumpTarget };
+      requests.prioritize({ kind: "events", targetId: jumpTarget });
     }
 
-    if (request || queue.length) {
+    if (requests.hasPending()) {
       refresh();
     }
 
@@ -582,7 +581,7 @@ export function createExecutionView(
     renderAgentOptions(agents);
 
     agentId = data.agents[0]?.id;
-    request = { kind: "events" };
+    requests.prioritize({ kind: "events" });
     refresh();
 
     return;
@@ -601,7 +600,7 @@ export function createExecutionView(
       update();
     }
 
-    if (queue.length) {
+    if (requests.hasQueued()) {
       refresh();
     }
   }
@@ -619,7 +618,7 @@ export function createExecutionView(
 
     setStatus("History cursor did not advance", "error");
 
-    if (request || queue.length) {
+    if (requests.hasPending()) {
       refresh();
     }
 
@@ -649,7 +648,7 @@ export function createExecutionView(
   return {
     activate() {
       reset();
-      request = { kind: "agents" };
+      requests.prioritize({ kind: "agents" });
     },
     deactivate() {
       reset();
@@ -658,9 +657,7 @@ export function createExecutionView(
       $("executionAgent").replaceChildren();
     },
     snapshot() {
-      const next = request ?? queue.shift() ?? { kind: "events" };
-
-      request = undefined;
+      const next = requests.take();
 
       return executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation });
     },
@@ -760,4 +757,25 @@ function bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAge
   $("executionOrder").onchange = changeOrder;
   $("executionOlderBottom").onclick = $("executionOlder").onclick = loadOlder;
   $("executionRefresh").onclick = refreshHistory;
+}
+
+function createRequestQueue() {
+  let priority;
+  const queued = [];
+
+  return {
+    prioritize(intent) { priority = intent; },
+    enqueue(intent) { queued.push(intent); },
+    clearPriority() { priority = undefined; },
+    clearQueued() { queued.length = 0; },
+    hasPending() { return !!priority || queued.length > 0; },
+    hasQueued() { return queued.length > 0; },
+    take() {
+      const next = priority ?? queued.shift() ?? { kind: "events" };
+
+      priority = undefined;
+
+      return next;
+    }
+  };
 }
