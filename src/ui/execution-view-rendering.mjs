@@ -83,12 +83,7 @@ export function createExecutionRendering({
       newestFirst: getState().newestFirst,
       before: getState().before
     })));
-    $("executionMode").value = mode;
-    list.scrollTop = scrollTop;
-    updateRootPagination(before, newestFirst);
-    $("executionOrder").value = newestFirst ? "newest" : "oldest";
-
-    restoreAnchor();
+    restoreExecutionPresentation(list, { mode, scrollTop, before, newestFirst, restoreAnchor });
   }
 
   return {
@@ -105,6 +100,15 @@ export function createExecutionRendering({
       return reorderRoot;
     }
   };
+}
+
+function restoreExecutionPresentation(list, { mode, scrollTop, before, newestFirst, restoreAnchor }) {
+  $("executionMode").value = mode;
+  list.scrollTop = scrollTop;
+  updateRootPagination(before, newestFirst);
+  $("executionOrder").value = newestFirst ? "newest" : "oldest";
+
+  restoreAnchor();
 }
 
 function createExecutionDetailRenderer({
