@@ -32,25 +32,14 @@ export function createExecutionView(
 ) {
   const view = createViewState();
   const historyState = createExecutionHistoryState();
-  const { childState, childPages, requests, history, jump, rootRequest } = historyState;
+  const { childState, requests, history, jump, rootRequest } = historyState;
 
   const jumpTo = createJumpAction(jump, requests, refresh);
   const navigation = createExecutionNavigation(jumpTo);
   const selectAgent = createAgentSelection(view, requests, refresh, () => reset());
   const detail = createViewDetails(historyState, refresh);
-  const { detailState, expanded, loadDetail, loadChildren, restoreExpanded } = detail;
-  const { receiveTarget, receiveUnavailableTarget } = createExecutionTarget({
-    jump,
-    requests,
-    expanded,
-    getPage: (parent) => (parent ? childPages.get(parent) : { events: history.rows, before: history.before }),
-    refresh,
-    render,
-    revealExecutionTarget,
-    loadDetail,
-    setStatus,
-    clearPendingRequests
-  });
+  const { detailState, expanded, loadChildren, restoreExpanded } = detail;
+  const target = createViewTarget(historyState, detail, { refresh, render, setStatus, clearPendingRequests });
 
   const { clearDetails, reset, rendering } = createViewPresentation(historyState, {
     view,
@@ -87,7 +76,7 @@ export function createExecutionView(
 
   return createResponseLifecycle(historyState, {
     view,
-    receiveUnavailableTarget,
+    receiveUnavailableTarget: target.receiveUnavailableTarget,
     setStatus,
     reset,
     clearPendingRequests,
@@ -99,7 +88,7 @@ export function createExecutionView(
     restoreExpanded,
     expanded,
     clearDetails,
-    receiveTarget
+    receiveTarget: target.receiveTarget
   });
 }
 
@@ -417,4 +406,23 @@ function createViewDetails({ childPages, childState, requests }, refresh) {
   const loads = createExecutionLoads({ expanded, childPages, childState, detailState, requests, refresh });
 
   return { detailState, expanded, blockPreferences, renderedDetails, ...loads };
+}
+
+function createViewTarget(
+  { jump, requests, childPages, history },
+  { expanded, loadDetail },
+  { refresh, render, setStatus, clearPendingRequests }
+) {
+  return createExecutionTarget({
+    jump,
+    requests,
+    expanded,
+    getPage: (parent) => (parent ? childPages.get(parent) : { events: history.rows, before: history.before }),
+    refresh,
+    render,
+    revealExecutionTarget,
+    loadDetail,
+    setStatus,
+    clearPendingRequests
+  });
 }
