@@ -12,7 +12,8 @@ import {
   mergeDetail,
   stalledCursor,
   createRequestQueue,
-  rootRenderStrategy
+  rootRenderStrategy,
+  createPageRestoration
 } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
@@ -30,10 +31,9 @@ export function createExecutionView(
 
   const { childNewest, setChildNewest } = createChildOrder(childOrders);
   const pendingChildren = new Set();
-  let restoreRootCount = 0;
+  const restoration = createPageRestoration();
   let pendingRootBefore;
 
-  const restoreChildCounts = new Map();
   let newestFirst = savedExecutionOrder();
 
   let agentId,
@@ -103,8 +103,7 @@ export function createExecutionView(
     jumpSerial++;
     jumpTarget = undefined;
     pendingRootBefore = undefined;
-    restoreRootCount = 0;
-    restoreChildCounts.clear();
+    restoration.clear();
     requests.clearQueued();
     requests.clearPriority();
     revision++;
@@ -424,12 +423,8 @@ export function createExecutionView(
       before: data.nextBefore
     });
     const page = childPages.get(req.args.parentId);
-    const target = restoreChildCounts.get(req.args.parentId) ?? 0;
-
-    if (page.before != null && page.events.length < target) {
+    if (restoration.needsChild(req.args.parentId, page.before, page.events.length)) {
       loadChildren(req.args.parentId, page.before);
-    } else {
-      restoreChildCounts.delete(req.args.parentId);
     }
 
     const update = childRenderers.get(req.args.parentId);
@@ -459,14 +454,9 @@ export function createExecutionView(
   function restoreGenerationPages(data) {
     if (grouped && generation !== data.generation) {
       if (sourceLineage && sourceLineage === data.sourceLineage) {
-        restoreRootCount = Math.max(restoreRootCount, rows.length);
-
-        for (const [id, page] of childPages) {
-          restoreChildCounts.set(id, Math.max(restoreChildCounts.get(id) ?? 0, page.events.length));
-        }
+        restoration.remember(rows.length, childPages);
       } else {
-        restoreRootCount = 0;
-        restoreChildCounts.clear();
+        restoration.clear();
 
         if (sourceLineage) {
           expanded.clear();
@@ -480,10 +470,8 @@ export function createExecutionView(
   }
 
   function scheduleRootRestoration() {
-    if (grouped && before != null && rows.length < restoreRootCount) {
+    if (restoration.needsRoot(grouped, before, rows.length)) {
       requests.prioritize({ kind: "events", before });
-    } else {
-      restoreRootCount = 0;
     }
   }
 
