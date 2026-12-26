@@ -261,110 +261,19 @@ export function createExecutionView(
     return;
   }
 
-  function restoreGenerationPages(data) {
-    if (grouped && generation !== data.generation) {
-      if (sourceLineage && sourceLineage === data.sourceLineage) {
-        restoration.remember(rows.length, childPages);
-      } else {
-        restoration.clear();
-
-        if (sourceLineage) {
-          expanded.clear();
-        }
+  const receiveRootPage = createRootHistoryReceiver({
+    getState: () => ({ grouped, generation, lineage, sourceLineage, before, rows }),
+    setState: (state) => {
+      if ("sourceLineage" in state) {
+        sourceLineage = state.sourceLineage;
       }
-
-      childState.clear();
-      sourceLineage = data.sourceLineage;
-    }
-  }
-
-  function scheduleRootRestoration() {
-    if (restoration.needsRoot(grouped, before, rows.length)) {
-      requests.prioritize({ kind: "events", before });
-    }
-  }
-
-  function renderRootUpdate(strategy, previousIds, previousRows) {
-    if (strategy === "append") {
-      rendering.appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
-    } else if (strategy === "reconcile") {
-      rendering.reconcileRoot(previousRows);
-    } else {
-      render();
-    }
-  }
-
-  function skipRootUpdate(req, data, diagnosticsChanged) {
-    if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
-      clearDetails();
-
-      if (!grouped) {
-        expanded.clear();
+      if ("rows" in state) {
+        ({ generation, lineage, rows, before } = state);
       }
-
-      detailState.clearPending();
-      requests.clearQueued();
-    } else if (
-      !req.locateTarget &&
-      generation === data.generation &&
-      req.args.before == null &&
-      rows.length &&
-      sameEvents(data.events, rows) &&
-      !diagnostics.hasSessions &&
-      !diagnosticsChanged
-    ) {
-      if (requests.hasPending()) {
-        refresh();
-      }
-
-      return true;
-    }
-
-    return false;
-  }
-
-  function receiveRootPage(req, data, diagnosticsChanged) {
-    restoreGenerationPages(data);
-
-    if (skipRootUpdate(req, data, diagnosticsChanged)) {
-      return;
-    }
-
-    const sameLineage = lineage && lineage === data.lineage;
-    const previousRows = rows;
-    const strategy = rootRenderStrategy({
-      sameLineage: !!sameLineage,
-      sameGeneration: generation === data.generation,
-      before: req.args.before,
-      locating: !!req.locateTarget,
-      hasTerminalDiagnostics:
-        diagnosticsChanged || diagnostics.hasDiagnostics,
-      canAppend: !!rendering.appendRootPage,
-      canReconcile: !!rendering.reconcileRoot
-    });
-    const previousIds = strategy === "append" ? new Set(rows.map((event) => event.id)) : null;
-
-    generation = data.generation;
-    lineage = data.lineage;
-
-    ({ rows, before } = mergeRootPage(rows, data, req.args.before, sameLineage));
-
-    scheduleRootRestoration();
-
-    renderRootUpdate(strategy, previousIds, previousRows);
-
-    restoreExpanded(rows);
-
-    if (req.jumpSerial === jump.serial && req.locateTarget === jump.target && jump.target) {
-      requests.prioritize({ kind: "events", targetId: jump.target });
-    }
-
-    if (requests.hasPending()) {
-      refresh();
-    }
-
-    return;
-  }
+    },
+    restoration, childPages, expanded, childState, requests, rendering,
+    render, clearDetails, detailState, diagnostics, refresh, restoreExpanded, jump
+  });
 
   function receiveEvents(req, data) {
     if (req.args.targetId) {
@@ -671,4 +580,122 @@ function createExecutionResponseGuard({ getGeneration, jump, requests, rootReque
   }
 
   return { acceptResponse, rejectStalledCursor };
+}
+
+function createRootHistoryReceiver({
+  getState, setState, restoration, childPages, expanded, childState, requests, rendering,
+  render, clearDetails, detailState, diagnostics, refresh, restoreExpanded, jump
+}) {
+  function restoreGenerationPages(data) {
+    const { grouped, generation, sourceLineage, rows } = getState();
+    if (grouped && generation !== data.generation) {
+      if (sourceLineage && sourceLineage === data.sourceLineage) {
+        restoration.remember(rows.length, childPages);
+      } else {
+        restoration.clear();
+
+        if (sourceLineage) {
+          expanded.clear();
+        }
+      }
+
+      childState.clear();
+      setState({ sourceLineage: data.sourceLineage });
+    }
+  }
+
+  function scheduleRootRestoration() {
+    const { grouped, before, rows } = getState();
+    if (restoration.needsRoot(grouped, before, rows.length)) {
+      requests.prioritize({ kind: "events", before });
+    }
+  }
+
+  function renderRootUpdate(strategy, previousIds, previousRows) {
+    const { rows } = getState();
+    if (strategy === "append") {
+      rendering.appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
+    } else if (strategy === "reconcile") {
+      rendering.reconcileRoot(previousRows);
+    } else {
+      render();
+    }
+  }
+
+  function skipRootUpdate(req, data, diagnosticsChanged) {
+    const { generation, lineage, grouped, rows } = getState();
+    if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
+      clearDetails();
+
+      if (!grouped) {
+        expanded.clear();
+      }
+
+      detailState.clearPending();
+      requests.clearQueued();
+    } else if (
+      !req.locateTarget &&
+      generation === data.generation &&
+      req.args.before == null &&
+      rows.length &&
+      sameEvents(data.events, rows) &&
+      !diagnostics.hasSessions &&
+      !diagnosticsChanged
+    ) {
+      if (requests.hasPending()) {
+        refresh();
+      }
+
+      return true;
+    }
+
+    return false;
+  }
+
+  function receiveRootPage(req, data, diagnosticsChanged) {
+    restoreGenerationPages(data);
+
+    if (skipRootUpdate(req, data, diagnosticsChanged)) {
+      return;
+    }
+
+    const { generation, lineage, rows } = getState();
+    const sameLineage = lineage && lineage === data.lineage;
+    const previousRows = rows;
+    const strategy = rootRenderStrategy({
+      sameLineage: !!sameLineage,
+      sameGeneration: generation === data.generation,
+      before: req.args.before,
+      locating: !!req.locateTarget,
+      hasTerminalDiagnostics:
+        diagnosticsChanged || diagnostics.hasDiagnostics,
+      canAppend: !!rendering.appendRootPage,
+      canReconcile: !!rendering.reconcileRoot
+    });
+    const previousIds = strategy === "append" ? new Set(rows.map((event) => event.id)) : null;
+
+    setState({
+      generation: data.generation,
+      lineage: data.lineage,
+      ...mergeRootPage(rows, data, req.args.before, sameLineage)
+    });
+
+    scheduleRootRestoration();
+
+    renderRootUpdate(strategy, previousIds, previousRows);
+
+    restoreExpanded(getState().rows);
+
+    if (req.jumpSerial === jump.serial && req.locateTarget === jump.target && jump.target) {
+      requests.prioritize({ kind: "events", targetId: jump.target });
+    }
+
+    if (requests.hasPending()) {
+      refresh();
+    }
+
+    return;
+  }
+
+  return receiveRootPage;
 }
