@@ -44,3 +44,19 @@ export function collectSamples(runs, labelKey) {
     })
   }));
 }
+
+export function summarizeByOrder(samples, labelKey, fields) {
+  assert.equal(samples.baseline.length, samples.candidate.length);
+  assert.ok(samples.baseline.length >= 2, "Both execution orders are required");
+
+  return [0, 1].map((parity) => {
+    const baseline = samples.baseline.filter((_, index) => index % 2 === parity);
+    const candidate = samples.candidate.filter((_, index) => index % 2 === parity);
+
+    return {
+      first: parity === 0 ? "baseline" : "candidate",
+      repetitions: baseline.length,
+      summary: summarize(collectSamples(baseline, labelKey), collectSamples(candidate, labelKey), fields)
+    };
+  });
+}
