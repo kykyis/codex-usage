@@ -13,7 +13,8 @@ import {
   stalledCursor,
   createRequestQueue,
   rootRenderStrategy,
-  createPageRestoration
+  createPageRestoration,
+  createJumpState
 } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
@@ -47,16 +48,10 @@ export function createExecutionView(
   let observedSessions = [];
   let terminalOmitted = null,
     terminalPollingUnavailable = null;
-  let jumpTarget,
-    jumpToCell = false,
-    jumpSerial = 0,
-    jumpRecovery = 0;
+  const jump = createJumpState();
 
   function jumpTo(target, cell = false) {
-    jumpSerial++;
-    jumpRecovery = 0;
-    jumpToCell = cell;
-    jumpTarget = target;
+    jump.start(target, cell);
     $("executionFilter").value = "all";
     requests.prioritize({ kind: "events", targetId: target });
     refresh();
@@ -100,8 +95,7 @@ export function createExecutionView(
     clearDetails();
     expanded.clear();
     pendingDetails.clear();
-    jumpSerial++;
-    jumpTarget = undefined;
+    jump.invalidate();
     pendingRootBefore = undefined;
     restoration.clear();
     requests.clearQueued();
@@ -266,7 +260,7 @@ export function createExecutionView(
   }
 
   function receiveUnavailableTarget(req, data) {
-    if (req.jumpSerial !== jumpSerial || (req.args.targetId ?? req.locateTarget) !== jumpTarget) {
+    if (req.jumpSerial !== jump.serial || (req.args.targetId ?? req.locateTarget) !== jump.target) {
       if (requests.hasPending()) {
         refresh();
       }
@@ -274,15 +268,15 @@ export function createExecutionView(
       return;
     }
 
-    if (data?.stale && jumpRecovery++ === 0) {
+    if (data?.stale && jump.retry()) {
       clearPendingRequests();
-      requests.prioritize({ kind: "events", locateTarget: jumpTarget });
+      requests.prioritize({ kind: "events", locateTarget: jump.target });
       refresh();
 
       return;
     }
 
-    jumpTarget = undefined;
+    jump.clear();
     setStatus("Target unavailable · refresh history", "error");
 
     if (data?.stale) {
@@ -337,7 +331,7 @@ export function createExecutionView(
     }
 
     if (page && page.before === null) {
-      jumpTarget = undefined;
+      jump.clear();
       setStatus("Target unavailable in loaded history", "error");
 
       return true;
@@ -347,7 +341,7 @@ export function createExecutionView(
       kind: "events",
       ...(parent ? { parentId: parent } : {}),
       ...(page?.before != null ? { before: page.before } : {}),
-      locateTarget: jumpTarget
+      locateTarget: jump.target
     });
     refresh();
 
@@ -355,7 +349,7 @@ export function createExecutionView(
   }
 
   function receiveTarget(req, data) {
-    if (req.jumpSerial !== jumpSerial || req.args.targetId !== jumpTarget) {
+    if (req.jumpSerial !== jump.serial || req.args.targetId !== jump.target) {
       if (requests.hasPending()) {
         refresh();
       }
@@ -366,7 +360,7 @@ export function createExecutionView(
     // Target pages locate the ancestor; extend the loaded suffix without gaps.
     const parent = req.args.parentId;
     const page = parent ? childPages.get(parent) : { events: rows, before };
-    const wanted = data.targetParent && data.targetParent !== parent ? data.targetParent : jumpTarget;
+    const wanted = data.targetParent && data.targetParent !== parent ? data.targetParent : jump.target;
 
     if (extendTargetPage(page, wanted, parent)) {
       return;
@@ -374,7 +368,7 @@ export function createExecutionView(
 
     if (data.targetParent && data.targetParent !== req.args.parentId) {
       expanded.add(data.targetParent);
-      requests.prioritize({ kind: "events", parentId: data.targetParent, targetId: jumpTarget });
+      requests.prioritize({ kind: "events", parentId: data.targetParent, targetId: jump.target });
       render();
       refresh();
 
@@ -385,20 +379,20 @@ export function createExecutionView(
   }
 
   function revealLoadedTarget(page) {
-    expanded.add(jumpTarget);
-    const targetEvent = page?.events.find((event) => event.id === jumpTarget);
+    expanded.add(jump.target);
+    const targetEvent = page?.events.find((event) => event.id === jump.target);
 
-    if (targetEvent?.group && !jumpToCell) {
-      expanded.add("script:" + jumpTarget);
+    if (targetEvent?.group && !jump.cell) {
+      expanded.add("script:" + jump.target);
     }
 
-    const target = jumpTarget,
-      serial = jumpSerial,
-      cell = jumpToCell;
+    const target = jump.target,
+      serial = jump.serial,
+      cell = jump.cell;
 
-    jumpTarget = undefined;
+    jump.clear();
     render();
-    revealExecutionTarget(target, cell, () => serial === jumpSerial);
+    revealExecutionTarget(target, cell, () => serial === jump.serial);
 
     if (!cell && targetEvent?.kind !== "turn") {
       loadDetail(target);
@@ -437,8 +431,8 @@ export function createExecutionView(
 
     restoreExpanded(page.events);
 
-    if (req.jumpSerial === jumpSerial && req.locateTarget && req.locateTarget === jumpTarget) {
-      requests.prioritize({ kind: "events", parentId: req.args.parentId, targetId: jumpTarget });
+    if (req.jumpSerial === jump.serial && req.locateTarget && req.locateTarget === jump.target) {
+      requests.prioritize({ kind: "events", parentId: req.args.parentId, targetId: jump.target });
       refresh();
 
       return;
@@ -544,8 +538,8 @@ export function createExecutionView(
 
     restoreExpanded(rows);
 
-    if (req.jumpSerial === jumpSerial && req.locateTarget === jumpTarget && jumpTarget) {
-      requests.prioritize({ kind: "events", targetId: jumpTarget });
+    if (req.jumpSerial === jump.serial && req.locateTarget === jump.target && jump.target) {
+      requests.prioritize({ kind: "events", targetId: jump.target });
     }
 
     if (requests.hasPending()) {
@@ -607,8 +601,8 @@ export function createExecutionView(
       return false;
     }
 
-    if (req.locateTarget === jumpTarget) {
-      jumpTarget = undefined;
+    if (req.locateTarget === jump.target) {
+      jump.clear();
     }
 
     setStatus("History cursor did not advance", "error");
@@ -654,7 +648,7 @@ export function createExecutionView(
     snapshot() {
       const next = requests.take();
 
-      return executionRequest(next, { revision, jumpSerial, agentId, grouped, mode, generation });
+      return executionRequest(next, { revision, jumpSerial: jump.serial, agentId, grouped, mode, generation });
     },
     receive(req, message) {
       if (req.revision !== revision) {
