@@ -88,13 +88,7 @@ export function formatScript(source) {
 
     out += ch;
 
-    if (ch === ";" && depth === 0) {
-      out += "\n";
-    }
-
-    if (ch === "," && depth > 0) {
-      out += "\n" + "  ".repeat(Math.min(depth, 12));
-    }
+    out += layoutSeparator(ch, depth);
   }
 
   return quote || depth !== 0 ? source : out.trimEnd();
@@ -102,4 +96,16 @@ export function formatScript(source) {
 
 function unsupportedScriptLayout(source) {
   return source.includes("\n") || source.length > 32000 || ["`", "/", "\\"].some((ch) => source.includes(ch));
+}
+
+function layoutSeparator(ch, depth) {
+  if (ch === ";" && depth === 0) {
+    return "\n";
+  }
+
+  if (ch === "," && depth > 0) {
+    return "\n" + "  ".repeat(Math.min(depth, 12));
+  }
+
+  return "";
 }
