@@ -69,3 +69,20 @@ Run `node --expose-gc scripts/benchmark-execution.mjs 10000` for synthetic cold/
 ## Execution RC2
 
 CI 220 (49536602716) passed for 01a55043e79bb943c08231a8a8dd051ab07f3b50. Includes parser, reader, service, UI, syntax/diff tests and existing package checks. Desktop acceptance pending: newest-first and oldest-first pagination, live refresh while scrolled, agent navigation, raw copy, long/partial details, light/dark and narrow panel, Usage regression. Explicit diff rendering requires a saved diff field; no reconstructed patches.
+
+## Final hardening comparison
+
+Use immediate baseline `724b13926e448de1094c3379118f46408500390d` in a separate worktree, independently compiled with the locked compiler. Keep the historical collector comparison as a separate gate.
+
+```bash
+node scripts/compare-collector.mjs "$BASELINE" --refactor
+node scripts/benchmark-collector.mjs "$BASELINE" 100 100 src/collector/incremental-collector.mjs
+EXECUTION_BENCH_MODULE="$BASELINE/src/collector/execution-reader.mjs" node --expose-gc scripts/benchmark-execution.mjs 10000
+EXECUTION_BENCH_MODULE="$BASELINE/src/server/execution-service.mjs" node --expose-gc scripts/benchmark-execution-service.mjs 10000 --turn
+```
+
+Run the execution commands again without the environment override for the candidate. Use identical Node versions and workloads, at least three independent repetitions, and alternate execution order where possible. Investigate median time or retained heap regressions above 10%; do not treat transient heap deltas as retained heap or a single noisy run as proof. Exact collector results and logical counters must match.
+
+### Append reuse limitation
+
+Collector and execution snapshot reuse assume append-only rollout histories. Boundary fingerprints sample the beginning and previous complete-record boundary rather than hashing the entire prefix. A simultaneous interior rewrite and append outside those samples may escape detection. This is a pre-existing performance tradeoff, not a full integrity guarantee. Full reload or reopening the panel rebuilds the relevant cached state.
