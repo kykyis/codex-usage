@@ -3,7 +3,7 @@ import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
 import { createRootRenderer, updateRootPagination } from "./execution-root-renderer.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
-import { sameEvents, mergePages, mergeRootPage, executionRequest, orderedEvents } from "./execution-pages.mjs";
+import { sameEvents, mergePages, mergeRootPage, executionRequest, orderedEvents, mergeDetail, stalledCursor } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 
@@ -608,10 +608,7 @@ export function createExecutionView(
 
   function rejectStalledCursor(req, data) {
     if (
-      req.kind !== "events" ||
-      req.args.before == null ||
-      data.nextBefore == null ||
-      !(data.nextBefore >= req.args.before)
+      !stalledCursor(req.kind, req.args.before, data.nextBefore)
     ) {
       return false;
     }
@@ -753,13 +750,6 @@ function renderAgentOptions(agents) {
     option.textContent = agent.role + " · " + agent.id.slice(-8);
     select.append(option);
   }
-}
-
-function mergeDetail(previous, offset, data) {
-  const event = data.event;
-  const prefix = offset ? (previous?.text ?? "") : "";
-
-  return { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset };
 }
 
 function bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory }) {

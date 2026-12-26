@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergePages, mergeRootPage, sameEvents, executionRequest, orderedEvents } from "../src/ui/execution-pages.mjs";
+import { mergePages, mergeRootPage, sameEvents, executionRequest, orderedEvents, mergeDetail, stalledCursor } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
 
@@ -114,4 +114,23 @@ test("empty refresh with no remaining history has a null cursor", () => {
     rows: [],
     before: null
   });
+});
+
+test("detail chunks append only for nonzero offsets", () => {
+  const previous = { text: "first" };
+  const data = { event: { id: "1", text: "second" }, nextOffset: null };
+
+  assert.deepEqual(mergeDetail(previous, 5, data), { id: "1", text: "firstsecond", nextOffset: null });
+  assert.deepEqual(mergeDetail(previous, 0, data), { id: "1", text: "second", nextOffset: null });
+  assert.deepEqual(previous, { text: "first" });
+});
+
+test("cursor validation rejects nonadvancing event pages only", () => {
+  assert.equal(stalledCursor("events", 5, 5), true);
+  assert.equal(stalledCursor("events", 5, 6), true);
+  assert.equal(stalledCursor("events", 5, 0), false);
+  assert.equal(stalledCursor("events", 0, 0), true);
+  assert.equal(stalledCursor("events", 5, null), false);
+  assert.equal(stalledCursor("events", 5, NaN), false);
+  assert.equal(stalledCursor("detail", 5, 5), false);
 });

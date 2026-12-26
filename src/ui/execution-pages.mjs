@@ -107,3 +107,25 @@ export function executionRequest(next, { revision, jumpSerial, agentId, grouped,
 export function orderedEvents(events, newestFirst) {
   return newestFirst ? [...events].reverse() : events;
 }
+
+/**
+ * @template {{text?: string}} T
+ * @param {{text?: string} | undefined} previous
+ * @param {number | undefined} offset
+ * @param {{event: T, nextOffset?: number | null}} data
+ */
+export function mergeDetail(previous, offset, data) {
+  const event = data.event;
+  const prefix = offset ? (previous?.text ?? "") : "";
+
+  return { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset };
+}
+
+/**
+ * @param {string} kind
+ * @param {number | null | undefined} before
+ * @param {number | null | undefined} nextBefore
+ */
+export function stalledCursor(kind, before, nextBefore) {
+  return kind === "events" && before != null && nextBefore != null && nextBefore >= before;
+}
