@@ -46,14 +46,9 @@ export function createExecutionView(
 
   let newestFirst = savedExecutionOrder();
 
-  let agentId,
-    generation,
-    lineage,
-    sourceLineage,
-    before,
-    revision = 0;
+  let agentId, revision = 0;
+  const history = createExecutionHistory();
   const requests = createRequestQueue();
-  let rows = [];
   const diagnostics = createTerminalDiagnostics();
   const jump = createJumpState();
 
@@ -90,7 +85,7 @@ export function createExecutionView(
     jump,
     requests,
     expanded,
-    getPage: (parent) => (parent ? childPages.get(parent) : { events: rows, before }),
+    getPage: (parent) => (parent ? childPages.get(parent) : { events: history.rows, before: history.before }),
     refresh,
     render,
     revealExecutionTarget,
@@ -102,13 +97,7 @@ export function createExecutionView(
   const { clearDetails, reset } = createExecutionReset({
     childOrders,
     childState,
-    clearHistory: () => {
-      generation = undefined;
-      lineage = undefined;
-      sourceLineage = undefined;
-      before = undefined;
-      rows = [];
-    },
+    clearHistory: history.clear,
     diagnostics,
     detailState,
     blockPreferences,
@@ -124,7 +113,7 @@ export function createExecutionView(
     render
   });
   const rendering = createExecutionRendering({
-    getState: () => ({ rows, before, newestFirst, mode, agents }),
+    getState: () => ({ rows: history.rows, before: history.before, newestFirst, mode, agents }),
     diagnostics, navigation, jumpTo, childNewest, setChildNewest, details, renderedDetails,
     failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, loadDetail
   });
@@ -141,7 +130,7 @@ export function createExecutionView(
     setOrder: (value) => {
       newestFirst = value;
     },
-    getBefore: () => before,
+    getBefore: () => history.before,
     reset,
     requests,
     refresh,
@@ -159,21 +148,14 @@ export function createExecutionView(
   }
 
   const { receiveUnavailable, receiveChildPage } = createExecutionPageReceiver({
-    getState: () => ({ grouped, generation }),
+    getState: () => ({ grouped, generation: history.generation }),
     receiveUnavailableTarget, setStatus, reset, clearPendingRequests, requests, refresh,
     detailState, rendering, render, childState, restoration, loadChildren, restoreExpanded, jump
   });
 
   const receiveRootPage = createRootHistoryReceiver({
-    getState: () => ({ grouped, generation, lineage, sourceLineage, before, rows }),
-    setState: (state) => {
-      if ("sourceLineage" in state) {
-        sourceLineage = state.sourceLineage;
-      }
-      if ("rows" in state) {
-        ({ generation, lineage, rows, before } = state);
-      }
-    },
+    getState: () => ({ grouped, ...history.snapshot() }),
+    setState: history.update,
     restoration, childPages, expanded, childState, requests, rendering,
     render, clearDetails, detailState, diagnostics, refresh, restoreExpanded, jump
   });
@@ -198,7 +180,7 @@ export function createExecutionView(
   });
 
   const responses = createExecutionResponseGuard({
-    getGeneration: () => generation,
+    getGeneration: () => history.generation,
     jump,
     requests,
     rootRequest,
@@ -215,7 +197,7 @@ export function createExecutionView(
       agentId = undefined;
       agents = [];
     },
-    getSnapshot: () => ({ revision, jumpSerial: jump.serial, agentId, grouped, mode, generation }),
+    getSnapshot: () => ({ revision, jumpSerial: jump.serial, agentId, grouped, mode, generation: history.generation }),
     responses,
     receiveUnavailable,
     receiveAgents,
@@ -809,4 +791,29 @@ function createExecutionReset({
   }
 
   return { clearDetails, reset };
+}
+
+function createExecutionHistory() {
+  let state = { rows: [], before: undefined, generation: undefined, lineage: undefined, sourceLineage: undefined };
+
+  return {
+    get rows() {
+      return state.rows;
+    },
+    get before() {
+      return state.before;
+    },
+    get generation() {
+      return state.generation;
+    },
+    snapshot() {
+      return { ...state };
+    },
+    update(next) {
+      state = { ...state, ...next };
+    },
+    clear() {
+      state = { rows: [], before: undefined, generation: undefined, lineage: undefined, sourceLineage: undefined };
+    }
+  };
 }
