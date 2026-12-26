@@ -274,3 +274,56 @@ export function createJumpState() {
     }
   };
 }
+
+export function createDetailState() {
+  /** @type {Map<string, {text?: string}>} */
+  const details = new Map();
+  /** @type {Map<string, number>} */
+  const failed = new Map();
+  /** @type {Set<string>} */
+  const pending = new Set();
+
+  return {
+    details,
+    failed,
+    /** @param {string} id */
+    begin(id) {
+      if (pending.has(id)) {
+        return false;
+      }
+
+      failed.delete(id);
+      pending.add(id);
+
+      return true;
+    },
+    /** @param {string} id */
+    needsLoad(id) {
+      return !details.has(id) && !failed.has(id) && !pending.has(id);
+    },
+    /** @param {string} id */
+    complete(id) {
+      pending.delete(id);
+    },
+    /** @param {string} id
+     * @param {number} offset */
+    fail(id, offset) {
+      failed.set(id, offset);
+    },
+    /** @param {number | undefined} offset
+     * @param {{event: {id: string, text?: string}, nextOffset?: number | null}} data */
+    accept(offset, data) {
+      const id = data.event.id;
+
+      failed.delete(id);
+      details.set(id, mergeDetail(details.get(id), offset, data));
+    },
+    clearPending() {
+      pending.clear();
+    },
+    clearCache() {
+      details.clear();
+      failed.clear();
+    }
+  };
+}
