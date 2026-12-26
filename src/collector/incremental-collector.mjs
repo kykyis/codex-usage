@@ -27,80 +27,11 @@ export function createIncrementalCollector(home, { read = readSession } = {}) {
     };
   }
 
-  function canAppend(previous, stat) {
-    return previous?.checkpoint && stat.dev === previous.dev && stat.ino === previous.ino && stat.size > previous.size;
-  }
-
-  async function readStableSession(file, next) {
-    const previous = cache.get(file.path);
-
-    for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
-      const stat = await lstat(file.path);
-
-      if (!stat.isFile() || (await realpath(file.path)) !== file.path) {
-        throw new Error("Unsafe session file");
-      }
-
-      const key = fileIdentity(stat);
-
-      if (attempt === 0 && previous?.key === key) {
-        metrics.hits++;
-        next.set(file.path, previous);
-
-        return previous.result;
-      }
-
-      const plain = !file.path.endsWith(".zst");
-      let checkpoint = plain ? {} : undefined;
-
-      try {
-        if (
-          attempt === 0 &&
-          plain &&
-          canAppend(previous, stat) &&
-          (await readBoundarySignature(file, previous.checkpoint.offset, metrics)) === previous.signature
-        ) {
-          checkpoint = previous.checkpoint;
-          metrics.appendReads++;
-        } else {
-          metrics.fullReads++;
-        }
-
-        const result = await readUsageEvents(file, checkpoint, read, metrics);
-
-        const signature = checkpoint ? await readBoundarySignature(file, checkpoint.offset, metrics) : undefined;
-        const after = await lstat(file.path);
-
-        if (fileIdentity(after) !== key) {
-          throw new Error("Session changed during scan");
-        }
-
-        next.set(file.path, {
-          key,
-          dev: stat.dev,
-          ino: stat.ino,
-          size: stat.size,
-          checkpoint,
-          signature,
-          result
-        });
-
-        return result;
-      } catch (error) {
-        if (attempt === MAX_READ_ATTEMPTS - 1) {
-          throw error;
-        }
-      }
-    }
-
-    throw new Error("Unstable session file");
-  }
-
   async function scan() {
     const started = performance.now();
     const before = { ...metrics };
     const next = new Map();
-    const snapshot = await collectUsage(home, (file) => readStableSession(file, next));
+    const snapshot = await collectUsage(home, (file) => readStableSession(file, next, cache.get(file.path), read, metrics));
 
     cache = next;
     metrics.scans++;
@@ -185,4 +116,72 @@ async function readUsageEvents(file, checkpoint, read, metrics) {
     )),
     events
   };
+}
+
+function canAppend(previous, stat) {
+  return previous?.checkpoint && stat.dev === previous.dev && stat.ino === previous.ino && stat.size > previous.size;
+}
+
+async function readStableSession(file, next, previous, read, metrics) {
+
+  for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
+    const stat = await lstat(file.path);
+
+    if (!stat.isFile() || (await realpath(file.path)) !== file.path) {
+      throw new Error("Unsafe session file");
+    }
+
+    const key = fileIdentity(stat);
+
+    if (attempt === 0 && previous?.key === key) {
+      metrics.hits++;
+      next.set(file.path, previous);
+
+      return previous.result;
+    }
+
+    const plain = !file.path.endsWith(".zst");
+    let checkpoint = plain ? {} : undefined;
+
+    try {
+      if (
+        attempt === 0 &&
+        plain &&
+        canAppend(previous, stat) &&
+        (await readBoundarySignature(file, previous.checkpoint.offset, metrics)) === previous.signature
+      ) {
+        checkpoint = previous.checkpoint;
+        metrics.appendReads++;
+      } else {
+        metrics.fullReads++;
+      }
+
+      const result = await readUsageEvents(file, checkpoint, read, metrics);
+
+      const signature = checkpoint ? await readBoundarySignature(file, checkpoint.offset, metrics) : undefined;
+      const after = await lstat(file.path);
+
+      if (fileIdentity(after) !== key) {
+        throw new Error("Session changed during scan");
+      }
+
+      next.set(file.path, {
+        key,
+        dev: stat.dev,
+        ino: stat.ino,
+        size: stat.size,
+        checkpoint,
+        signature,
+        result
+      });
+
+      return result;
+    } catch (error) {
+      if (attempt === MAX_READ_ATTEMPTS - 1) {
+        throw error;
+      }
+    }
+  }
+
+  throw new Error("Unstable session file");
 }
