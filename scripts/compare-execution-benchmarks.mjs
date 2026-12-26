@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
+import { collectSamples, summarize } from "./benchmark-summary.mjs";
 
 function run(script, args, modulePath) {
   const child = spawnSync(process.execPath, ["--expose-gc", "scripts/" + script, ...args], {
