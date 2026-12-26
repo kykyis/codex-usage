@@ -2,7 +2,7 @@
 
 ## Current gates
 
-CI runs on main pushes and pull requests using Node 22. The Ubuntu `quality` job checks formatting, lint, TypeScript, tests, build, package, isolated package smoke, independently compiled collector baseline comparison and collector/execution benchmarks. The `macos` job runs tests, package and isolated smoke checks. Both install locked dependencies with `npm ci --ignore-scripts`.
+CI runs on main pushes and pull requests using Node 22. The Ubuntu `quality` job checks formatting, lint (zero warnings), TypeScript, scoped UI type checking, tests, build, package, isolated package smoke, independently compiled collector baseline comparison and collector/execution benchmarks. The `macos` job runs tests, package and isolated smoke checks. Both install locked dependencies with `npm ci --ignore-scripts`.
 
 Regression suites cover token parsing and accounting, session graph and attribution, compressed and incremental rollouts, security, model catalog, MCP transport and runtime, lifecycle, polling, formatting, generated UI and architecture boundaries. Test presence does not establish that a particular revision passed.
 
