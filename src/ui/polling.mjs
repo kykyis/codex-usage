@@ -13,38 +13,22 @@ export function createPolling({
     visible = true,
     suspended = false,
     interval = 0;
-  let timer,
-    watchdog,
-    pending,
+  const timer = createTimerSlot(clock, "clearInterval");
+  const watchdog = createTimerSlot(clock, "clearTimeout");
+  let pending,
     queued = false,
     nextId = 2;
   const ready = () => connected && visible && !suspended;
 
-  function stop() {
-    if (timer !== undefined) {
-      clock.clearInterval(timer);
-    }
-
-    timer = undefined;
-  }
-
-  function stopWatchdog() {
-    if (watchdog !== undefined) {
-      clock.clearTimeout(watchdog);
-    }
-
-    watchdog = undefined;
-  }
-
   function schedule() {
-    stop();
+    timer.clear();
 
     if (ready() && interval && !pending?.timedOut) {
-      timer = clock.setInterval(() => {
+      timer.set(clock.setInterval(() => {
         if (!pending) {
           refresh();
         }
-      }, interval);
+      }, interval));
     }
   }
   function refresh() {
@@ -58,11 +42,11 @@ export function createPolling({
     const request = { id: nextId++, ...snapshot() };
 
     pending = request;
-    watchdog = clock.setTimeout(() => {
+    watchdog.set(clock.setTimeout(() => {
       request.timedOut = true;
-      stop();
+      timer.clear();
       onTimeout(pending);
-    }, timeoutMs);
+    }, timeoutMs));
     send(request);
   }
 
@@ -102,8 +86,8 @@ export function createPolling({
     },
     suspend() {
       suspended = true;
-      stop();
-      stopWatchdog();
+      timer.clear();
+      watchdog.clear();
     },
     resume() {
       if (!suspended) {
@@ -130,7 +114,7 @@ export function createPolling({
       const request = pending;
 
       pending = undefined;
-      stopWatchdog();
+      watchdog.clear();
 
       if (!suspended) {
         onResult(request, message);
@@ -141,6 +125,23 @@ export function createPolling({
       if (queued && ready()) {
         refresh();
       }
+    }
+  };
+}
+
+function createTimerSlot(clock, clearMethod) {
+  let handle;
+
+  return {
+    set(value) {
+      handle = value;
+    },
+    clear() {
+      if (handle !== undefined) {
+        clock[clearMethod](handle);
+      }
+
+      handle = undefined;
     }
   };
 }
