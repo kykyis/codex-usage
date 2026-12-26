@@ -328,12 +328,16 @@ export function createDetailState() {
   };
 }
 
+/** @template {{id: string}} T */
 export function createChildPageState() {
+  /** @type {Map<string, {events: T[], before: number | null}>} */
   const pages = new Map();
+  /** @type {Set<string>} */
   const pending = new Set();
 
   return {
     pages,
+    /** @param {string} id */
     begin(id) {
       if (pending.has(id)) {
         return false;
@@ -343,9 +347,13 @@ export function createChildPageState() {
 
       return true;
     },
+    /** @param {string} id */
     complete(id) {
       pending.delete(id);
     },
+    /** @param {string} id
+     * @param {number | null | undefined} before
+     * @param {{events: T[], nextBefore: number | null}} data */
     accept(id, before, data) {
       const old = pages.get(id);
       const page = {
