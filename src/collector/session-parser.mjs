@@ -33,7 +33,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
 
     context = updateSessionContext(context, record, payload);
 
-    acceptTurnContext(record, payload);
+    model = updateTurnModel(model, record, payload, turnModels);
 
     if (parseResponseUsage && record?.type === "token_usage_record") {
       gaps += acceptResponse(record, payload, { parseResponseUsage, metadata, turnModels, seen, responses, conflicts });
@@ -59,16 +59,6 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
 
     return record.ordinal >= boundary;
-  }
-
-  function acceptTurnContext(record, payload) {
-    if (record?.type === "turn_context") {
-      model = typeof payload?.model === "string" ? payload.model : undefined;
-
-      if (model && typeof payload.turn_id === "string") {
-        turnModels.set(payload.turn_id, model);
-      }
-    }
   }
 
   function acceptMetadata(record, payload) {
@@ -100,6 +90,20 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
   }
 
   return { accept, finish };
+}
+
+function updateTurnModel(model, record, payload, turnModels) {
+  if (record.type !== "turn_context") {
+    return model;
+  }
+
+  const nextModel = typeof payload?.model === "string" ? payload.model : undefined;
+
+  if (nextModel && typeof payload.turn_id === "string") {
+    turnModels.set(payload.turn_id, nextModel);
+  }
+
+  return nextModel;
 }
 
 function updateSessionContext(context, record, payload) {
