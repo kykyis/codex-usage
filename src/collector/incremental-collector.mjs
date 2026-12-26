@@ -171,6 +171,7 @@ async function readBoundarySignature(file, offset, metrics) {
 
 async function readUsageEvents(file, checkpoint, read, metrics) {
   const events = [];
+
   return {
     ...(await read(
       file,

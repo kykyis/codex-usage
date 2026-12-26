@@ -736,16 +736,14 @@ function savedExecutionOrder() {
 }
 
 function captureScrollAnchor(list) {
-  const anchor = Array.from(list.children).find(
-    (el) => el.dataset.eventId && el.getBoundingClientRect?.().bottom > 0
-  );
+  const anchor = Array.from(list.children).find((el) => el.dataset.eventId && el.getBoundingClientRect?.().bottom > 0);
   const anchorTop = anchor?.getBoundingClientRect?.().top;
   const keepAnchor = anchorTop != null && (window.scrollY ?? 0) > 0;
 
   return () => {
     if (keepAnchor) {
       const next = Array.from(list.children).find((el) => el.dataset.eventId === anchor.dataset.eventId);
-  
+
       if (next) {
         window.scrollBy?.(0, next.getBoundingClientRect().top - anchorTop);
       }

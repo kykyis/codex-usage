@@ -13,9 +13,15 @@ export async function readExecutionSession(
   { maxBytes = 128 * 1024 * 1024, onBytes = () => {} } = {}
 ) {
   const parser = createExecutionParser(expectedThreadId, previous, maxBytes);
-  const offset = await readSessionLines(file, parser.acceptLine, previous ? { offset: previous.offset } : undefined, onBytes, {
-    maxDecodedBytes: maxBytes
-  });
+  const offset = await readSessionLines(
+    file,
+    parser.acceptLine,
+    previous ? { offset: previous.offset } : undefined,
+    onBytes,
+    {
+      maxDecodedBytes: maxBytes
+    }
+  );
 
   return parser.finish(offset);
 }
@@ -78,7 +84,16 @@ function createExecutionParser(expectedThreadId, previous, maxBytes) {
     const appended = events.slice(previousCount);
 
     if (previous && appended.length === 0) {
-      return { turnBoundaries, terminalSessions, metadata, events: previous.events, offset, gaps, ordinal, decodedBytes };
+      return {
+        turnBoundaries,
+        terminalSessions,
+        metadata,
+        events: previous.events,
+        offset,
+        gaps,
+        ordinal,
+        decodedBytes
+      };
     }
 
     // Reuse immutable event objects; only linked outputs need a new object.
