@@ -36,19 +36,9 @@ export function createExecutionView(
 
   const jumpTo = createJumpAction(jump, requests, refresh);
   const navigation = createExecutionNavigation(jumpTo);
-  const blockPreferences = new Map();
-  const renderedDetails = new Map();
   const selectAgent = createAgentSelection(view, requests, refresh, () => reset());
-  const detailState = createDetailState();
-  const expanded = new Set();
-  const { restoreExpanded, requestDetail, loadDetail, loadChildren } = createExecutionLoads({
-    expanded,
-    childPages,
-    childState,
-    detailState,
-    requests,
-    refresh
-  });
+  const detail = createViewDetails(historyState, refresh);
+  const { detailState, expanded, loadDetail, loadChildren, restoreExpanded } = detail;
   const { receiveTarget, receiveUnavailableTarget } = createExecutionTarget({
     jump,
     requests,
@@ -64,16 +54,10 @@ export function createExecutionView(
 
   const { clearDetails, reset, rendering } = createViewPresentation(historyState, {
     view,
-    detailState,
-    blockPreferences,
-    renderedDetails,
-    expanded,
+    detail,
     navigation,
     jumpTo,
     selectAgent,
-    requestDetail,
-    loadChildren,
-    loadDetail,
     render
   });
 
@@ -381,10 +365,10 @@ function createAgentSelection(view, requests, refresh, reset) {
 
 function createViewPresentation(
   historyState,
-  { view, detailState, blockPreferences, renderedDetails, expanded, navigation, jumpTo, selectAgent, requestDetail,
-    loadChildren, loadDetail, render }
+  { view, detail, navigation, jumpTo, selectAgent, render }
 ) {
   const { childState, childPages, history, requests, jump, rootRequest } = historyState;
+  const { detailState, blockPreferences, renderedDetails, expanded, requestDetail, loadChildren, loadDetail } = detail;
   const { details, failed } = detailState;
 
   const { clearDetails, reset } = createExecutionReset({
@@ -423,4 +407,14 @@ function createViewPresentation(
   });
 
   return { clearDetails, reset, rendering };
+}
+
+function createViewDetails({ childPages, childState, requests }, refresh) {
+  const detailState = createDetailState();
+  const expanded = new Set();
+  const blockPreferences = new Map();
+  const renderedDetails = new Map();
+  const loads = createExecutionLoads({ expanded, childPages, childState, detailState, requests, refresh });
+
+  return { detailState, expanded, blockPreferences, renderedDetails, ...loads };
 }
