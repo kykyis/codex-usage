@@ -190,76 +190,11 @@ export function createExecutionView(
     detailState.clearPending();
   }
 
-  function receiveUnavailable(req, data) {
-    if (req.args.targetId || req.locateTarget) {
-      return receiveUnavailableTarget(req, data);
-    }
-
-    setStatus(data?.stale ? "History changed · refresh" : "Execution unavailable", "error");
-
-    if (data?.stale) {
-      if (!grouped) {
-        reset();
-      } else {
-        clearPendingRequests();
-      }
-
-      requests.prioritize({ kind: "events" });
-      refresh();
-    } else if (req.kind === "detail") {
-      detailState.fail(req.args.eventId, req.args.offset ?? 0);
-      const update = rendering.detailRenderers.get(req.args.eventId);
-
-      if (update) {
-        update();
-      } else {
-        render();
-      }
-
-      if (requests.hasQueued()) {
-        refresh();
-      }
-    } else if (requests.hasPending()) {
-      refresh();
-    }
-
-    return;
-  }
-
-  function receiveChildPage(req, data) {
-    if (data.generation !== generation) {
-      return;
-    }
-
-    const page = childState.accept(req.args.parentId, req.args.before, data);
-
-    if (restoration.needsChild(req.args.parentId, page.before, page.events.length)) {
-      loadChildren(req.args.parentId, page.before);
-    }
-
-    const update = rendering.childRenderers.get(req.args.parentId);
-
-    if (update) {
-      update();
-    } else {
-      render();
-    }
-
-    restoreExpanded(page.events);
-
-    if (req.jumpSerial === jump.serial && req.locateTarget && req.locateTarget === jump.target) {
-      requests.prioritize({ kind: "events", parentId: req.args.parentId, targetId: jump.target });
-      refresh();
-
-      return;
-    }
-
-    if (requests.hasQueued()) {
-      refresh();
-    }
-
-    return;
-  }
+  const { receiveUnavailable, receiveChildPage } = createExecutionPageReceiver({
+    getState: () => ({ grouped, generation }),
+    receiveUnavailableTarget, setStatus, reset, clearPendingRequests, requests, refresh,
+    detailState, rendering, render, childState, restoration, loadChildren, restoreExpanded, jump
+  });
 
   const receiveRootPage = createRootHistoryReceiver({
     getState: () => ({ grouped, generation, lineage, sourceLineage, before, rows }),
@@ -698,4 +633,82 @@ function createRootHistoryReceiver({
   }
 
   return receiveRootPage;
+}
+
+function createExecutionPageReceiver({
+  getState, receiveUnavailableTarget, setStatus, reset, clearPendingRequests, requests, refresh,
+  detailState, rendering, render, childState, restoration, loadChildren, restoreExpanded, jump
+}) {
+  function receiveUnavailable(req, data) {
+    if (req.args.targetId || req.locateTarget) {
+      return receiveUnavailableTarget(req, data);
+    }
+
+    setStatus(data?.stale ? "History changed · refresh" : "Execution unavailable", "error");
+
+    if (data?.stale) {
+      if (!getState().grouped) {
+        reset();
+      } else {
+        clearPendingRequests();
+      }
+
+      requests.prioritize({ kind: "events" });
+      refresh();
+    } else if (req.kind === "detail") {
+      detailState.fail(req.args.eventId, req.args.offset ?? 0);
+      const update = rendering.detailRenderers.get(req.args.eventId);
+
+      if (update) {
+        update();
+      } else {
+        render();
+      }
+
+      if (requests.hasQueued()) {
+        refresh();
+      }
+    } else if (requests.hasPending()) {
+      refresh();
+    }
+
+    return;
+  }
+
+  function receiveChildPage(req, data) {
+    if (data.generation !== getState().generation) {
+      return;
+    }
+
+    const page = childState.accept(req.args.parentId, req.args.before, data);
+
+    if (restoration.needsChild(req.args.parentId, page.before, page.events.length)) {
+      loadChildren(req.args.parentId, page.before);
+    }
+
+    const update = rendering.childRenderers.get(req.args.parentId);
+
+    if (update) {
+      update();
+    } else {
+      render();
+    }
+
+    restoreExpanded(page.events);
+
+    if (req.jumpSerial === jump.serial && req.locateTarget && req.locateTarget === jump.target) {
+      requests.prioritize({ kind: "events", parentId: req.args.parentId, targetId: jump.target });
+      refresh();
+
+      return;
+    }
+
+    if (requests.hasQueued()) {
+      refresh();
+    }
+
+    return;
+  }
+
+  return { receiveUnavailable, receiveChildPage };
 }
