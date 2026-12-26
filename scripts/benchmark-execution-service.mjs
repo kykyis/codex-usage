@@ -61,16 +61,26 @@ try {
   async function measure(label, kind, args = {}) {
     global.gc?.();
     const before = process.memoryUsage();
+    const cpu = process.cpuUsage();
     const start = performance.now();
     const result = await service.read(kind, kind === "events" ? { ...view, ...args } : args, id);
     const elapsedMs = performance.now() - start;
+
+    const cpuUsed = process.cpuUsage(cpu);
+    const after = process.memoryUsage();
+
+    global.gc?.();
+    const retained = process.memoryUsage();
 
     assert.equal(result.available, true);
     console.log(
       JSON.stringify({
         label,
         elapsedMs,
-        heapDelta: process.memoryUsage().heapUsed - before.heapUsed,
+        heapDelta: after.heapUsed - before.heapUsed,
+        rssDelta: after.rss - before.rss,
+        retainedHeap: retained.heapUsed,
+        cpuMicros: cpuUsed.user + cpuUsed.system,
         total: result.total,
         responseBytes: Buffer.byteLength(JSON.stringify(result))
       })
