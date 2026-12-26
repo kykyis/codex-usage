@@ -30,8 +30,7 @@ export function createExecutionView(
     $("executionStatus").textContent = message;
   }
 ) {
-  let mode = savedExecutionMode();
-  let grouped = mode !== "timeline";
+  const view = createViewState();
   const childState = createChildPageState();
   const { pages: childPages } = childState;
   const childOrders = new Map();
@@ -40,10 +39,6 @@ export function createExecutionView(
   const restoration = createPageRestoration();
   const rootRequest = createRootPageRequest();
 
-  let newestFirst = savedExecutionOrder();
-
-  let agentId,
-    revision = 0;
   const history = createExecutionHistory();
   const requests = createRequestQueue();
   const diagnostics = createTerminalDiagnostics();
@@ -56,12 +51,11 @@ export function createExecutionView(
     refresh();
   }
   const navigation = createExecutionNavigation(jumpTo);
-  let agents = [];
   const blockPreferences = new Map();
   const renderedDetails = new Map();
 
   function selectAgent(id) {
-    agentId = id;
+    view.setAgentId(id);
     $("executionAgent").value = id;
     reset();
     requests.prioritize({ kind: "events" });
@@ -104,13 +98,11 @@ export function createExecutionView(
     rootRequest,
     restoration,
     requests,
-    advanceRevision: () => {
-      revision++;
-    },
+    advanceRevision: view.advanceRevision,
     render
   });
   const rendering = createExecutionRendering({
-    getState: () => ({ rows: history.rows, before: history.before, newestFirst, mode, agents }),
+    getState: () => ({ rows: history.rows, before: history.before, ...view.presentation() }),
     diagnostics,
     navigation,
     jumpTo,
@@ -133,13 +125,8 @@ export function createExecutionView(
   }
 
   bindExecutionViewControls({
-    setMode: (value) => {
-      mode = value;
-      grouped = mode !== "timeline";
-    },
-    setOrder: (value) => {
-      newestFirst = value;
-    },
+    setMode: view.setMode,
+    setOrder: view.setOrder,
     getBefore: () => history.before,
     reset,
     requests,
@@ -158,17 +145,10 @@ export function createExecutionView(
   }
 
   return wireExecutionResponses({
-    getView: () => ({ revision, agentId, grouped, mode }),
-    setAgents: (value) => {
-      agents = value;
-    },
-    setAgentId: (value) => {
-      agentId = value;
-    },
-    clearAgents: () => {
-      agentId = undefined;
-      agents = [];
-    },
+    getView: view.snapshot,
+    setAgents: view.setAgents,
+    setAgentId: view.setAgentId,
+    clearAgents: view.clearAgents,
     history,
     receiveUnavailableTarget,
     setStatus,
@@ -191,6 +171,38 @@ export function createExecutionView(
     receiveTarget,
     rootRequest
   });
+}
+
+function createViewState() {
+  let mode = savedExecutionMode();
+  let newestFirst = savedExecutionOrder();
+  let agentId;
+  let revision = 0;
+  let agents = [];
+
+  return {
+    snapshot: () => ({ revision, agentId, grouped: mode !== "timeline", mode }),
+    presentation: () => ({ newestFirst, mode, agents }),
+    setMode(value) {
+      mode = value;
+    },
+    setOrder(value) {
+      newestFirst = value;
+    },
+    setAgentId(value) {
+      agentId = value;
+    },
+    setAgents(value) {
+      agents = value;
+    },
+    clearAgents() {
+      agentId = undefined;
+      agents = [];
+    },
+    advanceRevision() {
+      revision++;
+    }
+  };
 }
 
 function wireExecutionResponses({
