@@ -201,7 +201,7 @@ export function createExecutionView(
     queue.push({ kind: "events", parentId: id, before });
     refresh();
   }
-  $("executionMode").onchange = () => {
+  function changeMode() {
     mode = $("executionMode").value;
     grouped = mode !== "timeline";
 
@@ -212,17 +212,15 @@ export function createExecutionView(
     reset();
     request = { kind: "events" };
     refresh();
-  };
-  document.addEventListener("click", (event) => {
+  }
+
+  function closeOutsideMenu(event) {
     if (!event.target?.closest?.(".execution-reference-menu")) {
       navigation.close();
     }
-  });
-  $("executionFilter").onchange = render;
-  $("executionAgent").onchange = () => {
-    selectAgent($("executionAgent").value);
-  };
-  $("executionOrder").onchange = () => {
+  }
+
+  function changeOrder() {
     newestFirst = $("executionOrder").value === "newest";
 
     try {
@@ -234,8 +232,9 @@ export function createExecutionView(
     } else {
       render();
     }
-  };
-  $("executionOlderBottom").onclick = $("executionOlder").onclick = () => {
+  }
+
+  function loadOlder() {
     if (before == null || pendingRootBefore === before) {
       return;
     }
@@ -243,11 +242,15 @@ export function createExecutionView(
     pendingRootBefore = before;
     request = { kind: "events", before };
     refresh();
-  };
-  $("executionRefresh").onclick = () => {
+  }
+
+  function refreshHistory() {
     request = { kind: "events" };
     refresh();
-  };
+  }
+
+
+  bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory });
 
   function clearPendingRequests() {
     queue.length = 0;
@@ -757,4 +760,14 @@ function mergeDetail(previous, offset, data) {
   const prefix = offset ? (previous?.text ?? "") : "";
 
   return { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset };
+}
+
+function bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory }) {
+  $("executionMode").onchange = changeMode;
+  document.addEventListener("click", closeOutsideMenu);
+  $("executionFilter").onchange = render;
+  $("executionAgent").onchange = () => selectAgent($("executionAgent").value);
+  $("executionOrder").onchange = changeOrder;
+  $("executionOlderBottom").onclick = $("executionOlder").onclick = loadOlder;
+  $("executionRefresh").onclick = refreshHistory;
 }
