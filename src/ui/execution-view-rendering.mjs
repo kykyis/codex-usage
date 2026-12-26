@@ -51,8 +51,7 @@ export function createExecutionRendering({
     childRenderers.clear();
     childReorders.clear();
     const list = $("executionRows");
-    const scrollTop = list.scrollTop;
-    const restoreAnchor = captureScrollAnchor(list);
+    const presentation = captureExecutionPresentation(list);
 
     navigation.close();
     list.replaceChildren();
@@ -83,7 +82,7 @@ export function createExecutionRendering({
       newestFirst: getState().newestFirst,
       before: getState().before
     })));
-    restoreExecutionPresentation(list, { mode, scrollTop, before, newestFirst, restoreAnchor });
+    restoreExecutionPresentation(list, { mode, before, newestFirst, ...presentation });
   }
 
   return {
@@ -100,6 +99,10 @@ export function createExecutionRendering({
       return reorderRoot;
     }
   };
+}
+
+function captureExecutionPresentation(list) {
+  return { scrollTop: list.scrollTop, restoreAnchor: captureScrollAnchor(list) };
 }
 
 function restoreExecutionPresentation(list, { mode, scrollTop, before, newestFirst, restoreAnchor }) {
