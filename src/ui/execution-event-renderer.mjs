@@ -29,24 +29,7 @@ export function createEventRenderer({
       (target) => jumpTo(target, true)
     );
 
-    if (event.group) {
-      const sort = document.createElement("button");
-
-      sort.type = "button";
-      sort.className = "execution-child-order";
-      sort.textContent = childNewest(event) ? "↓ Newest first" : "↑ Oldest first";
-      sort.onclick = (e) => {
-        e?.preventDefault?.();
-        e?.stopPropagation?.();
-        const next = !childNewest(event);
-
-        setChildNewest(event, next);
-
-        sort.textContent = next ? "↓ Newest first" : "↑ Oldest first";
-        childReorders.get(event.id)?.();
-      };
-      sorting.append(sort);
-    }
+    attachChildSort(event, sorting, childNewest, setChildNewest, childReorders);
 
     row.append(summary);
     const expansionKey = scriptLeaf ? "script:" + event.id : event.id;
@@ -111,4 +94,25 @@ export function createEventRenderer({
   }
 
   return renderEvent;
+}
+
+function attachChildSort(event, sorting, childNewest, setChildNewest, childReorders) {
+  if (event.group) {
+    const sort = document.createElement("button");
+
+    sort.type = "button";
+    sort.className = "execution-child-order";
+    sort.textContent = childNewest(event) ? "↓ Newest first" : "↑ Oldest first";
+    sort.onclick = (e) => {
+      e?.preventDefault?.();
+      e?.stopPropagation?.();
+      const next = !childNewest(event);
+
+      setChildNewest(event, next);
+
+      sort.textContent = next ? "↓ Newest first" : "↑ Oldest first";
+      childReorders.get(event.id)?.();
+    };
+    sorting.append(sort);
+  }
 }
