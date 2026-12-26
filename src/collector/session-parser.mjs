@@ -44,7 +44,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     acceptTurnContext(record, payload);
 
     if (parseResponseUsage && record?.type === "token_usage_record") {
-      acceptResponse(record, payload);
+      gaps += acceptResponse(record, payload, { parseResponseUsage, metadata, turnModels, seen, responses, conflicts });
     }
 
     if (isLegacyUsage(record, payload)) {
@@ -122,38 +122,6 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
   }
 
-  function acceptResponse(record, payload) {
-    const response = parseResponseUsage(record);
-
-    if (
-      response.kind !== "usage" ||
-      !metadata ||
-      payload.thread_id !== metadata.id ||
-      typeof payload.response_id !== "string" ||
-      !payload.response_id
-    ) {
-      gaps++;
-    } else {
-      const explicit =
-        typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
-      const event = {
-        sessionId: metadata.id,
-        timestamp: response.timestamp,
-        tokens: response.tokens,
-        ...(explicit ? { model: explicit } : {})
-      };
-      const previous = seen.get(payload.response_id);
-
-      if (!previous) {
-        seen.set(payload.response_id, event);
-        responses.push({ id: payload.response_id, event });
-      } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
-        conflicts.add(payload.response_id);
-        gaps++;
-      }
-    }
-  }
-
   function finish(offset) {
     if (checkpoint !== undefined) {
       Object.assign(checkpoint, {
@@ -209,4 +177,38 @@ function contextUsage(record, payload) {
 
 function isLegacyUsage(record, payload) {
   return record.type === "event_msg" && payload?.type === "token_count" && payload.info != null;
+}
+
+function acceptResponse(record, payload, { parseResponseUsage, metadata, turnModels, seen, responses, conflicts }) {
+  const response = parseResponseUsage(record);
+
+  if (
+    response.kind !== "usage" ||
+    !metadata ||
+    payload.thread_id !== metadata.id ||
+    typeof payload.response_id !== "string" ||
+    !payload.response_id
+  ) {
+    return 1;
+  } else {
+    const explicit =
+      typeof payload.model === "string" && payload.model ? payload.model : turnModels.get(payload.turn_id);
+    const event = {
+      sessionId: metadata.id,
+      timestamp: response.timestamp,
+      tokens: response.tokens,
+      ...(explicit ? { model: explicit } : {})
+    };
+    const previous = seen.get(payload.response_id);
+
+    if (!previous) {
+      seen.set(payload.response_id, event);
+      responses.push({ id: payload.response_id, event });
+    } else if (JSON.stringify(previous) !== JSON.stringify(event)) {
+      conflicts.add(payload.response_id);
+      return 1;
+    }
+  }
+
+  return 0;
 }
