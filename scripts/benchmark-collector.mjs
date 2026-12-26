@@ -63,10 +63,16 @@ if (process.argv[2] === "--worker") {
   try {
     const results = [];
 
-    for (const [label, module] of [
+    const modules = [
       ["baseline", baseline],
       ["current", current]
-    ]) {
+    ];
+
+    if (process.env.COLLECTOR_BENCH_REVERSE === "1") {
+      modules.reverse();
+    }
+
+    for (const [label, module] of modules) {
       const home = join(root, label);
 
       await mkdir(join(home, "sessions"), { recursive: true });
@@ -84,10 +90,11 @@ if (process.argv[2] === "--worker") {
       });
 
       assert.equal(child.status, 0, child.stderr || String(child.error));
-      results.push(JSON.parse(child.stdout));
+      results.push({ label, samples: JSON.parse(child.stdout) });
     }
 
-    const [a, b] = results;
+    const a = results.find((result) => result.label === "baseline").samples;
+    const b = results.find((result) => result.label === "current").samples;
     const deterministic = ({ durationMs, heap, rss, ...rest }) => rest;
 
     assert.deepEqual(b.map(deterministic), a.map(deterministic));
