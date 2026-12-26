@@ -236,3 +236,41 @@ export function createPageRestoration() {
     }
   };
 }
+
+export function createJumpState() {
+  /** @type {string | undefined} */
+  let target;
+  let cell = false;
+  let serial = 0;
+  let recovery = 0;
+
+  return {
+    get target() {
+      return target;
+    },
+    get cell() {
+      return cell;
+    },
+    get serial() {
+      return serial;
+    },
+    /** @param {string} id
+     * @param {boolean} toCell */
+    start(id, toCell) {
+      serial++;
+      recovery = 0;
+      cell = toCell;
+      target = id;
+    },
+    invalidate() {
+      serial++;
+      target = undefined;
+    },
+    clear() {
+      target = undefined;
+    },
+    retry() {
+      return recovery++ === 0;
+    }
+  };
+}
