@@ -292,18 +292,9 @@ test("Execution agent labels prefer named paths and identify explicit guardians"
 });
 
 test("target lookup finds older nested shell and rejects stale or missing targets", async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-target-"));
-  const id = "00000000-0000-0000-0000-000000000001";
-  const path = join(root, "rollout-" + id + ".jsonl");
-  const service = createExecutionService({
-    discover: async function* () {
-      yield { root, path };
-    },
-    state: async () => ({ parents: new Map(), threads: new Map() })
-  });
-  const ts = (n) => new Date(n).toISOString();
+  await withExecutionFixture("execution-target-", async ({ id, path, service }) => {
+    const ts = (n) => new Date(n).toISOString();
 
-  try {
     const records = [
       { type: "session_meta", payload: { id } },
       {
@@ -386,10 +377,7 @@ test("target lookup finds older nested shell and rejects stale or missing target
     assert.equal((await service.read("events", { targetId: shell.id, limit: 1 }, id)).events[0].id, shell.id);
     assert.equal((await service.read("events", { targetId: "missing" }, id)).available, false);
     assert.equal((await service.read("events", { targetId: shell.id, generation: "stale" }, id)).stale, true);
-  } finally {
-    service.dispose();
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("terminal observations survive append and disappear on canonical completion", async () => {
@@ -568,27 +556,19 @@ test("saved web and agent operations remain accessible in both projections", asy
 });
 
 test("many-to-many references survive both projections and bounded cell pages", async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-many-"));
-  const id = "00000000-0000-0000-0000-000000000001";
-  const path = join(root, "rollout-" + id + ".jsonl");
-  const service = createExecutionService({
-    discover: async function* () {
-      yield { root, path };
-    },
-    state: async () => ({ parents: new Map(), threads: new Map() })
-  });
-  const ts = (n) => new Date(n).toISOString();
-  const script = (call_id, input, n) => ({
+  await withExecutionFixture("execution-many-", async ({ id, path, service }) => {
+    const ts = (n) => new Date(n).toISOString();
+    const script = (call_id, input, n) => ({
     type: "response_item",
     timestamp: ts(n),
     payload: { type: "custom_tool_call", name: "exec", call_id, input }
-  });
-  const output = (call_id, n) => ({
+    });
+    const output = (call_id, n) => ({
     type: "response_item",
     timestamp: ts(n),
     payload: { type: "custom_tool_call_output", call_id, output: "ok" }
-  });
-  const shell = (process_id, n) => ({
+    });
+    const shell = (process_id, n) => ({
     type: "event_msg",
     timestamp: ts(n),
     payload: {
@@ -597,9 +577,8 @@ test("many-to-many references survive both projections and bounded cell pages", 
       completed_at_ms: n,
       item: { type: "CommandExecution", id: "exec-" + process_id, process_id, aggregated_output: "ok" }
     }
-  });
+    });
 
-  try {
     await writeFile(
       path,
       [
@@ -659,26 +638,14 @@ test("many-to-many references survive both projections and bounded cell pages", 
 
     assert.equal(grouped.events.find((e) => e.id === calls[0].id).group.referenceCount, 3);
     assert.equal(grouped.events.find((e) => e.id === calls[1].id).group.referenceCount, 1);
-  } finally {
-    service.dispose();
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("turn projection pages and navigates both ancestor levels", async () => {
-  const root = await mkdtemp(join(await realpath(tmpdir()), "execution-turn-service-"));
-  const id = "00000000-0000-0000-0000-000000000001";
-  const path = join(root, "rollout-" + id + ".jsonl");
-  const service = createExecutionService({
-    discover: async function* () {
-      yield { root, path };
-    },
-    state: async () => ({ parents: new Map(), threads: new Map() })
-  });
-  const ts = (n) => new Date(n).toISOString();
-  const meta = { turn_id: "t" };
+  await withExecutionFixture("execution-turn-service-", async ({ id, path, service }) => {
+    const ts = (n) => new Date(n).toISOString();
+    const meta = { turn_id: "t" };
 
-  try {
     await writeFile(
       path,
       [
@@ -749,10 +716,7 @@ test("turn projection pages and navigates both ancestor levels", async () => {
     assert.equal(child.targetParent, undefined);
     assert.equal(child.total, 2);
     assert.equal((await service.read("events", { view: "grouped" }, id)).total, 1);
-  } finally {
-    service.dispose();
-    await rm(root, { recursive: true, force: true });
-  }
+  });
 });
 
 test("turn lifecycle-only append updates header and preserves source lineage", async () => {
@@ -816,3 +780,22 @@ test("turn lifecycle-only append updates header and preserves source lineage", a
     await rm(root, { recursive: true, force: true });
   }
 });
+
+async function withExecutionFixture(prefix, run) {
+  const root = await mkdtemp(join(await realpath(tmpdir()), prefix));
+  const id = "00000000-0000-0000-0000-000000000001";
+  const path = join(root, "rollout-" + id + ".jsonl");
+  const service = createExecutionService({
+    discover: async function* () {
+      yield { root, path };
+    },
+    state: async () => ({ parents: new Map(), threads: new Map() })
+  });
+
+  try {
+    await run({ id, path, service });
+  } finally {
+    service.dispose();
+    await rm(root, { recursive: true, force: true });
+  }
+}
