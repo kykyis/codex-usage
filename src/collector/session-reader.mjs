@@ -42,11 +42,7 @@ export async function readSessionLines(
   }
 
   const handle = await open(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  let stream;
-  let reader;
-  let decoded;
-  let completion;
-  let bounded;
+  const resources = {};
 
   try {
     const range = await sessionRange(handle, path, checkpoint);
@@ -61,56 +57,60 @@ export async function readSessionLines(
       end = await findCompleteRecordBoundary(handle, start, end, onBytes);
     }
 
-    stream = end > start ? handle.createReadStream({ autoClose: false, start, end: end - 1 }) : null;
+    prepareLineReader(handle, path, start, end, onBytes, maxDecodedBytes, resources);
 
-    if (stream) {
-      stream.on("data", (chunk) => onBytes(chunk.length));
-    }
-
-    if (stream && path.endsWith(".zst")) {
-      if (typeof zlib.createZstdDecompress !== "function") {
-        throw new Error("Zstandard unavailable");
-      }
-
-      decoded = zlib.createZstdDecompress();
-      // Attach rejection handler immediately; await before emitting any usage.
-      completion = pipeline(stream, decoded).then(
-        () => null,
-        (error) => error
-      );
-    }
-
-    if (stream) {
-      let input = decoded ?? stream;
-
-      if (Number.isFinite(maxDecodedBytes)) {
-        bounded = decodedByteLimiter(maxDecodedBytes);
-        const upstream = completion;
-
-        completion = pipeline(input, bounded).then(
-          async () => (upstream ? await upstream : null),
-          (error) => error
-        );
-        input = bounded;
-      }
-
-      reader = createInterface({ input, crlfDelay: Infinity });
-    }
-
-    await consumeLines(reader, onLine, firstLineOnly, completion);
+    await consumeLines(resources.reader, onLine, firstLineOnly, resources.completion);
 
     return end;
   } finally {
-    reader?.close();
-    bounded?.destroy();
-    decoded?.destroy();
-    stream?.destroy();
+    resources.reader?.close();
+    resources.bounded?.destroy();
+    resources.decoded?.destroy();
+    resources.stream?.destroy();
 
-    if (completion) {
-      await completion;
+    if (resources.completion) {
+      await resources.completion;
     }
 
     await handle.close();
+  }
+}
+
+function prepareLineReader(handle, path, start, end, onBytes, maxDecodedBytes, resources) {
+  resources.stream = end > start ? handle.createReadStream({ autoClose: false, start, end: end - 1 }) : null;
+
+  if (resources.stream) {
+    resources.stream.on("data", (chunk) => onBytes(chunk.length));
+  }
+
+  if (resources.stream && path.endsWith(".zst")) {
+    if (typeof zlib.createZstdDecompress !== "function") {
+      throw new Error("Zstandard unavailable");
+    }
+
+    resources.decoded = zlib.createZstdDecompress();
+    // Attach rejection handler immediately; await before emitting any usage.
+    resources.completion = pipeline(resources.stream, resources.decoded).then(
+      () => null,
+      (error) => error
+    );
+  }
+
+  if (resources.stream) {
+    let input = resources.decoded ?? resources.stream;
+
+    if (Number.isFinite(maxDecodedBytes)) {
+      resources.bounded = decodedByteLimiter(maxDecodedBytes);
+      const upstream = resources.completion;
+
+      resources.completion = pipeline(input, resources.bounded).then(
+        async () => (upstream ? await upstream : null),
+        (error) => error
+      );
+      input = resources.bounded;
+    }
+
+    resources.reader = createInterface({ input, crlfDelay: Infinity });
   }
 }
 
