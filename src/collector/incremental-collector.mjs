@@ -128,9 +128,7 @@ async function readStableSession(file, next, previous, read, metrics) {
   for (let attempt = 0; attempt < MAX_READ_ATTEMPTS; attempt++) {
     const stat = await lstat(file.path);
 
-    if (!stat.isFile() || (await realpath(file.path)) !== file.path) {
-      throw new Error("Unsafe session file");
-    }
+    await validateSessionFile(file, stat);
 
     const key = fileIdentity(stat);
 
@@ -185,4 +183,10 @@ async function readStableSession(file, next, previous, read, metrics) {
   }
 
   throw new Error("Unstable session file");
+}
+
+async function validateSessionFile(file, stat) {
+  if (!stat.isFile() || (await realpath(file.path)) !== file.path) {
+    throw new Error("Unsafe session file");
+  }
 }
