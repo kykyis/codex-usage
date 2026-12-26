@@ -408,43 +408,16 @@ export function createExecutionView(
     }
   }
 
-  function rejectStalledCursor(req, data) {
-    if (!stalledCursor(req.kind, req.args.before, data.nextBefore)) {
-      return false;
-    }
-
-    if (req.locateTarget === jump.target) {
-      jump.clear();
-    }
-
-    setStatus("History cursor did not advance", "error");
-
-    if (requests.hasPending()) {
-      refresh();
-    }
-
-    return true;
-  }
-
-  function acceptResponse(req) {
-    if (req.args.generation && req.args.generation !== generation) {
-      return false;
-    }
-
-    if (!req.args.parentId) {
-      rootRequest.complete(req.args.before);
-    }
-
-    if (req.kind === "detail") {
-      detailState.complete(req.args.eventId);
-    }
-
-    if (req.args.parentId && !req.args.targetId) {
-      childState.complete(req.args.parentId);
-    }
-
-    return true;
-  }
+  const responses = createExecutionResponseGuard({
+    getGeneration: () => generation,
+    jump,
+    requests,
+    rootRequest,
+    detailState,
+    childState,
+    setStatus,
+    refresh
+  });
 
   return {
     activate() {
@@ -467,7 +440,7 @@ export function createExecutionView(
         return;
       }
 
-      if (!acceptResponse(req)) {
+      if (!responses.acceptResponse(req)) {
         return;
       }
 
@@ -477,7 +450,7 @@ export function createExecutionView(
         return receiveUnavailable(req, data);
       }
 
-      if (rejectStalledCursor(req, data)) {
+      if (responses.rejectStalledCursor(req, data)) {
         return;
       }
 
@@ -588,7 +561,7 @@ function createExecutionRendering({
   let appendRootPage, reorderRoot, reconcileRoot;
 
   function render() {
-    const { rows, before, newestFirst, mode, agents } = getState();
+    const { rows, before, newestFirst, mode } = getState();
     detailRenderers.clear();
     childRenderers.clear();
     childReorders.clear();
@@ -656,4 +629,46 @@ function createExecutionRendering({
       return reorderRoot;
     }
   };
+}
+
+function createExecutionResponseGuard({ getGeneration, jump, requests, rootRequest, detailState, childState, setStatus, refresh }) {
+  function rejectStalledCursor(req, data) {
+    if (!stalledCursor(req.kind, req.args.before, data.nextBefore)) {
+      return false;
+    }
+
+    if (req.locateTarget === jump.target) {
+      jump.clear();
+    }
+
+    setStatus("History cursor did not advance", "error");
+
+    if (requests.hasPending()) {
+      refresh();
+    }
+
+    return true;
+  }
+
+  function acceptResponse(req) {
+    if (req.args.generation && req.args.generation !== getGeneration()) {
+      return false;
+    }
+
+    if (!req.args.parentId) {
+      rootRequest.complete(req.args.before);
+    }
+
+    if (req.kind === "detail") {
+      detailState.complete(req.args.eventId);
+    }
+
+    if (req.args.parentId && !req.args.targetId) {
+      childState.complete(req.args.parentId);
+    }
+
+    return true;
+  }
+
+  return { acceptResponse, rejectStalledCursor };
 }
