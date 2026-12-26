@@ -146,14 +146,31 @@ export function createExecutionView(
     detailState.clearPending();
   }
 
+  return wireExecutionResponses({
+    getView: () => ({ revision, agentId, grouped, mode }),
+    setAgents: (value) => { agents = value; },
+    setAgentId: (value) => { agentId = value; },
+    clearAgents: () => { agentId = undefined; agents = []; },
+    history, receiveUnavailableTarget, setStatus, reset, clearPendingRequests, requests, refresh,
+    detailState, rendering, render, childState, restoration, loadChildren, restoreExpanded, jump,
+    childPages, expanded, clearDetails, diagnostics, receiveTarget, rootRequest
+  });
+}
+
+function wireExecutionResponses({
+  getView, setAgents, setAgentId, clearAgents, history, receiveUnavailableTarget, setStatus,
+  reset, clearPendingRequests, requests, refresh, detailState, rendering, render, childState,
+  restoration, loadChildren, restoreExpanded, jump, childPages, expanded, clearDetails,
+  diagnostics, receiveTarget, rootRequest
+}) {
   const { receiveUnavailable, receiveChildPage } = createExecutionPageReceiver({
-    getState: () => ({ grouped, generation: history.generation }),
+    getState: () => ({ grouped: getView().grouped, generation: history.generation }),
     receiveUnavailableTarget, setStatus, reset, clearPendingRequests, requests, refresh,
     detailState, rendering, render, childState, restoration, loadChildren, restoreExpanded, jump
   });
 
   const receiveRootPage = createRootHistoryReceiver({
-    getState: () => ({ grouped, ...history.snapshot() }),
+    getState: () => ({ grouped: getView().grouped, ...history.snapshot() }),
     setState: history.update,
     restoration, childPages, expanded, childState, requests, rendering,
     render, clearDetails, detailState, diagnostics, refresh, restoreExpanded, jump
@@ -164,12 +181,8 @@ export function createExecutionView(
     receiveChildPage,
     receiveRootPage,
     diagnostics,
-    setAgents: (value) => {
-      agents = value;
-    },
-    setAgentId: (value) => {
-      agentId = value;
-    },
+    setAgents,
+    setAgentId,
     requests,
     refresh,
     detailState,
@@ -192,11 +205,8 @@ export function createExecutionView(
   return createExecutionLifecycle({
     reset,
     requests,
-    clearAgents: () => {
-      agentId = undefined;
-      agents = [];
-    },
-    getSnapshot: () => ({ revision, jumpSerial: jump.serial, agentId, grouped, mode, generation: history.generation }),
+    clearAgents,
+    getSnapshot: () => ({ ...getView(), jumpSerial: jump.serial, generation: history.generation }),
     responses,
     receiveUnavailable,
     receiveAgents,
