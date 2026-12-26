@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 
 function median(values) {
+  assert.ok(values.length > 0 && values.every(Number.isFinite), "Invalid benchmark samples");
   const sorted = [...values].sort((a, b) => a - b);
   const middle = Math.floor(sorted.length / 2);
 
@@ -31,6 +32,8 @@ export function summarize(baseline, candidate, fields) {
 }
 
 export function collectSamples(runs, labelKey) {
+  assert.ok(runs.length > 0 && runs[0].length > 0, "Missing benchmark samples");
+
   return runs[0].map((row, index) => ({
     label: row[labelKey],
     samples: runs.map((rows) => {
