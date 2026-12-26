@@ -90,35 +90,35 @@ export function createExecutionTarget({
       return;
     }
 
-    revealLoadedTarget(page);
-  }
-
-  function revealLoadedTarget(page) {
-    expanded.add(jump.target);
-    const targetEvent = page?.events.find((event) => event.id === jump.target);
-
-    if (targetEvent?.group && !jump.cell) {
-      expanded.add("script:" + jump.target);
-    }
-
-    const target = jump.target,
-      serial = jump.serial,
-      cell = jump.cell;
-
-    jump.clear();
-    render();
-    revealExecutionTarget(target, cell, () => serial === jump.serial);
-
-    if (!cell && targetEvent?.kind !== "turn") {
-      loadDetail(target);
-    }
-
-    if (requests.hasQueued()) {
-      refresh();
-    }
-
-    return;
+    revealLoadedTarget(page, { expanded, jump, render, revealExecutionTarget, loadDetail, requests, refresh });
   }
 
   return { receiveTarget, receiveUnavailableTarget };
+}
+
+function revealLoadedTarget(page, { expanded, jump, render, revealExecutionTarget, loadDetail, requests, refresh }) {
+  expanded.add(jump.target);
+  const targetEvent = page?.events.find((event) => event.id === jump.target);
+
+  if (targetEvent?.group && !jump.cell) {
+    expanded.add("script:" + jump.target);
+  }
+
+  const target = jump.target,
+    serial = jump.serial,
+    cell = jump.cell;
+
+  jump.clear();
+  render();
+  revealExecutionTarget(target, cell, () => serial === jump.serial);
+
+  if (!cell && targetEvent?.kind !== "turn") {
+    loadDetail(target);
+  }
+
+  if (requests.hasQueued()) {
+    refresh();
+  }
+
+  return;
 }
