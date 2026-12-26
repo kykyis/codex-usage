@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
-import { collectSamples, summarize } from "./benchmark-summary.mjs";
+import { collectSamples, summarize, summarizeByOrder } from "./benchmark-summary.mjs";
 
 const baseline = resolve(process.argv[2]);
 const repetitions = Number(process.argv[3] ?? 3);
@@ -9,6 +9,9 @@ const sessions = Number(process.argv[4] ?? 100);
 const records = Number(process.argv[5] ?? 100);
 
 assert.ok(Number.isSafeInteger(repetitions) && repetitions >= 3 && repetitions <= 20);
+
+assert.ok(Number.isInteger(sessions) && sessions > 0 && sessions <= 5000, "Sessions must be 1–5000");
+assert.ok(Number.isInteger(records) && records > 0 && records <= 200, "Records per session must be 1–200");
 const samples = { baseline: [], candidate: [] };
 
 for (let i = 0; i < repetitions; i++) {
@@ -35,25 +38,9 @@ for (let i = 0; i < repetitions; i++) {
   samples.candidate.push(result.current);
 }
 
-function summarizeRuns(baselineRuns, candidateRuns) {
-  return summarize(collectSamples(baselineRuns, "phase"), collectSamples(candidateRuns, "phase"), [
-    "durationMs",
-    "cpuMicros",
-    "heap",
-    "rss",
-    "bytesRead"
-  ]);
-}
-
-const summary = summarizeRuns(samples.baseline, samples.candidate);
-const byOrder = [0, 1].map((parity) => ({
-  first: parity === 0 ? "baseline" : "candidate",
-  repetitions: samples.baseline.filter((_, index) => index % 2 === parity).length,
-  summary: summarizeRuns(
-    samples.baseline.filter((_, index) => index % 2 === parity),
-    samples.candidate.filter((_, index) => index % 2 === parity)
-  )
-}));
+const fields = ["durationMs", "cpuMicros", "heap", "rss", "bytesRead"];
+const summary = summarize(collectSamples(samples.baseline, "phase"), collectSamples(samples.candidate, "phase"), fields);
+const byOrder = summarizeByOrder(samples, "phase", fields);
 
 console.log(
   JSON.stringify(
