@@ -9,12 +9,12 @@ import {
   mergeRootPage,
   executionRequest,
   orderedEvents,
-  mergeDetail,
   stalledCursor,
   createRequestQueue,
   rootRenderStrategy,
   createPageRestoration,
-  createJumpState
+  createJumpState,
+  createDetailState
 } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
@@ -68,14 +68,12 @@ export function createExecutionView(
     requests.prioritize({ kind: "events" });
     refresh();
   }
-  const pendingDetails = new Set();
+  const detailState = createDetailState();
   const expanded = new Set();
-  const details = new Map();
-  const failed = new Map();
+  const { details, failed } = detailState;
 
   function clearDetails() {
-    details.clear();
-    failed.clear();
+    detailState.clearCache();
     blockPreferences.clear();
     renderedDetails.clear();
   }
@@ -94,7 +92,7 @@ export function createExecutionView(
     terminalPollingUnavailable = null;
     clearDetails();
     expanded.clear();
-    pendingDetails.clear();
+    detailState.clearPending();
     jump.invalidate();
     pendingRootBefore = undefined;
     restoration.clear();
@@ -177,18 +175,16 @@ export function createExecutionView(
     }
   }
   function requestDetail(id, offset) {
-    if (pendingDetails.has(id)) {
+    if (!detailState.begin(id)) {
       return;
     }
 
-    failed.delete(id);
-    pendingDetails.add(id);
     requests.enqueue({ kind: "detail", eventId: id, offset });
     refresh();
   }
 
   function loadDetail(id) {
-    if (details.has(id) || failed.has(id) || pendingDetails.has(id)) {
+    if (!detailState.needsLoad(id)) {
       return;
     }
 
@@ -256,7 +252,7 @@ export function createExecutionView(
   function clearPendingRequests() {
     requests.clearQueued();
     pendingChildren.clear();
-    pendingDetails.clear();
+    detailState.clearPending();
   }
 
   function receiveUnavailableTarget(req, data) {
@@ -306,7 +302,7 @@ export function createExecutionView(
       requests.prioritize({ kind: "events" });
       refresh();
     } else if (req.kind === "detail") {
-      failed.set(req.args.eventId, req.args.offset ?? 0);
+      detailState.fail(req.args.eventId, req.args.offset ?? 0);
       const update = detailRenderers.get(req.args.eventId);
 
       if (update) {
@@ -487,7 +483,7 @@ export function createExecutionView(
         expanded.clear();
       }
 
-      pendingDetails.clear();
+      detailState.clearPending();
       requests.clearQueued();
     } else if (
       !req.locateTarget &&
@@ -581,8 +577,7 @@ export function createExecutionView(
   function receiveDetail(req, data) {
     const event = data.event;
 
-    failed.delete(event.id);
-    details.set(event.id, mergeDetail(details.get(event.id), req.args.offset, data));
+    detailState.accept(req.args.offset, data);
     const update = detailRenderers.get(event.id);
 
     if (!update) {
@@ -624,7 +619,7 @@ export function createExecutionView(
     }
 
     if (req.kind === "detail") {
-      pendingDetails.delete(req.args.eventId);
+      detailState.complete(req.args.eventId);
     }
 
     if (req.args.parentId && !req.args.targetId) {
