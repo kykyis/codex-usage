@@ -21,3 +21,12 @@ test("benchmark summary does not divide by zero", () => {
 
   assert.equal(summarize(baseline, candidate, ["bytes"])[0].metrics.bytes.changePercent, null);
 });
+
+test("benchmark summary rejects missing and invalid measurements", () => {
+  assert.throws(() => collectSamples([], "phase"));
+  assert.throws(() => collectSamples([[]], "phase"));
+  const baseline = collectSamples([[{ phase: "cold", time: 10 }]], "phase");
+  const candidate = collectSamples([[{ phase: "cold", time: NaN }]], "phase");
+
+  assert.throws(() => summarize(baseline, candidate, ["time"]));
+});
