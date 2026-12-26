@@ -89,10 +89,7 @@ export async function loadExecutionSnapshot(source, id, resource, read) {
     }
 
     const stablePrefix =
-      append &&
-      !reconciled &&
-      snapshot.events.length <= result.events.length &&
-      snapshot.events.every((event, i) => event === result.events[i]);
+      preservesSnapshotPrefix(append, reconciled, snapshot, result);
 
     snapshot = {
       id,
@@ -108,4 +105,13 @@ export async function loadExecutionSnapshot(source, id, resource, read) {
   }
 
   return { available: true, snapshot };
+}
+
+function preservesSnapshotPrefix(append, reconciled, snapshot, result) {
+  return (
+    append &&
+      !reconciled &&
+      snapshot.events.length <= result.events.length &&
+      snapshot.events.every((event, i) => event === result.events[i])
+  );
 }
