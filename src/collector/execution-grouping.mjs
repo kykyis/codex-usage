@@ -98,27 +98,7 @@ function collectGroups(events, calls, outputs, relations) {
 }
 
 function linkOperations(operations, items, calls, groups, relations) {
-  const byThread = new Map();
-
-  for (const g of groups) {
-    if (!valid(g.start) || !valid(g.end) || g.end < g.start) {
-      continue;
-    }
-
-    if (!byThread.has(g.threadId)) {
-      byThread.set(g.threadId, []);
-    }
-
-    byThread.get(g.threadId).push(g);
-  }
-
-  // Sweep starts in chronological order; retain only intervals within grace.
-  const activeByThread = new Map();
-
-  for (const [thread, list] of byThread) {
-    list.sort((a, b) => a.start - b.start);
-    activeByThread.set(thread, { list, index: 0, active: [] });
-  }
+  const activeByThread = createGroupSweep(groups);
 
   const sortedOperations = operations.slice().sort((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity));
 
@@ -148,6 +128,32 @@ function linkOperations(operations, items, calls, groups, relations) {
       relations.set(e.id, { parentId: null, relation: matches.length ? "ambiguous" : "unlinked" });
     }
   }
+}
+
+function createGroupSweep(groups) {
+  const byThread = new Map();
+
+  for (const g of groups) {
+    if (!valid(g.start) || !valid(g.end) || g.end < g.start) {
+      continue;
+    }
+
+    if (!byThread.has(g.threadId)) {
+      byThread.set(g.threadId, []);
+    }
+
+    byThread.get(g.threadId).push(g);
+  }
+
+  // Sweep starts in chronological order; retain only intervals within grace.
+  const activeByThread = new Map();
+
+  for (const [thread, list] of byThread) {
+    list.sort((a, b) => a.start - b.start);
+    activeByThread.set(thread, { list, index: 0, active: [] });
+  }
+
+  return activeByThread;
 }
 
 function activeCandidates(cursor, start) {
