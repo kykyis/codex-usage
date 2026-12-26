@@ -3,7 +3,12 @@ import { mkdtemp, mkdir, writeFile, appendFile, rm, realpath } from "node:fs/pro
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { createExecutionService } from "../src/server/execution-service.mjs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const modulePath = process.env.EXECUTION_BENCH_MODULE;
+const { createExecutionService } = await import(
+  modulePath ? pathToFileURL(resolve(modulePath)).href : "../src/server/execution-service.mjs"
+);
 const home = await realpath(await mkdtemp(join(tmpdir(), "execution-service-bench-")));
 const id = "00000000-0000-0000-0000-000000000001";
 const count = Number(process.argv[2] ?? 50000);
