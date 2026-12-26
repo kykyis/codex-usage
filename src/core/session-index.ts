@@ -16,34 +16,7 @@ export interface ScopeSelection {
 
 /** Pure index over normalized metadata. Project IDs must be resolved by the source adapter. */
 export function createSessionIndex(sessions: readonly SessionMetadata[], edges: readonly AgentEdge[]) {
-  const byId = new Map<string, SessionMetadata>();
-  const children = new Map<string, Set<string>>();
-  const parents = new Map<string, Set<string>>();
-
-  for (const session of sessions) {
-    if (!session.id || byId.has(session.id)) {
-      throw new Error("Missing or duplicate session ID");
-    }
-
-    byId.set(session.id, { ...session });
-  }
-
-  for (const { parentId, childId } of edges) {
-    if (!parentId || !childId) {
-      throw new Error("Missing agent edge ID");
-    }
-
-    if (!children.has(parentId)) {
-      children.set(parentId, new Set());
-    }
-
-    if (!parents.has(childId)) {
-      parents.set(childId, new Set());
-    }
-
-    children.get(parentId)?.add(childId);
-    parents.get(childId)?.add(parentId);
-  }
+  const { byId, children, parents } = indexMetadata(sessions, edges);
 
   function descendants(roots: Iterable<string>): Set<string> {
     const seen = new Set<string>();
@@ -122,4 +95,37 @@ export function createSessionIndex(sessions: readonly SessionMetadata[], edges: 
   }
 
   return { select, roleOf, projectOf };
+}
+
+function indexMetadata(sessions: readonly SessionMetadata[], edges: readonly AgentEdge[]) {
+  const byId = new Map<string, SessionMetadata>();
+  const children = new Map<string, Set<string>>();
+  const parents = new Map<string, Set<string>>();
+
+  for (const session of sessions) {
+    if (!session.id || byId.has(session.id)) {
+      throw new Error("Missing or duplicate session ID");
+    }
+
+    byId.set(session.id, { ...session });
+  }
+
+  for (const { parentId, childId } of edges) {
+    if (!parentId || !childId) {
+      throw new Error("Missing agent edge ID");
+    }
+
+    if (!children.has(parentId)) {
+      children.set(parentId, new Set());
+    }
+
+    if (!parents.has(childId)) {
+      parents.set(childId, new Set());
+    }
+
+    children.get(parentId)?.add(childId);
+    parents.get(childId)?.add(parentId);
+  }
+
+  return { byId, children, parents };
 }
