@@ -35,12 +35,25 @@ for (let i = 0; i < repetitions; i++) {
   samples.candidate.push(result.current);
 }
 
-const summary = summarize(collectSamples(samples.baseline, "phase"), collectSamples(samples.candidate, "phase"), [
-  "durationMs",
-  "heap",
-  "rss",
-  "bytesRead"
-]);
+function summarizeRuns(baselineRuns, candidateRuns) {
+  return summarize(collectSamples(baselineRuns, "phase"), collectSamples(candidateRuns, "phase"), [
+    "durationMs",
+    "cpuMicros",
+    "heap",
+    "rss",
+    "bytesRead"
+  ]);
+}
+
+const summary = summarizeRuns(samples.baseline, samples.candidate);
+const byOrder = [0, 1].map((parity) => ({
+  first: parity === 0 ? "baseline" : "candidate",
+  repetitions: samples.baseline.filter((_, index) => index % 2 === parity).length,
+  summary: summarizeRuns(
+    samples.baseline.filter((_, index) => index % 2 === parity),
+    samples.candidate.filter((_, index) => index % 2 === parity)
+  )
+}));
 
 console.log(
   JSON.stringify(
@@ -52,7 +65,8 @@ console.log(
       sessions,
       records,
       samples,
-      summary
+      summary,
+      byOrder
     },
     null,
     2
