@@ -31,18 +31,19 @@ export function createExecutionView(
   }
 ) {
   const view = createViewState();
-  const childState = createChildPageState();
-  const { pages: childPages } = childState;
-  const childOrders = new Map();
-
-  const { childNewest, setChildNewest } = createChildOrder(childOrders);
-  const restoration = createPageRestoration();
-  const rootRequest = createRootPageRequest();
-
-  const history = createExecutionHistory();
-  const requests = createRequestQueue();
-  const diagnostics = createTerminalDiagnostics();
-  const jump = createJumpState();
+  const {
+    childState,
+    childPages,
+    childOrders,
+    childNewest,
+    setChildNewest,
+    restoration,
+    rootRequest,
+    history,
+    requests,
+    diagnostics,
+    jump
+  } = createExecutionHistoryState();
 
   function jumpTo(target, cell = false) {
     jump.start(target, cell);
@@ -168,6 +169,35 @@ export function createExecutionView(
     receiveTarget,
     rootRequest
   });
+}
+
+function createExecutionHistoryState() {
+  const childState = createChildPageState();
+  const { pages: childPages } = childState;
+  const childOrders = new Map();
+
+  const { childNewest, setChildNewest } = createChildOrder(childOrders);
+  const restoration = createPageRestoration();
+  const rootRequest = createRootPageRequest();
+
+  const history = createExecutionHistory();
+  const requests = createRequestQueue();
+  const diagnostics = createTerminalDiagnostics();
+  const jump = createJumpState();
+
+  return {
+    childState,
+    childPages,
+    childOrders,
+    childNewest,
+    setChildNewest,
+    restoration,
+    rootRequest,
+    history,
+    requests,
+    diagnostics,
+    jump
+  };
 }
 
 function createViewState() {
