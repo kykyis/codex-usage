@@ -13,16 +13,7 @@ export function createExecutionView(
     $("executionStatus").textContent = message;
   }
 ) {
-  let mode = "grouped";
-
-  try {
-    const saved = localStorage.getItem("codexUsage.executionMode");
-
-    if (["grouped", "timeline", "turn"].includes(saved)) {
-      mode = saved;
-    }
-  } catch {}
-
+  let mode = savedExecutionMode();
   let grouped = mode !== "timeline";
   const childPages = new Map();
   const childOrders = new Map();
@@ -33,11 +24,7 @@ export function createExecutionView(
   let pendingRootBefore;
 
   const restoreChildCounts = new Map();
-  let newestFirst = true;
-
-  try {
-    newestFirst = localStorage.getItem("codexUsage.executionOrder") !== "oldest";
-  } catch {}
+  let newestFirst = savedExecutionOrder();
 
   let agentId,
     generation,
@@ -732,4 +719,28 @@ export function createExecutionView(
       return receiveDetail(req, data);
     }
   };
+}
+
+function savedExecutionMode() {
+  let mode = "grouped";
+
+  try {
+    const saved = localStorage.getItem("codexUsage.executionMode");
+
+    if (["grouped", "timeline", "turn"].includes(saved)) {
+      mode = saved;
+    }
+  } catch {}
+
+  return mode;
+}
+
+function savedExecutionOrder() {
+  let newestFirst = true;
+
+  try {
+    newestFirst = localStorage.getItem("codexUsage.executionOrder") !== "oldest";
+  } catch {}
+
+  return newestFirst;
 }
