@@ -575,18 +575,8 @@ export function createExecutionView(
   }
 
   function receiveAgents(data) {
-    const select = $("executionAgent");
-
-    select.replaceChildren();
     agents = data.agents;
-
-    for (const agent of agents) {
-      const option = document.createElement("option");
-
-      option.value = agent.id;
-      option.textContent = agent.role + " · " + agent.id.slice(-8);
-      select.append(option);
-    }
+    renderAgentOptions(agents);
 
     agentId = data.agents[0]?.id;
     request = { kind: "events" };
@@ -599,10 +589,7 @@ export function createExecutionView(
     const event = data.event;
 
     failed.delete(event.id);
-    const previous = details.get(event.id);
-    const prefix = req.args.offset ? (previous?.text ?? "") : "";
-
-    details.set(event.id, { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset });
+    details.set(event.id, mergeDetail(details.get(event.id), req.args.offset, data));
     const update = detailRenderers.get(event.id);
 
     if (!update) {
@@ -749,4 +736,25 @@ function captureScrollAnchor(list) {
       }
     }
   };
+}
+
+function renderAgentOptions(agents) {
+  const select = $("executionAgent");
+
+  select.replaceChildren();
+
+  for (const agent of agents) {
+    const option = document.createElement("option");
+
+    option.value = agent.id;
+    option.textContent = agent.role + " · " + agent.id.slice(-8);
+    select.append(option);
+  }
+}
+
+function mergeDetail(previous, offset, data) {
+  const event = data.event;
+  const prefix = offset ? (previous?.text ?? "") : "";
+
+  return { ...event, text: prefix + (event.text ?? ""), nextOffset: data.nextOffset };
 }
