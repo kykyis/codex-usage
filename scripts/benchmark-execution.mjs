@@ -1,4 +1,4 @@
-import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
+import { mkdtemp, writeFile, appendFile, rm, realpath } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { performance } from "node:perf_hooks";
@@ -8,8 +8,6 @@ const { readExecutionSession } = await import(
   modulePath ? pathToFileURL(resolve(modulePath)).href : "../src/collector/execution-reader.mjs"
 );
 
-const root = await mkdtemp(join(tmpdir(), "execution-bench-"));
-const path = join(root, "rollout-benchmark.jsonl");
 const id = "benchmark";
 const count = Number(process.argv[2] ?? 10000);
 
@@ -17,6 +15,8 @@ if (!Number.isSafeInteger(count) || count < 1 || count > 100000) {
   throw new Error("Invalid record count");
 }
 
+const root = await realpath(await mkdtemp(join(tmpdir(), "execution-bench-")));
+const path = join(root, "rollout-benchmark.jsonl");
 const line = (i) =>
   JSON.stringify({
     type: "response_item",
