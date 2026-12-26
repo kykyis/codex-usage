@@ -44,7 +44,7 @@ export function tokenize(source) {
 // Display-only layout for a deliberately narrow subset of single-line scripts.
 // Leave ambiguous syntax untouched; Copy always uses the saved source.
 export function formatScript(source) {
-  if (source.includes("\n") || source.length > 32000 || ["`", "/", "\\"].some((ch) => source.includes(ch))) {
+  if (unsupportedScriptLayout(source)) {
     return source;
   }
 
@@ -98,4 +98,8 @@ export function formatScript(source) {
   }
 
   return quote || depth !== 0 ? source : out.trimEnd();
+}
+
+function unsupportedScriptLayout(source) {
+  return source.includes("\n") || source.length > 32000 || ["`", "/", "\\"].some((ch) => source.includes(ch));
 }
