@@ -10,7 +10,8 @@ import {
   stalledCursor,
   createRequestQueue,
   rootRenderStrategy,
-  createPageRestoration
+  createPageRestoration,
+  createJumpState
 } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
@@ -243,4 +244,40 @@ test("restoration stops at exhausted cursors and clears on unrelated history", (
   restoration.clear();
   assert.equal(restoration.needsRoot(true, 0, 1), false);
   assert.equal(restoration.needsChild("a", 0, 1), false);
+});
+
+test("navigation retries once per target and invalidates obsolete requests", () => {
+  const jump = createJumpState();
+
+  jump.start("a", true);
+  const serial = jump.serial;
+
+  assert.equal(jump.target, "a");
+  assert.equal(jump.cell, true);
+  assert.equal(jump.retry(), true);
+  assert.equal(jump.retry(), false);
+
+  jump.start("b", false);
+  assert.equal(jump.serial, serial + 1);
+  assert.equal(jump.target, "b");
+  assert.equal(jump.cell, false);
+  assert.equal(jump.retry(), true);
+
+  jump.invalidate();
+  assert.equal(jump.target, undefined);
+  assert.equal(jump.serial, serial + 2);
+});
+
+test("clearing a revealed target preserves its serial until invalidation", () => {
+  const jump = createJumpState();
+
+  jump.start("a", true);
+  const serial = jump.serial;
+
+  jump.clear();
+  assert.equal(jump.target, undefined);
+  assert.equal(jump.serial, serial);
+  assert.equal(jump.cell, true);
+  jump.invalidate();
+  assert.notEqual(jump.serial, serial);
 });
