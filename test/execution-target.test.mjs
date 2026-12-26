@@ -18,6 +18,7 @@ function fixture(page) {
     getPage: () => page,
     refresh: () => calls.push("refresh"),
     render: () => calls.push("render"),
+    revealExecutionTarget: (id, cell, isCurrent) => calls.push(["reveal", id, cell, isCurrent()]),
     loadDetail: (id) => calls.push(id),
     setStatus: (message, level) => calls.push([message, level]),
     clearPendingRequests: () => requests.clearQueued()
@@ -80,4 +81,14 @@ test("stale target recovery retries once and then refreshes history", () => {
   assert.equal(jump.target, undefined);
   assert.deepEqual(requests.take(), { kind: "events" });
   assert.deepEqual(calls, ["refresh", ["Target unavailable · refresh history", "error"], "refresh"]);
+});
+
+test("loaded target reveals through the injected browser adapter", () => {
+  const { target, req, jump, expanded, calls } = fixture({ events: [{ id: "target" }], before: null });
+
+  target.receiveTarget(req, {});
+
+  assert.equal(jump.target, undefined);
+  assert.equal(expanded.has("target"), true);
+  assert.deepEqual(calls, ["render", ["reveal", "target", false, true], "target"]);
 });
