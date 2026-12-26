@@ -15,10 +15,10 @@
     "package": "npm run build && node scripts/package.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "lint:fix": "eslint . --fix",
     "fix": "npm run lint:fix && npm run format",
-    "verify": "npm run format:check && npm run lint && npm run check && npm test && npm run package && node scripts/smoke-package.mjs",
+    "verify": "npm run format:check && npm run lint && npm run check && npm run check:ui && npm test && npm run package && node scripts/smoke-package.mjs",
     "check:ui": "tsc -p tsconfig.ui.json"
   },
   "devDependencies": {
