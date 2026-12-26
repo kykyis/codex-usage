@@ -31,6 +31,7 @@ export function createExecutionView(
   }
 ) {
   const view = createViewState();
+  const historyState = createExecutionHistoryState();
   const {
     childState,
     childPages,
@@ -43,7 +44,7 @@ export function createExecutionView(
     requests,
     diagnostics,
     jump
-  } = createExecutionHistoryState();
+  } = historyState;
 
   function jumpTo(target, cell = false) {
     jump.start(target, cell);
@@ -145,46 +146,21 @@ export function createExecutionView(
     detailState.clearPending();
   }
 
-  const historyReceivers = createHistoryReceivers({
+  return createResponseLifecycle(historyState, {
     view,
-    history,
     receiveUnavailableTarget,
     setStatus,
     reset,
     clearPendingRequests,
-    requests,
     refresh,
     detailState,
     rendering,
     render,
-    childState,
-    restoration,
     loadChildren,
     restoreExpanded,
-    jump,
-    childPages,
     expanded,
     clearDetails,
-    diagnostics
-  });
-
-  return wireExecutionResponses({
-    view,
-    historyReceivers,
-    history,
-    setStatus,
-    reset,
-    requests,
-    refresh,
-    detailState,
-    rendering,
-    render,
-    childState,
-    jump,
-    expanded,
-    diagnostics,
-    receiveTarget,
-    rootRequest
+    receiveTarget
   });
 }
 
@@ -366,4 +342,65 @@ function createHistoryReceivers({
   });
 
   return { receiveUnavailable, receiveChildPage, receiveRootPage };
+}
+
+function createResponseLifecycle(historyState, {
+  view,
+  receiveUnavailableTarget,
+  setStatus,
+  reset,
+  clearPendingRequests,
+  refresh,
+  detailState,
+  rendering,
+  render,
+  loadChildren,
+  restoreExpanded,
+  expanded,
+  clearDetails,
+  receiveTarget
+}) {
+  const { history, requests, childState, restoration, jump, childPages, diagnostics, rootRequest } = historyState;
+
+  const historyReceivers = createHistoryReceivers({
+    view,
+    history,
+    receiveUnavailableTarget,
+    setStatus,
+    reset,
+    clearPendingRequests,
+    requests,
+    refresh,
+    detailState,
+    rendering,
+    render,
+    childState,
+    restoration,
+    loadChildren,
+    restoreExpanded,
+    jump,
+    childPages,
+    expanded,
+    clearDetails,
+    diagnostics
+  });
+
+  return wireExecutionResponses({
+    view,
+    historyReceivers,
+    history,
+    setStatus,
+    reset,
+    requests,
+    refresh,
+    detailState,
+    rendering,
+    render,
+    childState,
+    jump,
+    expanded,
+    diagnostics,
+    receiveTarget,
+    rootRequest
+  });
 }
