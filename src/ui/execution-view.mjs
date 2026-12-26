@@ -112,11 +112,7 @@ export function createExecutionView(
     childReorders.clear();
     const list = $("executionRows");
     const scrollTop = list.scrollTop;
-    const anchor = Array.from(list.children).find(
-      (el) => el.dataset.eventId && el.getBoundingClientRect?.().bottom > 0
-    );
-    const anchorTop = anchor?.getBoundingClientRect?.().top;
-    const keepAnchor = anchorTop != null && (window.scrollY ?? 0) > 0;
+    const restoreAnchor = captureScrollAnchor(list);
 
     navigation.close();
     list.replaceChildren();
@@ -161,13 +157,7 @@ export function createExecutionView(
     updateRootPagination(before, newestFirst);
     $("executionOrder").value = newestFirst ? "newest" : "oldest";
 
-    if (keepAnchor) {
-      const next = Array.from(list.children).find((el) => el.dataset.eventId === anchor.dataset.eventId);
-
-      if (next) {
-        window.scrollBy?.(0, next.getBoundingClientRect().top - anchorTop);
-      }
-    }
+    restoreAnchor();
   }
   function restoreExpanded(events) {
     for (const event of events) {
@@ -743,4 +733,22 @@ function savedExecutionOrder() {
   } catch {}
 
   return newestFirst;
+}
+
+function captureScrollAnchor(list) {
+  const anchor = Array.from(list.children).find(
+    (el) => el.dataset.eventId && el.getBoundingClientRect?.().bottom > 0
+  );
+  const anchorTop = anchor?.getBoundingClientRect?.().top;
+  const keepAnchor = anchorTop != null && (window.scrollY ?? 0) > 0;
+
+  return () => {
+    if (keepAnchor) {
+      const next = Array.from(list.children).find((el) => el.dataset.eventId === anchor.dataset.eventId);
+  
+      if (next) {
+        window.scrollBy?.(0, next.getBoundingClientRect().top - anchorTop);
+      }
+    }
+  };
 }
