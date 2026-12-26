@@ -3,6 +3,7 @@ import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
 import { createRootRenderer, updateRootPagination } from "./execution-root-renderer.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
+import { createExecutionTarget } from "./execution-target.mjs";
 import {
   sameEvents,
   mergePages,
@@ -16,7 +17,7 @@ import {
   createJumpState,
   createDetailState
 } from "./execution-pages.mjs";
-import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
+import { renderTerminalSessions } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 import {
   savedExecutionMode,
@@ -78,6 +79,17 @@ export function createExecutionView(
   const detailState = createDetailState();
   const expanded = new Set();
   const { details, failed } = detailState;
+  const { receiveTarget, receiveUnavailableTarget } = createExecutionTarget({
+    jump,
+    requests,
+    expanded,
+    getPage: (parent) => (parent ? childPages.get(parent) : { events: rows, before }),
+    refresh,
+    render,
+    loadDetail,
+    setStatus,
+    clearPendingRequests
+  });
 
   function clearDetails() {
     detailState.clearCache();
@@ -262,36 +274,6 @@ export function createExecutionView(
     detailState.clearPending();
   }
 
-  function receiveUnavailableTarget(req, data) {
-    if (req.jumpSerial !== jump.serial || (req.args.targetId ?? req.locateTarget) !== jump.target) {
-      if (requests.hasPending()) {
-        refresh();
-      }
-
-      return;
-    }
-
-    if (data?.stale && jump.retry()) {
-      clearPendingRequests();
-      requests.prioritize({ kind: "events", locateTarget: jump.target });
-      refresh();
-
-      return;
-    }
-
-    jump.clear();
-    setStatus("Target unavailable · refresh history", "error");
-
-    if (data?.stale) {
-      requests.prioritize({ kind: "events" });
-      refresh();
-    } else if (requests.hasQueued()) {
-      refresh();
-    }
-
-    return;
-  }
-
   function receiveUnavailable(req, data) {
     if (req.args.targetId || req.locateTarget) {
       return receiveUnavailableTarget(req, data);
@@ -322,86 +304,6 @@ export function createExecutionView(
         refresh();
       }
     } else if (requests.hasPending()) {
-      refresh();
-    }
-
-    return;
-  }
-
-  function extendTargetPage(page, wanted, parent) {
-    if (page?.events.some((event) => event.id === wanted)) {
-      return false;
-    }
-
-    if (page && page.before === null) {
-      jump.clear();
-      setStatus("Target unavailable in loaded history", "error");
-
-      return true;
-    }
-
-    requests.prioritize({
-      kind: "events",
-      ...(parent ? { parentId: parent } : {}),
-      ...(page?.before != null ? { before: page.before } : {}),
-      locateTarget: jump.target
-    });
-    refresh();
-
-    return true;
-  }
-
-  function receiveTarget(req, data) {
-    if (req.jumpSerial !== jump.serial || req.args.targetId !== jump.target) {
-      if (requests.hasPending()) {
-        refresh();
-      }
-
-      return;
-    }
-
-    // Target pages locate the ancestor; extend the loaded suffix without gaps.
-    const parent = req.args.parentId;
-    const page = parent ? childPages.get(parent) : { events: rows, before };
-    const wanted = data.targetParent && data.targetParent !== parent ? data.targetParent : jump.target;
-
-    if (extendTargetPage(page, wanted, parent)) {
-      return;
-    }
-
-    if (data.targetParent && data.targetParent !== req.args.parentId) {
-      expanded.add(data.targetParent);
-      requests.prioritize({ kind: "events", parentId: data.targetParent, targetId: jump.target });
-      render();
-      refresh();
-
-      return;
-    }
-
-    revealLoadedTarget(page);
-  }
-
-  function revealLoadedTarget(page) {
-    expanded.add(jump.target);
-    const targetEvent = page?.events.find((event) => event.id === jump.target);
-
-    if (targetEvent?.group && !jump.cell) {
-      expanded.add("script:" + jump.target);
-    }
-
-    const target = jump.target,
-      serial = jump.serial,
-      cell = jump.cell;
-
-    jump.clear();
-    render();
-    revealExecutionTarget(target, cell, () => serial === jump.serial);
-
-    if (!cell && targetEvent?.kind !== "turn") {
-      loadDetail(target);
-    }
-
-    if (requests.hasQueued()) {
       refresh();
     }
 
