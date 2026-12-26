@@ -64,13 +64,13 @@ function compareExecution(baseline, script, modulePath, args, repetitions) {
 
     for (const label of order) {
       const module = label === "baseline" ? resolve(baseline, modulePath) : undefined;
-      const rows = run(script, args, module).split("\n").map(JSON.parse);
+      const rows = run(script, args, module).split("\n").map((line) => JSON.parse(line));
 
       samples[label].push(rows);
     }
   }
 
-  const fields = script === "benchmark-execution.mjs" ? ["elapsedMs", "heapDelta", "rssDelta"] : ["elapsedMs", "heapDelta"];
+  const fields = ["elapsedMs", "cpuMicros", "retainedHeap", "heapDelta", "rssDelta"];
 
   for (let i = 0; i < repetitions; i++) {
     const deterministic = ({ label, events, bytes, total }) => ({ label, events, bytes, total });
