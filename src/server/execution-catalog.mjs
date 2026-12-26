@@ -19,13 +19,9 @@ function agentLabel(header, meta) {
   }
 
   const path = nonemptyLabel(header?.agent_path) ?? nonemptyLabel(spawn?.agent_path);
-  const leaf = path?.split("/").filter(Boolean).at(-1);
+  const label = agentPathLabel(path);
 
-  if (leaf && leaf !== "root") {
-    return leaf[0].toUpperCase() + leaf.slice(1);
-  }
-
-  return nonemptyLabel(header?.agent_nickname) ?? nonemptyLabel(spawn?.agent_nickname) ?? nonemptyLabel(meta?.role);
+  return label ?? nonemptyLabel(header?.agent_nickname) ?? nonemptyLabel(spawn?.agent_nickname) ?? nonemptyLabel(meta?.role);
 }
 
 export function resolveAgentTarget(target, allowed, files, agentPaths) {
@@ -197,4 +193,10 @@ export function exceedsExecutionReadLimit(file, info) {
   const limit = file.path.endsWith(".zst") ? 16 * 1024 * 1024 : 128 * 1024 * 1024;
 
   return info.size > limit;
+}
+
+function agentPathLabel(path) {
+  const leaf = path?.split("/").filter(Boolean).at(-1);
+
+  return leaf && leaf !== "root" ? leaf[0].toUpperCase() + leaf.slice(1) : undefined;
 }
