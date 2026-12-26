@@ -210,54 +210,21 @@ export function createExecutionView(
     refresh
   });
 
-  return {
-    activate() {
-      reset();
-      requests.prioritize({ kind: "agents" });
-    },
-    deactivate() {
-      reset();
+  return createExecutionLifecycle({
+    reset,
+    requests,
+    clearAgents: () => {
       agentId = undefined;
       agents = [];
-      $("executionAgent").replaceChildren();
     },
-    snapshot() {
-      const next = requests.take();
-
-      return executionRequest(next, { revision, jumpSerial: jump.serial, agentId, grouped, mode, generation });
-    },
-    receive(req, message) {
-      if (req.revision !== revision) {
-        return;
-      }
-
-      if (!responses.acceptResponse(req)) {
-        return;
-      }
-
-      const data = message.result?.structuredContent;
-
-      if (!data?.available) {
-        return receiveUnavailable(req, data);
-      }
-
-      if (responses.rejectStalledCursor(req, data)) {
-        return;
-      }
-
-      setStatus(data.gaps ? "Partial history" : "Local history");
-
-      if (req.kind === "agents") {
-        return receiveAgents(data);
-      }
-
-      if (req.kind === "events") {
-        return receiveEvents(req, data);
-      }
-
-      return receiveDetail(req, data);
-    }
-  };
+    getSnapshot: () => ({ revision, jumpSerial: jump.serial, agentId, grouped, mode, generation }),
+    responses,
+    receiveUnavailable,
+    receiveAgents,
+    receiveEvents,
+    receiveDetail,
+    setStatus
+  });
 }
 
 function createTerminalDiagnostics() {
@@ -761,4 +728,57 @@ function createExecutionDispatch({
   }
 
   return { receiveEvents, receiveAgents, receiveDetail };
+}
+
+function createExecutionLifecycle({
+  reset, requests, clearAgents, getSnapshot, responses, receiveUnavailable,
+  receiveAgents, receiveEvents, receiveDetail, setStatus
+}) {
+  return {
+    activate() {
+      reset();
+      requests.prioritize({ kind: "agents" });
+    },
+    deactivate() {
+      reset();
+      clearAgents();
+      $("executionAgent").replaceChildren();
+    },
+    snapshot() {
+      const next = requests.take();
+
+      return executionRequest(next, getSnapshot());
+    },
+    receive(req, message) {
+      if (req.revision !== getSnapshot().revision) {
+        return;
+      }
+
+      if (!responses.acceptResponse(req)) {
+        return;
+      }
+
+      const data = message.result?.structuredContent;
+
+      if (!data?.available) {
+        return receiveUnavailable(req, data);
+      }
+
+      if (responses.rejectStalledCursor(req, data)) {
+        return;
+      }
+
+      setStatus(data.gaps ? "Partial history" : "Local history");
+
+      if (req.kind === "agents") {
+        return receiveAgents(data);
+      }
+
+      if (req.kind === "events") {
+        return receiveEvents(req, data);
+      }
+
+      return receiveDetail(req, data);
+    }
+  };
 }
