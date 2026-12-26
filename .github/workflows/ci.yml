@@ -32,6 +32,14 @@ jobs:
           node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/collector-baseline/tsconfig.json"
           node scripts/compare-collector.mjs "$RUNNER_TEMP/collector-baseline"
           node scripts/benchmark-collector.mjs "$RUNNER_TEMP/collector-baseline" 100 100
+      - name: Compare immediate refactor baseline
+        run: |
+          git fetch --depth=1 origin 724b13926e448de1094c3379118f46408500390d
+          git worktree add --detach "$RUNNER_TEMP/refactor-baseline" FETCH_HEAD
+          node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/refactor-baseline/tsconfig.json"
+          node scripts/compare-collector.mjs "$RUNNER_TEMP/refactor-baseline" --refactor
+          node scripts/compare-collector-benchmarks.mjs "$RUNNER_TEMP/refactor-baseline" 3 100 100
+          node scripts/compare-execution-benchmarks.mjs "$RUNNER_TEMP/refactor-baseline" 3 10000
       - name: Benchmark execution reader
         run: |
           set -o pipefail
