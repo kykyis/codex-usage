@@ -145,10 +145,7 @@ export function createExecutionView(
   }
 
   return wireExecutionResponses({
-    getView: view.snapshot,
-    setAgents: view.setAgents,
-    setAgentId: view.setAgentId,
-    clearAgents: view.clearAgents,
+    view,
     history,
     receiveUnavailableTarget,
     setStatus,
@@ -206,10 +203,7 @@ function createViewState() {
 }
 
 function wireExecutionResponses({
-  getView,
-  setAgents,
-  setAgentId,
-  clearAgents,
+  view,
   history,
   receiveUnavailableTarget,
   setStatus,
@@ -233,7 +227,7 @@ function wireExecutionResponses({
   rootRequest
 }) {
   const { receiveUnavailable, receiveChildPage } = createExecutionPageReceiver({
-    getState: () => ({ grouped: getView().grouped, generation: history.generation }),
+    getState: () => ({ grouped: view.snapshot().grouped, generation: history.generation }),
     receiveUnavailableTarget,
     setStatus,
     reset,
@@ -251,7 +245,7 @@ function wireExecutionResponses({
   });
 
   const receiveRootPage = createRootHistoryReceiver({
-    getState: () => ({ grouped: getView().grouped, ...history.snapshot() }),
+    getState: () => ({ grouped: view.snapshot().grouped, ...history.snapshot() }),
     setState: history.update,
     restoration,
     childPages,
@@ -273,8 +267,8 @@ function wireExecutionResponses({
     receiveChildPage,
     receiveRootPage,
     diagnostics,
-    setAgents,
-    setAgentId,
+    setAgents: view.setAgents,
+    setAgentId: view.setAgentId,
     requests,
     refresh,
     detailState,
@@ -297,8 +291,8 @@ function wireExecutionResponses({
   return createExecutionLifecycle({
     reset,
     requests,
-    clearAgents,
-    getSnapshot: () => ({ ...getView(), jumpSerial: jump.serial, generation: history.generation }),
+    clearAgents: view.clearAgents,
+    getSnapshot: () => ({ ...view.snapshot(), jumpSerial: jump.serial, generation: history.generation }),
     responses,
     receiveUnavailable,
     receiveAgents,
