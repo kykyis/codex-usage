@@ -145,7 +145,7 @@ export function createExecutionView(
     detailState.clearPending();
   }
 
-  return wireExecutionResponses({
+  const historyReceivers = createHistoryReceivers({
     view,
     history,
     receiveUnavailableTarget,
@@ -165,6 +165,23 @@ export function createExecutionView(
     childPages,
     expanded,
     clearDetails,
+    diagnostics
+  });
+
+  return wireExecutionResponses({
+    view,
+    historyReceivers,
+    history,
+    setStatus,
+    reset,
+    requests,
+    refresh,
+    detailState,
+    rendering,
+    render,
+    childState,
+    jump,
+    expanded,
     diagnostics,
     receiveTarget,
     rootRequest
@@ -234,55 +251,26 @@ function createViewState() {
 
 function wireExecutionResponses({
   view,
+  historyReceivers,
   history,
-  receiveUnavailableTarget,
   setStatus,
   reset,
-  clearPendingRequests,
   requests,
   refresh,
   detailState,
   rendering,
   render,
   childState,
-  restoration,
-  loadChildren,
-  restoreExpanded,
   jump,
-  childPages,
   expanded,
-  clearDetails,
   diagnostics,
   receiveTarget,
   rootRequest
 }) {
-  const { receiveUnavailable, receiveChildPage, receiveRootPage } = createHistoryReceivers({
-    view,
-    history,
-    receiveUnavailableTarget,
-    setStatus,
-    reset,
-    clearPendingRequests,
-    requests,
-    refresh,
-    detailState,
-    rendering,
-    render,
-    childState,
-    restoration,
-    loadChildren,
-    restoreExpanded,
-    jump,
-    childPages,
-    expanded,
-    clearDetails,
-    diagnostics
-  });
-
   const { receiveEvents, receiveAgents, receiveDetail } = createExecutionDispatch({
     receiveTarget,
-    receiveChildPage,
-    receiveRootPage,
+    receiveChildPage: historyReceivers.receiveChildPage,
+    receiveRootPage: historyReceivers.receiveRootPage,
     diagnostics,
     setAgents: view.setAgents,
     setAgentId: view.setAgentId,
@@ -311,7 +299,7 @@ function wireExecutionResponses({
     clearAgents: view.clearAgents,
     getSnapshot: () => ({ ...view.snapshot(), jumpSerial: jump.serial, generation: history.generation }),
     responses,
-    receiveUnavailable,
+    receiveUnavailable: historyReceivers.receiveUnavailable,
     receiveAgents,
     receiveEvents,
     receiveDetail,
