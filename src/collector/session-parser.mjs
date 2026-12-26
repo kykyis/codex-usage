@@ -15,17 +15,9 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
   } = checkpoint ?? {};
 
   function accept(line) {
-    let record;
+    const record = parseSessionRecord(line);
 
-    try {
-      record = JSON.parse(line);
-    } catch {
-      gaps++;
-
-      return;
-    }
-
-    if (!record || typeof record !== "object") {
+    if (!record) {
       gaps++;
 
       return;
@@ -217,4 +209,14 @@ function finishSession(checkpoint, state) {
   const result = reconcileResponses({ responses, conflicts, legacy, hasLegacy, gaps });
 
   return { metadata, context, ...result };
+}
+
+function parseSessionRecord(line) {
+  try {
+    const record = JSON.parse(line);
+
+    return record && typeof record === "object" ? record : null;
+  } catch {
+    return null;
+  }
 }
