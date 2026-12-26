@@ -6,7 +6,6 @@ import { createExecutionNavigation } from "./execution-navigation.mjs";
 import { createExecutionTarget } from "./execution-target.mjs";
 import {
   sameEvents,
-  mergePages,
   mergeRootPage,
   executionRequest,
   orderedEvents,
@@ -15,7 +14,8 @@ import {
   rootRenderStrategy,
   createPageRestoration,
   createJumpState,
-  createDetailState
+  createDetailState,
+  createChildPageState
 } from "./execution-pages.mjs";
 import { renderTerminalSessions } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
@@ -35,11 +35,11 @@ export function createExecutionView(
 ) {
   let mode = savedExecutionMode();
   let grouped = mode !== "timeline";
-  const childPages = new Map();
+  const childState = createChildPageState();
+  const { pages: childPages } = childState;
   const childOrders = new Map();
 
   const { childNewest, setChildNewest } = createChildOrder(childOrders);
-  const pendingChildren = new Set();
   const restoration = createPageRestoration();
   let pendingRootBefore;
 
@@ -99,8 +99,7 @@ export function createExecutionView(
 
   function reset() {
     childOrders.clear();
-    childPages.clear();
-    pendingChildren.clear();
+    childState.clear();
     generation = undefined;
     lineage = undefined;
     sourceLineage = undefined;
@@ -210,11 +209,10 @@ export function createExecutionView(
     requestDetail(id, 0);
   }
   function loadChildren(id, before) {
-    if (pendingChildren.has(id)) {
+    if (!childState.begin(id)) {
       return;
     }
 
-    pendingChildren.add(id);
     requests.enqueue({ kind: "events", parentId: id, before });
     refresh();
   }
@@ -270,7 +268,7 @@ export function createExecutionView(
 
   function clearPendingRequests() {
     requests.clearQueued();
-    pendingChildren.clear();
+    childState.clearPending();
     detailState.clearPending();
   }
 
@@ -315,13 +313,7 @@ export function createExecutionView(
       return;
     }
 
-    const old = childPages.get(req.args.parentId);
-
-    childPages.set(req.args.parentId, {
-      events: mergePages(data.events, req.args.before != null ? (old?.events ?? []) : []),
-      before: data.nextBefore
-    });
-    const page = childPages.get(req.args.parentId);
+    const page = childState.accept(req.args.parentId, req.args.before, data);
     if (restoration.needsChild(req.args.parentId, page.before, page.events.length)) {
       loadChildren(req.args.parentId, page.before);
     }
@@ -362,8 +354,7 @@ export function createExecutionView(
         }
       }
 
-      childPages.clear();
-      pendingChildren.clear();
+      childState.clear();
       sourceLineage = data.sourceLineage;
     }
   }
@@ -532,7 +523,7 @@ export function createExecutionView(
     }
 
     if (req.args.parentId && !req.args.targetId) {
-      pendingChildren.delete(req.args.parentId);
+      childState.complete(req.args.parentId);
     }
 
     return true;
