@@ -374,3 +374,30 @@ export function createChildPageState() {
     }
   };
 }
+
+export function createRootPageRequest() {
+  /** @type {number | undefined} */
+  let pending;
+
+  return {
+    /** @param {number | null | undefined} before */
+    begin(before) {
+      if (before == null || pending === before) {
+        return false;
+      }
+
+      pending = before;
+
+      return true;
+    },
+    /** @param {number | null | undefined} before */
+    complete(before) {
+      if (before != null && pending === before) {
+        pending = undefined;
+      }
+    },
+    clear() {
+      pending = undefined;
+    }
+  };
+}
