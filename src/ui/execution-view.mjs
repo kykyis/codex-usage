@@ -15,7 +15,8 @@ import {
   createPageRestoration,
   createJumpState,
   createDetailState,
-  createChildPageState
+  createChildPageState,
+  createRootPageRequest
 } from "./execution-pages.mjs";
 import { renderTerminalSessions } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
@@ -41,7 +42,7 @@ export function createExecutionView(
 
   const { childNewest, setChildNewest } = createChildOrder(childOrders);
   const restoration = createPageRestoration();
-  let pendingRootBefore;
+  const rootRequest = createRootPageRequest();
 
   let newestFirst = savedExecutionOrder();
 
@@ -112,7 +113,7 @@ export function createExecutionView(
     expanded.clear();
     detailState.clearPending();
     jump.invalidate();
-    pendingRootBefore = undefined;
+    rootRequest.clear();
     restoration.clear();
     requests.clearQueued();
     requests.clearPriority();
@@ -250,11 +251,9 @@ export function createExecutionView(
   }
 
   function loadOlder() {
-    if (before == null || pendingRootBefore === before) {
+    if (!rootRequest.begin(before)) {
       return;
     }
-
-    pendingRootBefore = before;
     requests.prioritize({ kind: "events", before });
     refresh();
   }
@@ -510,8 +509,8 @@ export function createExecutionView(
   }
 
   function acceptResponse(req) {
-    if (!req.args.parentId && req.args.before != null && pendingRootBefore === req.args.before) {
-      pendingRootBefore = undefined;
+    if (!req.args.parentId) {
+      rootRequest.complete(req.args.before);
     }
 
     if (req.args.generation && req.args.generation !== generation) {
