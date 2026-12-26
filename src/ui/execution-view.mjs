@@ -226,8 +226,9 @@ function wireExecutionResponses({
   receiveTarget,
   rootRequest
 }) {
-  const { receiveUnavailable, receiveChildPage } = createExecutionPageReceiver({
-    getState: () => ({ grouped: view.snapshot().grouped, generation: history.generation }),
+  const { receiveUnavailable, receiveChildPage, receiveRootPage } = createHistoryReceivers({
+    view,
+    history,
     receiveUnavailableTarget,
     setStatus,
     reset,
@@ -241,25 +242,11 @@ function wireExecutionResponses({
     restoration,
     loadChildren,
     restoreExpanded,
-    jump
-  });
-
-  const receiveRootPage = createRootHistoryReceiver({
-    getState: () => ({ grouped: view.snapshot().grouped, ...history.snapshot() }),
-    setState: history.update,
-    restoration,
+    jump,
     childPages,
     expanded,
-    childState,
-    requests,
-    rendering,
-    render,
     clearDetails,
-    detailState,
-    diagnostics,
-    refresh,
-    restoreExpanded,
-    jump
+    diagnostics
   });
 
   const { receiveEvents, receiveAgents, receiveDetail } = createExecutionDispatch({
@@ -300,4 +287,65 @@ function wireExecutionResponses({
     receiveDetail,
     setStatus
   });
+}
+
+function createHistoryReceivers({
+  view,
+  history,
+  receiveUnavailableTarget,
+  setStatus,
+  reset,
+  clearPendingRequests,
+  requests,
+  refresh,
+  detailState,
+  rendering,
+  render,
+  childState,
+  restoration,
+  loadChildren,
+  restoreExpanded,
+  jump,
+  childPages,
+  expanded,
+  clearDetails,
+  diagnostics
+}) {
+  const { receiveUnavailable, receiveChildPage } = createExecutionPageReceiver({
+    getState: () => ({ grouped: view.snapshot().grouped, generation: history.generation }),
+    receiveUnavailableTarget,
+    setStatus,
+    reset,
+    clearPendingRequests,
+    requests,
+    refresh,
+    detailState,
+    rendering,
+    render,
+    childState,
+    restoration,
+    loadChildren,
+    restoreExpanded,
+    jump
+  });
+
+  const receiveRootPage = createRootHistoryReceiver({
+    getState: () => ({ grouped: view.snapshot().grouped, ...history.snapshot() }),
+    setState: history.update,
+    restoration,
+    childPages,
+    expanded,
+    childState,
+    requests,
+    rendering,
+    render,
+    clearDetails,
+    detailState,
+    diagnostics,
+    refresh,
+    restoreExpanded,
+    jump
+  });
+
+  return { receiveUnavailable, receiveChildPage, receiveRootPage };
 }
