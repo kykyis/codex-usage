@@ -31,7 +31,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
       return;
     }
 
-    updateContext(record, payload);
+    context = updateSessionContext(context, record, payload);
 
     acceptTurnContext(record, payload);
 
@@ -81,16 +81,6 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
   }
 
-  function updateContext(record, payload) {
-    if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
-      context = null;
-    }
-
-    if (isLegacyUsage(record, payload)) {
-      context = contextUsage(record, payload);
-    }
-  }
-
   function finish(offset) {
     return finishSession(checkpoint, {
       parse,
@@ -110,6 +100,18 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
   }
 
   return { accept, finish };
+}
+
+function updateSessionContext(context, record, payload) {
+  if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
+    return null;
+  }
+
+  if (isLegacyUsage(record, payload)) {
+    return contextUsage(record, payload);
+  }
+
+  return context;
 }
 
 function contextUsage(record, payload) {
