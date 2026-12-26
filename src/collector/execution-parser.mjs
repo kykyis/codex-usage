@@ -154,21 +154,7 @@ function parseFileChange(item, timing) {
 function parseToolCall(p) {
   let event;
   const agentMessage = /(?:^|[_.])(?:spawn_agent|send_message|followup_task)$/.test(str(p.name) ?? "");
-  let raw = p.input ?? p.arguments;
-
-  if ((p.type === "function_call" || agentMessage) && typeof raw === "string") {
-    try {
-      raw = JSON.parse(raw);
-    } catch {
-      /* retain original text */
-    }
-  }
-
-  const args = safeArguments(raw);
-
-  if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) {
-    args.message = "[unavailable]";
-  }
+  const { raw, args } = toolCallArguments(p, agentMessage);
 
   event = {
     kind: "call",
@@ -189,6 +175,27 @@ function parseToolCall(p) {
   }
 
   return event;
+}
+
+function toolCallArguments(p, agentMessage) {
+  let raw = p.input ?? p.arguments;
+
+  if ((p.type === "function_call" || agentMessage) && typeof raw === "string") {
+    try {
+      raw = JSON.parse(raw);
+    } catch {
+      /* retain original text */
+    }
+  }
+
+  const args = safeArguments(raw);
+
+  if (agentMessage && object(args) && !Array.isArray(args) && "message" in args) {
+    args.message = "[unavailable]";
+  }
+
+
+  return { raw, args };
 }
 
 function parseWaitCellId(raw) {
