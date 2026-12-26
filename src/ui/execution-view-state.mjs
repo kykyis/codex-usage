@@ -97,7 +97,7 @@ export function createExecutionLoads({ expanded, childPages, childState, detailS
   return { restoreExpanded, requestDetail, loadDetail, loadChildren };
 }
 
-export function createTerminalDiagnostics(renderTerminalSessions) {
+export function createTerminalDiagnosticsState(renderTerminalSessions) {
   let sessions = [],
     omitted = null,
     unavailable = null;
