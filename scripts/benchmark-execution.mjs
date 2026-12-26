@@ -39,7 +39,11 @@ try {
     let bytes = 0;
     const result = await readExecutionSession({ root, path }, id, previous, { onBytes: (n) => (bytes += n) });
     const elapsedMs = performance.now() - start;
+    const cpuUsed = process.cpuUsage(cpu);
     const after = process.memoryUsage();
+
+    global.gc?.();
+    const retained = process.memoryUsage();
 
     console.log(
       JSON.stringify({
@@ -47,7 +51,9 @@ try {
         events: result.events.length,
         bytes,
         elapsedMs,
-        cpu: process.cpuUsage(cpu),
+        cpu: cpuUsed,
+        cpuMicros: cpuUsed.user + cpuUsed.system,
+        retainedHeap: retained.heapUsed,
         heapDelta: after.heapUsed - before.heapUsed,
         rssDelta: after.rss - before.rss
       })
