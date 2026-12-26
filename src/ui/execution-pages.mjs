@@ -167,3 +167,26 @@ export function createRequestQueue() {
     }
   };
 }
+
+/**
+ * @param {{sameLineage: boolean, sameGeneration: boolean, before: number | null | undefined, locating: boolean, hasTerminalDiagnostics: boolean, canAppend: boolean, canReconcile: boolean}} state
+ * @returns {"append" | "reconcile" | "replace"}
+ */
+export function rootRenderStrategy(state) {
+  if (state.before != null && state.sameGeneration && state.canAppend) {
+    return "append";
+  }
+
+  if (
+    state.sameLineage &&
+    state.sameGeneration &&
+    state.before == null &&
+    !state.locating &&
+    !state.hasTerminalDiagnostics &&
+    state.canReconcile
+  ) {
+    return "reconcile";
+  }
+
+  return "replace";
+}
