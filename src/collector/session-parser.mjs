@@ -41,13 +41,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
 
     updateContext(record, payload);
 
-    if (record?.type === "turn_context") {
-      model = typeof payload?.model === "string" ? payload.model : undefined;
-
-      if (model && typeof payload.turn_id === "string") {
-        turnModels.set(payload.turn_id, model);
-      }
-    }
+    acceptTurnContext(record, payload);
 
     if (parseResponseUsage && record?.type === "token_usage_record") {
       acceptResponse(record, payload);
@@ -73,6 +67,16 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
 
     return record.ordinal >= boundary;
+  }
+
+  function acceptTurnContext(record, payload) {
+    if (record?.type === "turn_context") {
+      model = typeof payload?.model === "string" ? payload.model : undefined;
+
+      if (model && typeof payload.turn_id === "string") {
+        turnModels.set(payload.turn_id, model);
+      }
+    }
   }
 
   function acceptMetadata(record, payload) {
