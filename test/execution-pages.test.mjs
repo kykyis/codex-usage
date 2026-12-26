@@ -9,7 +9,8 @@ import {
   mergeDetail,
   stalledCursor,
   createRequestQueue,
-  rootRenderStrategy
+  rootRenderStrategy,
+  createPageRestoration
 } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
@@ -211,4 +212,35 @@ test("root pagination appends only with a compatible generation and renderer", (
   assert.equal(rootRenderStrategy({ ...page, sameLineage: false }), "append");
   assert.equal(rootRenderStrategy({ ...page, sameGeneration: false }), "replace");
   assert.equal(rootRenderStrategy({ ...page, canAppend: false }), "replace");
+});
+
+test("restoration retains maximum loaded depth across successive generations", () => {
+  const restoration = createPageRestoration();
+
+  restoration.remember(4, new Map([["a", { events: [event(1), event(2)] }]]));
+  restoration.remember(2, new Map([["a", { events: [event(1)] }], ["b", { events: [event(3)] }]]));
+
+  assert.equal(restoration.needsRoot(true, 0, 3), true);
+  assert.equal(restoration.needsChild("a", 0, 1), true);
+  assert.equal(restoration.needsChild("b", 0, 1), false);
+  assert.equal(restoration.needsRoot(true, 0, 4), false);
+  assert.equal(restoration.needsRoot(true, 0, 1), false);
+  assert.equal(restoration.needsChild("a", 0, 2), false);
+  assert.equal(restoration.needsChild("a", 0, 1), false);
+});
+
+test("restoration stops at exhausted cursors and clears on unrelated history", () => {
+  const restoration = createPageRestoration();
+  const pages = new Map([["a", { events: [event(1), event(2)] }]]);
+
+  restoration.remember(4, pages);
+  assert.equal(restoration.needsRoot(true, null, 1), false);
+  assert.equal(restoration.needsChild("a", null, 1), false);
+  assert.equal(restoration.needsChild("a", 0, 1), false);
+
+  restoration.remember(4, pages);
+  assert.equal(restoration.needsRoot(false, 0, 1), false);
+  restoration.clear();
+  assert.equal(restoration.needsRoot(true, 0, 1), false);
+  assert.equal(restoration.needsChild("a", 0, 1), false);
 });
