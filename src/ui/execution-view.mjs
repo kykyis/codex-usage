@@ -125,64 +125,16 @@ export function createExecutionView(
     revision++;
     render();
   }
-  const detailRenderers = new Map();
-  const childRenderers = new Map();
-  const childReorders = new Map();
-  let appendRootPage, reorderRoot, reconcileRoot;
+  const rendering = createExecutionRendering({
+    getState: () => ({ rows, before, newestFirst, mode, agents }),
+    diagnostics, navigation, jumpTo, childNewest, setChildNewest, details, renderedDetails,
+    failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, loadDetail
+  });
 
   function render() {
-    detailRenderers.clear();
-    childRenderers.clear();
-    childReorders.clear();
-    const list = $("executionRows");
-    const scrollTop = list.scrollTop;
-    const restoreAnchor = captureScrollAnchor(list);
-
-    navigation.close();
-    list.replaceChildren();
-
-    diagnostics.render(list);
-
-    const renderEvent = createEventRenderer({
-      navigation,
-      jumpTo,
-      childNewest,
-      setChildNewest,
-      childReorders,
-      detailRenderers,
-      renderDetail: (event, row) =>
-        renderEventDetail(event, row, {
-          details,
-          renderedDetails,
-          failed,
-          blockPreferences,
-          agents,
-          selectAgent,
-          requestDetail
-        }),
-      expanded,
-      childPages,
-      loadChildren,
-      childRenderers,
-      loadDetail
-    });
-
-    for (const event of orderedEvents(rows, newestFirst)) {
-      renderEvent(event, list);
-    }
-
-    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, () => ({
-      rows,
-      newestFirst,
-      before
-    })));
-    $("executionMode").value = mode;
-    list.scrollTop = scrollTop;
-    updateRootPagination(before, newestFirst);
-    $("executionOrder").value = newestFirst ? "newest" : "oldest";
-
-    restoreAnchor();
+    rendering.render();
   }
+
   function changeMode() {
     mode = $("executionMode").value;
     grouped = mode !== "timeline";
@@ -209,8 +161,8 @@ export function createExecutionView(
       localStorage.setItem("codexUsage.executionOrder", newestFirst ? "newest" : "oldest");
     } catch {}
 
-    if (reorderRoot) {
-      reorderRoot();
+    if (rendering.reorderRoot) {
+      rendering.reorderRoot();
     } else {
       render();
     }
@@ -256,7 +208,7 @@ export function createExecutionView(
       refresh();
     } else if (req.kind === "detail") {
       detailState.fail(req.args.eventId, req.args.offset ?? 0);
-      const update = detailRenderers.get(req.args.eventId);
+      const update = rendering.detailRenderers.get(req.args.eventId);
 
       if (update) {
         update();
@@ -285,7 +237,7 @@ export function createExecutionView(
       loadChildren(req.args.parentId, page.before);
     }
 
-    const update = childRenderers.get(req.args.parentId);
+    const update = rendering.childRenderers.get(req.args.parentId);
 
     if (update) {
       update();
@@ -334,9 +286,9 @@ export function createExecutionView(
 
   function renderRootUpdate(strategy, previousIds, previousRows) {
     if (strategy === "append") {
-      appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
+      rendering.appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
     } else if (strategy === "reconcile") {
-      reconcileRoot(previousRows);
+      rendering.reconcileRoot(previousRows);
     } else {
       render();
     }
@@ -387,8 +339,8 @@ export function createExecutionView(
       locating: !!req.locateTarget,
       hasTerminalDiagnostics:
         diagnosticsChanged || diagnostics.hasDiagnostics,
-      canAppend: !!appendRootPage,
-      canReconcile: !!reconcileRoot
+      canAppend: !!rendering.appendRootPage,
+      canReconcile: !!rendering.reconcileRoot
     });
     const previousIds = strategy === "append" ? new Set(rows.map((event) => event.id)) : null;
 
@@ -443,7 +395,7 @@ export function createExecutionView(
     const event = data.event;
 
     detailState.accept(req.args.offset, data);
-    const update = detailRenderers.get(event.id);
+    const update = rendering.detailRenderers.get(event.id);
 
     if (!update) {
       render();
@@ -624,4 +576,84 @@ function createExecutionLoads({ expanded, childPages, childState, detailState, r
   }
 
   return { restoreExpanded, requestDetail, loadDetail, loadChildren };
+}
+
+function createExecutionRendering({
+  getState, diagnostics, navigation, jumpTo, childNewest, setChildNewest, details, renderedDetails,
+  failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, loadDetail
+}) {
+  const detailRenderers = new Map();
+  const childRenderers = new Map();
+  const childReorders = new Map();
+  let appendRootPage, reorderRoot, reconcileRoot;
+
+  function render() {
+    const { rows, before, newestFirst, mode, agents } = getState();
+    detailRenderers.clear();
+    childRenderers.clear();
+    childReorders.clear();
+    const list = $("executionRows");
+    const scrollTop = list.scrollTop;
+    const restoreAnchor = captureScrollAnchor(list);
+
+    navigation.close();
+    list.replaceChildren();
+
+    diagnostics.render(list);
+
+    const renderEvent = createEventRenderer({
+      navigation,
+      jumpTo,
+      childNewest,
+      setChildNewest,
+      childReorders,
+      detailRenderers,
+      renderDetail: (event, row) =>
+        renderEventDetail(event, row, {
+          details,
+          renderedDetails,
+          failed,
+          blockPreferences,
+          agents: getState().agents,
+          selectAgent,
+          requestDetail
+        }),
+      expanded,
+      childPages,
+      loadChildren,
+      childRenderers,
+      loadDetail
+    });
+
+    for (const event of orderedEvents(rows, newestFirst)) {
+      renderEvent(event, list);
+    }
+
+    ({ appendRootPage, reconcileRoot, reorderRoot } = createRootRenderer(list, renderEvent, () => ({
+      rows: getState().rows,
+      newestFirst: getState().newestFirst,
+      before: getState().before
+    })));
+    $("executionMode").value = mode;
+    list.scrollTop = scrollTop;
+    updateRootPagination(before, newestFirst);
+    $("executionOrder").value = newestFirst ? "newest" : "oldest";
+
+    restoreAnchor();
+  }
+
+  return {
+    render,
+    detailRenderers,
+    childRenderers,
+    get appendRootPage() {
+      return appendRootPage;
+    },
+    get reconcileRoot() {
+      return reconcileRoot;
+    },
+    get reorderRoot() {
+      return reorderRoot;
+    }
+  };
 }
