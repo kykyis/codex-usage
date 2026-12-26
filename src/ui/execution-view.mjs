@@ -11,7 +11,8 @@ import {
   orderedEvents,
   mergeDetail,
   stalledCursor,
-  createRequestQueue
+  createRequestQueue,
+  rootRenderStrategy
 } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
@@ -486,10 +487,10 @@ export function createExecutionView(
     }
   }
 
-  function renderRootUpdate(incremental, previousIds, canReconcile, previousRows) {
-    if (incremental) {
+  function renderRootUpdate(strategy, previousIds, previousRows) {
+    if (strategy === "append") {
       appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
-    } else if (canReconcile && reconcileRoot) {
+    } else if (strategy === "reconcile") {
       reconcileRoot(previousRows);
     } else {
       render();
@@ -533,16 +534,16 @@ export function createExecutionView(
 
     const sameLineage = lineage && lineage === data.lineage;
     const previousRows = rows;
-    const canReconcile =
-      !!sameLineage &&
-      generation === data.generation &&
-      req.args.before == null &&
-      !req.locateTarget &&
-      !observedSessions.length &&
-      terminalOmitted == null &&
-      terminalPollingUnavailable == null;
-    const incremental = req.args.before != null && generation === data.generation && appendRootPage;
-    const previousIds = incremental ? new Set(rows.map((event) => event.id)) : null;
+    const strategy = rootRenderStrategy({
+      sameLineage: !!sameLineage,
+      sameGeneration: generation === data.generation,
+      before: req.args.before,
+      locating: !!req.locateTarget,
+      hasTerminalDiagnostics: !!observedSessions.length || terminalOmitted != null || terminalPollingUnavailable != null,
+      canAppend: !!appendRootPage,
+      canReconcile: !!reconcileRoot
+    });
+    const previousIds = strategy === "append" ? new Set(rows.map((event) => event.id)) : null;
 
     generation = data.generation;
     lineage = data.lineage;
@@ -551,7 +552,7 @@ export function createExecutionView(
 
     scheduleRootRestoration();
 
-    renderRootUpdate(incremental, previousIds, canReconcile, previousRows);
+    renderRootUpdate(strategy, previousIds, previousRows);
 
     restoreExpanded(rows);
 
