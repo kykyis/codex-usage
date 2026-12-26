@@ -78,6 +78,14 @@ export function createExecutionView(
   const detailState = createDetailState();
   const expanded = new Set();
   const { details, failed } = detailState;
+  const { restoreExpanded, requestDetail, loadDetail, loadChildren } = createExecutionLoads({
+    expanded,
+    childPages,
+    childState,
+    detailState,
+    requests,
+    refresh
+  });
   const { receiveTarget, receiveUnavailableTarget } = createExecutionTarget({
     jump,
     requests,
@@ -174,45 +182,6 @@ export function createExecutionView(
     $("executionOrder").value = newestFirst ? "newest" : "oldest";
 
     restoreAnchor();
-  }
-  function restoreExpanded(events) {
-    for (const event of events) {
-      if (!expanded.has(event.id)) {
-        continue;
-      }
-
-      if (event.group?.childCount && !childPages.has(event.id)) {
-        loadChildren(event.id);
-      }
-
-      if (event.kind !== "turn" && (!event.group || expanded.has("script:" + event.id))) {
-        loadDetail(event.id);
-      }
-    }
-  }
-  function requestDetail(id, offset) {
-    if (!detailState.begin(id)) {
-      return;
-    }
-
-    requests.enqueue({ kind: "detail", eventId: id, offset });
-    refresh();
-  }
-
-  function loadDetail(id) {
-    if (!detailState.needsLoad(id)) {
-      return;
-    }
-
-    requestDetail(id, 0);
-  }
-  function loadChildren(id, before) {
-    if (!childState.begin(id)) {
-      return;
-    }
-
-    requests.enqueue({ kind: "events", parentId: id, before });
-    refresh();
   }
   function changeMode() {
     mode = $("executionMode").value;
@@ -611,4 +580,48 @@ function createTerminalDiagnostics() {
       renderTerminalSessions(list, sessions, omitted, unavailable);
     }
   };
+}
+
+function createExecutionLoads({ expanded, childPages, childState, detailState, requests, refresh }) {
+  function restoreExpanded(events) {
+    for (const event of events) {
+      if (!expanded.has(event.id)) {
+        continue;
+      }
+
+      if (event.group?.childCount && !childPages.has(event.id)) {
+        loadChildren(event.id);
+      }
+
+      if (event.kind !== "turn" && (!event.group || expanded.has("script:" + event.id))) {
+        loadDetail(event.id);
+      }
+    }
+  }
+  function requestDetail(id, offset) {
+    if (!detailState.begin(id)) {
+      return;
+    }
+
+    requests.enqueue({ kind: "detail", eventId: id, offset });
+    refresh();
+  }
+
+  function loadDetail(id) {
+    if (!detailState.needsLoad(id)) {
+      return;
+    }
+
+    requestDetail(id, 0);
+  }
+  function loadChildren(id, before) {
+    if (!childState.begin(id)) {
+      return;
+    }
+
+    requests.enqueue({ kind: "events", parentId: id, before });
+    refresh();
+  }
+
+  return { restoreExpanded, requestDetail, loadDetail, loadChildren };
 }
