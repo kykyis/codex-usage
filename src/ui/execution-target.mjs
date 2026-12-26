@@ -1,5 +1,3 @@
-import { revealExecutionTarget } from "./execution-display.mjs";
-
 export function createExecutionTarget({
   jump,
   requests,
@@ -7,6 +5,7 @@ export function createExecutionTarget({
   getPage,
   refresh,
   render,
+  revealExecutionTarget,
   loadDetail,
   setStatus,
   clearPendingRequests
