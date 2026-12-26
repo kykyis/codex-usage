@@ -36,11 +36,15 @@ if (process.argv[2] === "--worker") {
     }
 
     global.gc?.();
+    const cpu = process.cpuUsage();
     const snapshot = await (phase === "reload" ? collector.fullReload() : collector.collect());
+
+    const cpuUsed = process.cpuUsage(cpu);
 
     global.gc?.();
     samples.push({
       phase,
+      cpuMicros: cpuUsed.user + cpuUsed.system,
       ...collector.diagnostics().lastScan,
       events: snapshot.events.length,
       tokens: snapshot.events.reduce((sum, e) => sum + e.tokens.total, 0),
@@ -95,7 +99,7 @@ if (process.argv[2] === "--worker") {
 
     const a = results.find((result) => result.label === "baseline").samples;
     const b = results.find((result) => result.label === "current").samples;
-    const deterministic = ({ durationMs, heap, rss, ...rest }) => rest;
+    const deterministic = ({ durationMs, cpuMicros, heap, rss, ...rest }) => rest;
 
     assert.deepEqual(b.map(deterministic), a.map(deterministic));
     console.log(JSON.stringify({ sessions, records, baseline: a, current: b }, null, 2));
