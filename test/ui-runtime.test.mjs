@@ -91,23 +91,23 @@ function createElementFactory(scrollTargets) {
 
 function createElementQueries(element) {
   return {
-  querySelectorAll(selector) {
-    const key = selector === "[data-event-id]" ? "eventId" : selector === "[data-script-id]" ? "scriptId" : null;
+    querySelectorAll(selector) {
+      const key = selector === "[data-event-id]" ? "eventId" : selector === "[data-script-id]" ? "scriptId" : null;
 
-    return this.children.flatMap((child) => [
-      ...(key && child.dataset?.[key] != null ? [child] : []),
-      ...(child.querySelectorAll?.(selector) ?? [])
-    ]);
-  },
-  querySelector(selector) {
-    this.sub ??= new Map();
+      return this.children.flatMap((child) => [
+        ...(key && child.dataset?.[key] != null ? [child] : []),
+        ...(child.querySelectorAll?.(selector) ?? [])
+      ]);
+    },
+    querySelector(selector) {
+      this.sub ??= new Map();
 
-    if (!this.sub.has(selector)) {
-      this.sub.set(selector, element());
+      if (!this.sub.has(selector)) {
+        this.sub.set(selector, element());
+      }
+
+      return this.sub.get(selector);
     }
-
-    return this.sub.get(selector);
-  }
   };
 }
 

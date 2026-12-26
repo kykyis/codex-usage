@@ -2,7 +2,16 @@ import { sameEvents, mergeRootPage, executionRequest, stalledCursor, rootRenderS
 import { renderAgentOptions } from "./execution-controls.mjs";
 import { $ } from "./dom.mjs";
 
-export function createExecutionResponseGuard({ getGeneration, jump, requests, rootRequest, detailState, childState, setStatus, refresh }) {
+export function createExecutionResponseGuard({
+  getGeneration,
+  jump,
+  requests,
+  rootRequest,
+  detailState,
+  childState,
+  setStatus,
+  refresh
+}) {
   function rejectStalledCursor(req, data) {
     if (!stalledCursor(req.kind, req.args.before, data.nextBefore)) {
       return false;
@@ -45,13 +54,38 @@ export function createExecutionResponseGuard({ getGeneration, jump, requests, ro
 }
 
 export function createRootHistoryReceiver({
-  getState, setState, restoration, childPages, expanded, childState, requests, rendering,
-  render, clearDetails, detailState, diagnostics, refresh, restoreExpanded, jump
+  getState,
+  setState,
+  restoration,
+  childPages,
+  expanded,
+  childState,
+  requests,
+  rendering,
+  render,
+  clearDetails,
+  detailState,
+  diagnostics,
+  refresh,
+  restoreExpanded,
+  jump
 }) {
-  const { restoreGenerationPages, scheduleRootRestoration, renderRootUpdate, skipRootUpdate } = createRootHistoryOperations({
-    getState, setState, restoration, childPages, expanded, childState, requests, rendering,
-    render, clearDetails, detailState, diagnostics, refresh
-  });
+  const { restoreGenerationPages, scheduleRootRestoration, renderRootUpdate, skipRootUpdate } =
+    createRootHistoryOperations({
+      getState,
+      setState,
+      restoration,
+      childPages,
+      expanded,
+      childState,
+      requests,
+      rendering,
+      render,
+      clearDetails,
+      detailState,
+      diagnostics,
+      refresh
+    });
 
   function receiveRootPage(req, data, diagnosticsChanged) {
     restoreGenerationPages(data);
@@ -68,8 +102,7 @@ export function createRootHistoryReceiver({
       sameGeneration: generation === data.generation,
       before: req.args.before,
       locating: !!req.locateTarget,
-      hasTerminalDiagnostics:
-        diagnosticsChanged || diagnostics.hasDiagnostics,
+      hasTerminalDiagnostics: diagnosticsChanged || diagnostics.hasDiagnostics,
       canAppend: !!rendering.appendRootPage,
       canReconcile: !!rendering.reconcileRoot
     });
@@ -102,8 +135,21 @@ export function createRootHistoryReceiver({
 }
 
 export function createExecutionPageReceiver({
-  getState, receiveUnavailableTarget, setStatus, reset, clearPendingRequests, requests, refresh,
-  detailState, rendering, render, childState, restoration, loadChildren, restoreExpanded, jump
+  getState,
+  receiveUnavailableTarget,
+  setStatus,
+  reset,
+  clearPendingRequests,
+  requests,
+  refresh,
+  detailState,
+  rendering,
+  render,
+  childState,
+  restoration,
+  loadChildren,
+  restoreExpanded,
+  jump
 }) {
   function receiveUnavailable(req, data) {
     if (req.args.targetId || req.locateTarget) {
@@ -180,8 +226,18 @@ export function createExecutionPageReceiver({
 }
 
 export function createExecutionDispatch({
-  receiveTarget, receiveChildPage, receiveRootPage, diagnostics, setAgents, setAgentId,
-  requests, refresh, detailState, rendering, render, expanded
+  receiveTarget,
+  receiveChildPage,
+  receiveRootPage,
+  diagnostics,
+  setAgents,
+  setAgentId,
+  requests,
+  refresh,
+  detailState,
+  rendering,
+  render,
+  expanded
 }) {
   function receiveEvents(req, data) {
     if (req.args.targetId) {
@@ -229,8 +285,16 @@ export function createExecutionDispatch({
 }
 
 export function createExecutionLifecycle({
-  reset, requests, clearAgents, getSnapshot, responses, receiveUnavailable,
-  receiveAgents, receiveEvents, receiveDetail, setStatus
+  reset,
+  requests,
+  clearAgents,
+  getSnapshot,
+  responses,
+  receiveUnavailable,
+  receiveAgents,
+  receiveEvents,
+  receiveDetail,
+  setStatus
 }) {
   return {
     activate() {
@@ -282,11 +346,23 @@ export function createExecutionLifecycle({
 }
 
 function createRootHistoryOperations({
-  getState, setState, restoration, childPages, expanded, childState, requests, rendering,
-  render, clearDetails, detailState, diagnostics, refresh
+  getState,
+  setState,
+  restoration,
+  childPages,
+  expanded,
+  childState,
+  requests,
+  rendering,
+  render,
+  clearDetails,
+  detailState,
+  diagnostics,
+  refresh
 }) {
   function restoreGenerationPages(data) {
     const { grouped, generation, sourceLineage, rows } = getState();
+
     if (grouped && generation !== data.generation) {
       if (sourceLineage && sourceLineage === data.sourceLineage) {
         restoration.remember(rows.length, childPages);
@@ -305,6 +381,7 @@ function createRootHistoryOperations({
 
   function scheduleRootRestoration() {
     const { grouped, before, rows } = getState();
+
     if (restoration.needsRoot(grouped, before, rows.length)) {
       requests.prioritize({ kind: "events", before });
     }
@@ -312,6 +389,7 @@ function createRootHistoryOperations({
 
   function renderRootUpdate(strategy, previousIds, previousRows) {
     const { rows } = getState();
+
     if (strategy === "append") {
       rendering.appendRootPage(rows.filter((event) => !previousIds.has(event.id)));
     } else if (strategy === "reconcile") {
@@ -323,6 +401,7 @@ function createRootHistoryOperations({
 
   function skipRootUpdate(req, data, diagnosticsChanged) {
     const { generation, lineage, grouped, rows } = getState();
+
     if (generation !== data.generation && (!lineage || lineage !== data.lineage)) {
       clearDetails();
 

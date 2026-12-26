@@ -12,8 +12,22 @@ export function createTerminalDiagnostics() {
 }
 
 export function createExecutionRendering({
-  getState, diagnostics, navigation, jumpTo, childNewest, setChildNewest, details, renderedDetails,
-  failed, blockPreferences, selectAgent, requestDetail, expanded, childPages, loadChildren, loadDetail
+  getState,
+  diagnostics,
+  navigation,
+  jumpTo,
+  childNewest,
+  setChildNewest,
+  details,
+  renderedDetails,
+  failed,
+  blockPreferences,
+  selectAgent,
+  requestDetail,
+  expanded,
+  childPages,
+  loadChildren,
+  loadDetail
 }) {
   const detailRenderers = new Map();
   const childRenderers = new Map();
@@ -21,11 +35,18 @@ export function createExecutionRendering({
   let appendRootPage, reorderRoot, reconcileRoot;
 
   const renderDetail = createExecutionDetailRenderer({
-    details, renderedDetails, failed, blockPreferences, getState, selectAgent, requestDetail
+    details,
+    renderedDetails,
+    failed,
+    blockPreferences,
+    getState,
+    selectAgent,
+    requestDetail
   });
 
   function render() {
     const { rows, before, newestFirst, mode } = getState();
+
     detailRenderers.clear();
     childRenderers.clear();
     childReorders.clear();
@@ -87,7 +108,13 @@ export function createExecutionRendering({
 }
 
 function createExecutionDetailRenderer({
-  details, renderedDetails, failed, blockPreferences, getState, selectAgent, requestDetail
+  details,
+  renderedDetails,
+  failed,
+  blockPreferences,
+  getState,
+  selectAgent,
+  requestDetail
 }) {
   return (event, row) =>
     renderEventDetail(event, row, {

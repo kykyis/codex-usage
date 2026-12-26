@@ -58,11 +58,15 @@ test("terminal diagnostics render current values and clear on reset", () => {
   const calls = [];
   const diagnostics = createTerminalDiagnosticsState((...args) => calls.push(args));
   const list = {};
+
   diagnostics.update({ terminalPollingUnavailable: true });
   assert.equal(diagnostics.hasDiagnostics, true);
   diagnostics.render(list);
   diagnostics.clear();
   diagnostics.render(list);
 
-  assert.deepEqual(calls, [[list, [], null, true], [list, [], null, null]]);
+  assert.deepEqual(calls, [
+    [list, [], null, true],
+    [list, [], null, null]
+  ]);
 });

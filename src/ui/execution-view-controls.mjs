@@ -1,9 +1,22 @@
 import { bindExecutionControls } from "./execution-controls.mjs";
 import { $ } from "./dom.mjs";
 
-export function bindExecutionViewControls({ setMode, setOrder, getBefore, reset, requests, refresh, navigation, rendering, render, rootRequest, selectAgent }) {
+export function bindExecutionViewControls({
+  setMode,
+  setOrder,
+  getBefore,
+  reset,
+  requests,
+  refresh,
+  navigation,
+  rendering,
+  render,
+  rootRequest,
+  selectAgent
+}) {
   function changeMode() {
     const mode = $("executionMode").value;
+
     setMode(mode);
 
     try {
@@ -23,6 +36,7 @@ export function bindExecutionViewControls({ setMode, setOrder, getBefore, reset,
 
   function changeOrder() {
     const newestFirst = $("executionOrder").value === "newest";
+
     setOrder(newestFirst);
 
     try {
@@ -38,6 +52,7 @@ export function bindExecutionViewControls({ setMode, setOrder, getBefore, reset,
 
   function loadOlder() {
     const before = getBefore();
+
     if (!rootRequest.begin(before)) {
       return;
     }
@@ -52,5 +67,4 @@ export function bindExecutionViewControls({ setMode, setOrder, getBefore, reset,
   }
 
   bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory });
-
 }

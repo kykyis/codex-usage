@@ -559,24 +559,24 @@ test("many-to-many references survive both projections and bounded cell pages", 
   await withExecutionFixture("execution-many-", async ({ id, path, service }) => {
     const ts = (n) => new Date(n).toISOString();
     const script = (call_id, input, n) => ({
-    type: "response_item",
-    timestamp: ts(n),
-    payload: { type: "custom_tool_call", name: "exec", call_id, input }
+      type: "response_item",
+      timestamp: ts(n),
+      payload: { type: "custom_tool_call", name: "exec", call_id, input }
     });
     const output = (call_id, n) => ({
-    type: "response_item",
-    timestamp: ts(n),
-    payload: { type: "custom_tool_call_output", call_id, output: "ok" }
+      type: "response_item",
+      timestamp: ts(n),
+      payload: { type: "custom_tool_call_output", call_id, output: "ok" }
     });
     const shell = (process_id, n) => ({
-    type: "event_msg",
-    timestamp: ts(n),
-    payload: {
-      type: "item_completed",
-      started_at_ms: n - 1,
-      completed_at_ms: n,
-      item: { type: "CommandExecution", id: "exec-" + process_id, process_id, aggregated_output: "ok" }
-    }
+      type: "event_msg",
+      timestamp: ts(n),
+      payload: {
+        type: "item_completed",
+        started_at_ms: n - 1,
+        completed_at_ms: n,
+        item: { type: "CommandExecution", id: "exec-" + process_id, process_id, aggregated_output: "ok" }
+      }
     });
 
     await writeFile(

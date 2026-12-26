@@ -24,8 +24,20 @@ export function createExecutionHistory() {
 }
 
 export function createExecutionReset({
-  childOrders, childState, clearHistory, diagnostics, detailState, blockPreferences,
-  renderedDetails, expanded, jump, rootRequest, restoration, requests, advanceRevision, render
+  childOrders,
+  childState,
+  clearHistory,
+  diagnostics,
+  detailState,
+  blockPreferences,
+  renderedDetails,
+  expanded,
+  jump,
+  rootRequest,
+  restoration,
+  requests,
+  advanceRevision,
+  render
 }) {
   function clearDetails() {
     detailState.clearCache();
