@@ -1,3 +1,4 @@
+import { createTerminalDiagnosticsState } from "./execution-view-state.mjs";
 import { renderTerminalSessions } from "./execution-display.mjs";
 import { renderEventDetail } from "./execution-event-detail.mjs";
 import { createEventRenderer } from "./execution-event-renderer.mjs";
@@ -7,41 +8,7 @@ import { captureScrollAnchor } from "./execution-controls.mjs";
 import { $ } from "./dom.mjs";
 
 export function createTerminalDiagnostics() {
-  let sessions = [],
-    omitted = null,
-    unavailable = null;
-
-  return {
-    get hasSessions() {
-      return sessions.length > 0;
-    },
-    get hasDiagnostics() {
-      return sessions.length > 0 || omitted != null || unavailable != null;
-    },
-    clear() {
-      sessions = [];
-      omitted = null;
-      unavailable = null;
-    },
-    update(data) {
-      const nextSessions = data.observedSessions ?? [];
-      const nextOmitted = data.terminalOmitted ?? null;
-      const nextUnavailable = data.terminalPollingUnavailable ?? null;
-      const changed =
-        JSON.stringify(sessions) !== JSON.stringify(nextSessions) ||
-        omitted !== nextOmitted ||
-        unavailable !== nextUnavailable;
-
-      sessions = nextSessions;
-      omitted = nextOmitted;
-      unavailable = nextUnavailable;
-
-      return changed;
-    },
-    render(list) {
-      renderTerminalSessions(list, sessions, omitted, unavailable);
-    }
-  };
+  return createTerminalDiagnosticsState(renderTerminalSessions);
 }
 
 export function createExecutionRendering({
