@@ -20,6 +20,10 @@ export function createExecutionRendering({
   const childReorders = new Map();
   let appendRootPage, reorderRoot, reconcileRoot;
 
+  const renderDetail = createExecutionDetailRenderer({
+    details, renderedDetails, failed, blockPreferences, getState, selectAgent, requestDetail
+  });
+
   function render() {
     const { rows, before, newestFirst, mode } = getState();
     detailRenderers.clear();
@@ -41,16 +45,7 @@ export function createExecutionRendering({
       setChildNewest,
       childReorders,
       detailRenderers,
-      renderDetail: (event, row) =>
-        renderEventDetail(event, row, {
-          details,
-          renderedDetails,
-          failed,
-          blockPreferences,
-          agents: getState().agents,
-          selectAgent,
-          requestDetail
-        }),
+      renderDetail,
       expanded,
       childPages,
       loadChildren,
@@ -89,4 +84,19 @@ export function createExecutionRendering({
       return reorderRoot;
     }
   };
+}
+
+function createExecutionDetailRenderer({
+  details, renderedDetails, failed, blockPreferences, getState, selectAgent, requestDetail
+}) {
+  return (event, row) =>
+    renderEventDetail(event, row, {
+      details,
+      renderedDetails,
+      failed,
+      blockPreferences,
+      agents: getState().agents,
+      selectAgent,
+      requestDetail
+    });
 }
