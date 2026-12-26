@@ -12,7 +12,8 @@ import {
   rootRenderStrategy,
   createPageRestoration,
   createJumpState,
-  createDetailState
+  createDetailState,
+  createChildPageState
 } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
@@ -311,4 +312,41 @@ test("detail cache appends chunks and clears independently of pending requests",
   assert.equal(state.needsLoad("a"), false);
   state.clearPending();
   assert.equal(state.needsLoad("a"), true);
+});
+
+test("child page requests deduplicate independently by parent", () => {
+  const state = createChildPageState();
+
+  assert.equal(state.begin("a"), true);
+  assert.equal(state.begin("a"), false);
+  assert.equal(state.begin("b"), true);
+  state.complete("a");
+  assert.equal(state.begin("a"), true);
+  assert.equal(state.begin("b"), false);
+});
+
+test("child pagination merges older events and replaces the first page", () => {
+  const state = createChildPageState();
+
+  state.accept("a", undefined, { events: [event(2), event(3)], nextBefore: 2 });
+  const page = state.accept("a", 2, { events: [event(1), event(2)], nextBefore: null });
+
+  assert.deepEqual(page, { events: [event(1), event(2), event(3)], before: null });
+  assert.equal(state.pages.get("a"), page);
+  state.accept("a", undefined, { events: [event(4)], nextBefore: 3 });
+  assert.deepEqual(state.pages.get("a"), { events: [event(4)], before: 3 });
+});
+
+test("child page reset preserves pages only when clearing pending requests", () => {
+  const state = createChildPageState();
+
+  state.accept("a", undefined, { events: [event(1)], nextBefore: null });
+  state.begin("a");
+  state.clearPending();
+
+  assert.equal(state.pages.has("a"), true);
+  assert.equal(state.begin("a"), true);
+  state.clear();
+  assert.equal(state.pages.size, 0);
+  assert.equal(state.begin("a"), true);
 });
