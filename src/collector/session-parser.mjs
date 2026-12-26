@@ -51,7 +51,7 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
       hasLegacy = true;
     }
 
-    acceptLegacy(line);
+    gaps += acceptLegacyUsage(parse(line), metadata, model, legacy);
   }
 
   // Inherited records are not requests made by this thread.
@@ -89,29 +89,6 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
     }
   }
 
-  function acceptLegacy(line) {
-    const result = parse(line);
-
-    if (result.kind === "invalid" || result.kind === "discontinuity") {
-      gaps++;
-    }
-
-    if (result.kind === "usage") {
-      if (!metadata) {
-        gaps++;
-
-        return;
-      }
-
-      legacy.push({
-        sessionId: metadata.id,
-        timestamp: result.timestamp,
-        tokens: result.tokens,
-        ...(model ? { model } : {})
-      });
-    }
-  }
-
   function updateContext(record, payload) {
     if (record.type === "compacted" || (record.type === "event_msg" && payload?.type === "context_compacted")) {
       context = null;
@@ -123,27 +100,21 @@ export function createSessionParser(createParser, parseResponseUsage, checkpoint
   }
 
   function finish(offset) {
-    if (checkpoint !== undefined) {
-      Object.assign(checkpoint, {
-        parse,
-        metadata,
-        model,
-        gaps,
-        boundary,
-        context,
-        hasLegacy,
-        legacy,
-        responses,
-        seen,
-        turnModels,
-        conflicts,
-        offset
-      });
-    }
-
-    const result = reconcileResponses({ responses, conflicts, legacy, hasLegacy, gaps });
-
-    return { metadata, context, ...result };
+    return finishSession(checkpoint, {
+      parse,
+      metadata,
+      model,
+      gaps,
+      boundary,
+      context,
+      hasLegacy,
+      legacy,
+      responses,
+      seen,
+      turnModels,
+      conflicts,
+      offset
+    });
   }
 
   return { accept, finish };
@@ -212,4 +183,38 @@ function acceptResponse(record, payload, { parseResponseUsage, metadata, turnMod
   }
 
   return 0;
+}
+
+function acceptLegacyUsage(result, metadata, model, legacy) {
+  if (result.kind === "invalid" || result.kind === "discontinuity") {
+    return 1;
+  }
+
+  if (result.kind !== "usage") {
+    return 0;
+  }
+
+  if (!metadata) {
+    return 1;
+  }
+
+  legacy.push({
+    sessionId: metadata.id,
+    timestamp: result.timestamp,
+    tokens: result.tokens,
+    ...(model ? { model } : {})
+  });
+
+  return 0;
+}
+
+function finishSession(checkpoint, state) {
+  if (checkpoint !== undefined) {
+    Object.assign(checkpoint, state);
+  }
+
+  const { metadata, context, responses, conflicts, legacy, hasLegacy, gaps } = state;
+  const result = reconcileResponses({ responses, conflicts, legacy, hasLegacy, gaps });
+
+  return { metadata, context, ...result };
 }
