@@ -222,7 +222,13 @@ test("restoration retains maximum loaded depth across successive generations", (
   const restoration = createPageRestoration();
 
   restoration.remember(4, new Map([["a", { events: [event(1), event(2)] }]]));
-  restoration.remember(2, new Map([["a", { events: [event(1)] }], ["b", { events: [event(3)] }]]));
+  restoration.remember(
+    2,
+    new Map([
+      ["a", { events: [event(1)] }],
+      ["b", { events: [event(3)] }]
+    ])
+  );
 
   assert.equal(restoration.needsRoot(true, 0, 3), true);
   assert.equal(restoration.needsChild("a", 0, 1), true);

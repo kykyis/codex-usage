@@ -255,6 +255,7 @@ export function createExecutionView(
     if (!rootRequest.begin(before)) {
       return;
     }
+
     requests.prioritize({ kind: "events", before });
     refresh();
   }
@@ -314,6 +315,7 @@ export function createExecutionView(
     }
 
     const page = childState.accept(req.args.parentId, req.args.before, data);
+
     if (restoration.needsChild(req.args.parentId, page.before, page.events.length)) {
       loadChildren(req.args.parentId, page.before);
     }
@@ -417,7 +419,8 @@ export function createExecutionView(
       sameGeneration: generation === data.generation,
       before: req.args.before,
       locating: !!req.locateTarget,
-      hasTerminalDiagnostics: !!observedSessions.length || terminalOmitted != null || terminalPollingUnavailable != null,
+      hasTerminalDiagnostics:
+        !!observedSessions.length || terminalOmitted != null || terminalPollingUnavailable != null,
       canAppend: !!appendRootPage,
       canReconcile: !!reconcileRoot
     });
@@ -578,4 +581,3 @@ export function createExecutionView(
     }
   };
 }
-
