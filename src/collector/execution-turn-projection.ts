@@ -25,11 +25,7 @@ export function projectTurns(
     const owner = owners.get(event.id);
     const cellId = cellRelations.get(event.id)?.parentId;
     const cell = cellId === undefined ? undefined : byId.get(cellId);
-    const sameOwner =
-      cell &&
-      cell.threadId === event.threadId &&
-      owners.get(cell.id) === owner &&
-      (owner != null || (cell.turnId == null && event.turnId == null));
+    const sameOwner = sharesCellOwner(cell, event, owner, owners);
     const parent = sameOwner && cell ? cell.id : owner ? turnKey(event.threadId, owner) : null;
 
     if (cell && !sameOwner) {
@@ -89,4 +85,16 @@ function createTurnNodes(index: ReturnType<typeof indexTurns>): Map<string, Turn
   }
 
   return turns;
+}
+
+function sharesCellOwner(
+  cell: ExecutionEvent | undefined,
+  event: ExecutionEvent,
+  owner: ReturnType<ReturnType<typeof turnOwnership>["get"]>,
+  owners: ReturnType<typeof turnOwnership>
+): boolean {
+  return !!cell &&
+    cell.threadId === event.threadId &&
+    owners.get(cell.id) === owner &&
+    (owner != null || (cell.turnId == null && event.turnId == null));
 }
