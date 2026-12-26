@@ -165,8 +165,7 @@ function tokenizeVerifiedPrefix(source) {
 
 function literalProcessId(tokens, i) {
   let j = i + 3,
-    id = null,
-    valid = true;
+    id = null;
   // Accept only flat literal argument objects, with no spreads or duplicate keys.
   const keys = new Set();
 
@@ -174,16 +173,14 @@ function literalProcessId(tokens, i) {
     const key = tokens[j++].replace(/^["']|["']$/g, "");
 
     if (!/^[A-Za-z_$][\w$]*$/.test(key) || keys.has(key) || tokens[j++] !== ":") {
-      valid = false;
-      break;
+      return null;
     }
 
     keys.add(key);
     const value = tokens[j++];
 
     if (!value || !/^(?:[0-9]+|true|false|null|"[^"]*"|'[^']*')$/.test(value)) {
-      valid = false;
-      break;
+      return null;
     }
 
     if (key === "session_id") {
@@ -193,12 +190,11 @@ function literalProcessId(tokens, i) {
     if (tokens[j] === ",") {
       j++;
     } else if (tokens[j] !== "}") {
-      valid = false;
-      break;
+      return null;
     }
   }
 
-  if (valid && id !== null && tokens[j] === "}" && tokens[j + 1] === ")") {
+  if (id !== null && tokens[j] === "}" && tokens[j + 1] === ")") {
     return id;
   }
 
