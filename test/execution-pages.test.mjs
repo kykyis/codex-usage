@@ -8,7 +8,8 @@ import {
   orderedEvents,
   mergeDetail,
   stalledCursor,
-  createRequestQueue
+  createRequestQueue,
+  rootRenderStrategy
 } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
@@ -177,4 +178,37 @@ test("clearing priority and queued requests are independent", () => {
   queue.clearPriority();
   assert.deepEqual(queue.take(), { kind: "detail", eventId: "b" });
   assert.equal(queue.hasPending(), false);
+});
+
+const renderState = {
+  sameLineage: true,
+  sameGeneration: true,
+  before: undefined,
+  locating: false,
+  hasTerminalDiagnostics: false,
+  canAppend: true,
+  canReconcile: true
+};
+
+test("root rendering reconciles only compatible refreshes", () => {
+  assert.equal(rootRenderStrategy(renderState), "reconcile");
+
+  for (const change of [
+    { sameLineage: false },
+    { sameGeneration: false },
+    { locating: true },
+    { hasTerminalDiagnostics: true },
+    { canReconcile: false }
+  ]) {
+    assert.equal(rootRenderStrategy({ ...renderState, ...change }), "replace");
+  }
+});
+
+test("root pagination appends only with a compatible generation and renderer", () => {
+  const page = { ...renderState, before: 0 };
+
+  assert.equal(rootRenderStrategy(page), "append");
+  assert.equal(rootRenderStrategy({ ...page, sameLineage: false }), "append");
+  assert.equal(rootRenderStrategy({ ...page, sameGeneration: false }), "replace");
+  assert.equal(rootRenderStrategy({ ...page, canAppend: false }), "replace");
 });
