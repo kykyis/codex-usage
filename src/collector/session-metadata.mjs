@@ -35,11 +35,7 @@ function applyAgentMetadata(metadata, payload) {
     metadata.isSubagent = true;
   }
 
-  if (role) {
-    metadata.role = role;
-  } else if (!parentId && ["cli", "vscode", "appServer"].includes(payload.source)) {
-    metadata.role = "Main agent";
-  }
+  applyAgentRole(metadata, role, parentId, payload.source);
 }
 
 // Select one complete normalized stream per thread. Identical prefixes are
@@ -154,4 +150,12 @@ function mergeMetadata(group, chosen) {
   }
 
   return meta;
+}
+
+function applyAgentRole(metadata, role, parentId, source) {
+  if (role) {
+    metadata.role = role;
+  } else if (!parentId && ["cli", "vscode", "appServer"].includes(source)) {
+    metadata.role = "Main agent";
+  }
 }
