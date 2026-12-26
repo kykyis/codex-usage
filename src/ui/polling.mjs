@@ -26,12 +26,6 @@ export function createPolling({
     });
   }
 
-  function refreshIfNeeded() {
-    if (ready() && (interval || requests.queued)) {
-      requests.refresh();
-    }
-  }
-
   return {
     connect() {
       if (connected) {
@@ -58,7 +52,7 @@ export function createPolling({
       visible = value;
       schedule();
 
-      refreshIfNeeded();
+      refreshPollingIfNeeded(ready(), interval, requests);
     },
     suspend() {
       suspended = true;
@@ -76,7 +70,7 @@ export function createPolling({
 
       schedule();
 
-      refreshIfNeeded();
+      refreshPollingIfNeeded(ready(), interval, requests);
     },
     refresh: requests.refresh,
     receive(message) {
@@ -177,4 +171,10 @@ function createPollingRequests({ send, snapshot, onTimeout, clock, timeoutMs, wa
       return request;
     }
   };
+}
+
+function refreshPollingIfNeeded(ready, interval, requests) {
+  if (ready && (interval || requests.queued)) {
+    requests.refresh();
+  }
 }
