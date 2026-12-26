@@ -46,23 +46,11 @@ export function createExecutionView(
     jump
   } = historyState;
 
-  function jumpTo(target, cell = false) {
-    jump.start(target, cell);
-    $("executionFilter").value = "all";
-    requests.prioritize({ kind: "events", targetId: target });
-    refresh();
-  }
+  const jumpTo = createJumpAction(jump, requests, refresh);
   const navigation = createExecutionNavigation(jumpTo);
   const blockPreferences = new Map();
   const renderedDetails = new Map();
-
-  function selectAgent(id) {
-    view.setAgentId(id);
-    $("executionAgent").value = id;
-    reset();
-    requests.prioritize({ kind: "events" });
-    refresh();
-  }
+  const selectAgent = createAgentSelection(view, requests, refresh, () => reset());
   const detailState = createDetailState();
   const expanded = new Set();
   const { details, failed } = detailState;
@@ -403,4 +391,23 @@ function createResponseLifecycle(historyState, {
     receiveTarget,
     rootRequest
   });
+}
+
+function createJumpAction(jump, requests, refresh) {
+  return (target, cell = false) => {
+    jump.start(target, cell);
+    $("executionFilter").value = "all";
+    requests.prioritize({ kind: "events", targetId: target });
+    refresh();
+  };
+}
+
+function createAgentSelection(view, requests, refresh, reset) {
+  return (id) => {
+    view.setAgentId(id);
+    $("executionAgent").value = id;
+    reset();
+    requests.prioritize({ kind: "events" });
+    refresh();
+  };
 }
