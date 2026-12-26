@@ -99,32 +99,30 @@ export function createExecutionView(
     clearPendingRequests
   });
 
-  function clearDetails() {
-    detailState.clearCache();
-    blockPreferences.clear();
-    renderedDetails.clear();
-  }
-
-  function reset() {
-    childOrders.clear();
-    childState.clear();
-    generation = undefined;
-    lineage = undefined;
-    sourceLineage = undefined;
-    before = undefined;
-    rows = [];
-    diagnostics.clear();
-    clearDetails();
-    expanded.clear();
-    detailState.clearPending();
-    jump.invalidate();
-    rootRequest.clear();
-    restoration.clear();
-    requests.clearQueued();
-    requests.clearPriority();
-    revision++;
-    render();
-  }
+  const { clearDetails, reset } = createExecutionReset({
+    childOrders,
+    childState,
+    clearHistory: () => {
+      generation = undefined;
+      lineage = undefined;
+      sourceLineage = undefined;
+      before = undefined;
+      rows = [];
+    },
+    diagnostics,
+    detailState,
+    blockPreferences,
+    renderedDetails,
+    expanded,
+    jump,
+    rootRequest,
+    restoration,
+    requests,
+    advanceRevision: () => {
+      revision++;
+    },
+    render
+  });
   const rendering = createExecutionRendering({
     getState: () => ({ rows, before, newestFirst, mode, agents }),
     diagnostics, navigation, jumpTo, childNewest, setChildNewest, details, renderedDetails,
@@ -781,4 +779,34 @@ function createExecutionLifecycle({
       return receiveDetail(req, data);
     }
   };
+}
+
+function createExecutionReset({
+  childOrders, childState, clearHistory, diagnostics, detailState, blockPreferences,
+  renderedDetails, expanded, jump, rootRequest, restoration, requests, advanceRevision, render
+}) {
+  function clearDetails() {
+    detailState.clearCache();
+    blockPreferences.clear();
+    renderedDetails.clear();
+  }
+
+  function reset() {
+    childOrders.clear();
+    childState.clear();
+    clearHistory();
+    diagnostics.clear();
+    clearDetails();
+    expanded.clear();
+    detailState.clearPending();
+    jump.invalidate();
+    rootRequest.clear();
+    restoration.clear();
+    requests.clearQueued();
+    requests.clearPriority();
+    advanceRevision();
+    render();
+  }
+
+  return { clearDetails, reset };
 }
