@@ -13,7 +13,8 @@ import {
   createPageRestoration,
   createJumpState,
   createDetailState,
-  createChildPageState
+  createChildPageState,
+  createRootPageRequest
 } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
@@ -349,4 +350,20 @@ test("child page reset preserves pages only when clearing pending requests", () 
   state.clear();
   assert.equal(state.pages.size, 0);
   assert.equal(state.begin("a"), true);
+});
+
+test("root page requests reject missing cursors and duplicate pending cursors", () => {
+  const request = createRootPageRequest();
+
+  assert.equal(request.begin(null), false);
+  assert.equal(request.begin(undefined), false);
+  assert.equal(request.begin(12), true);
+  assert.equal(request.begin(12), false);
+  assert.equal(request.begin(6), true);
+  request.complete(12);
+  assert.equal(request.begin(6), false);
+  request.complete(6);
+  assert.equal(request.begin(6), true);
+  request.clear();
+  assert.equal(request.begin(6), true);
 });
