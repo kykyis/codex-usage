@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
-import { collectSamples, summarize } from "./benchmark-summary.mjs";
+import { collectSamples, summarize, summarizeByOrder } from "./benchmark-summary.mjs";
 
 function run(script, args, modulePath) {
   const child = spawnSync(process.execPath, ["--expose-gc", "scripts/" + script, ...args], {
@@ -43,7 +43,8 @@ function compareExecution(baseline, script, modulePath, args, repetitions) {
     script,
     args,
     samples,
-    summary: summarize(collectSamples(samples.baseline, "label"), collectSamples(samples.candidate, "label"), fields)
+    summary: summarize(collectSamples(samples.baseline, "label"), collectSamples(samples.candidate, "label"), fields),
+    byOrder: summarizeByOrder(samples, "label", fields)
   };
 }
 
