@@ -272,22 +272,25 @@ function createHistoryReceivers({
   return { receiveUnavailable, receiveChildPage, receiveRootPage };
 }
 
-function createResponseLifecycle(historyState, {
-  view,
-  receiveUnavailableTarget,
-  setStatus,
-  reset,
-  clearPendingRequests,
-  refresh,
-  detailState,
-  rendering,
-  render,
-  loadChildren,
-  restoreExpanded,
-  expanded,
-  clearDetails,
-  receiveTarget
-}) {
+function createResponseLifecycle(
+  historyState,
+  {
+    view,
+    receiveUnavailableTarget,
+    setStatus,
+    reset,
+    clearPendingRequests,
+    refresh,
+    detailState,
+    rendering,
+    render,
+    loadChildren,
+    restoreExpanded,
+    expanded,
+    clearDetails,
+    receiveTarget
+  }
+) {
   const { history, requests, childState, restoration, jump, childPages, diagnostics, rootRequest } = historyState;
 
   const historyReceivers = createHistoryReceivers({
@@ -352,10 +355,7 @@ function createAgentSelection(view, requests, refresh, reset) {
   };
 }
 
-function createViewPresentation(
-  historyState,
-  { view, detail, navigation, jumpTo, selectAgent, render }
-) {
+function createViewPresentation(historyState, { view, detail, navigation, jumpTo, selectAgent, render }) {
   const { childState, childPages, history, requests, jump, rootRequest } = historyState;
   const { detailState, blockPreferences, renderedDetails, expanded, requestDetail, loadChildren, loadDetail } = detail;
   const { details, failed } = detailState;
