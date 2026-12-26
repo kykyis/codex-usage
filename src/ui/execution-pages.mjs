@@ -327,3 +327,42 @@ export function createDetailState() {
     }
   };
 }
+
+export function createChildPageState() {
+  const pages = new Map();
+  const pending = new Set();
+
+  return {
+    pages,
+    begin(id) {
+      if (pending.has(id)) {
+        return false;
+      }
+
+      pending.add(id);
+
+      return true;
+    },
+    complete(id) {
+      pending.delete(id);
+    },
+    accept(id, before, data) {
+      const old = pages.get(id);
+      const page = {
+        events: mergePages(data.events, before != null ? (old?.events ?? []) : []),
+        before: data.nextBefore
+      };
+
+      pages.set(id, page);
+
+      return page;
+    },
+    clearPending() {
+      pending.clear();
+    },
+    clear() {
+      pages.clear();
+      pending.clear();
+    }
+  };
+}
