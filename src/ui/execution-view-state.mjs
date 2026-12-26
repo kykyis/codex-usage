@@ -96,3 +96,41 @@ export function createExecutionLoads({ expanded, childPages, childState, detailS
 
   return { restoreExpanded, requestDetail, loadDetail, loadChildren };
 }
+
+export function createTerminalDiagnostics(renderTerminalSessions) {
+  let sessions = [],
+    omitted = null,
+    unavailable = null;
+
+  return {
+    get hasSessions() {
+      return sessions.length > 0;
+    },
+    get hasDiagnostics() {
+      return sessions.length > 0 || omitted != null || unavailable != null;
+    },
+    clear() {
+      sessions = [];
+      omitted = null;
+      unavailable = null;
+    },
+    update(data) {
+      const nextSessions = data.observedSessions ?? [];
+      const nextOmitted = data.terminalOmitted ?? null;
+      const nextUnavailable = data.terminalPollingUnavailable ?? null;
+      const changed =
+        JSON.stringify(sessions) !== JSON.stringify(nextSessions) ||
+        omitted !== nextOmitted ||
+        unavailable !== nextUnavailable;
+
+      sessions = nextSessions;
+      omitted = nextOmitted;
+      unavailable = nextUnavailable;
+
+      return changed;
+    },
+    render(list) {
+      renderTerminalSessions(list, sessions, omitted, unavailable);
+    }
+  };
+}
