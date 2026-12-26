@@ -51,7 +51,7 @@ if (process.argv[2] === "--worker") {
 
   console.log(JSON.stringify(samples));
 } else {
-  const baseline = resolve(process.argv[2], "src/server/usage-pipeline.mjs");
+  const baseline = resolve(process.argv[2], process.argv[5] ?? "src/server/usage-pipeline.mjs");
   const current = resolve("src/collector/incremental-collector.mjs");
   const sessions = Number(process.argv[3] ?? 100);
   const records = Number(process.argv[4] ?? 100);
