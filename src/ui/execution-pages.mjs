@@ -190,3 +190,49 @@ export function rootRenderStrategy(state) {
 
   return "replace";
 }
+
+export function createPageRestoration() {
+  let rootCount = 0;
+  /** @type {Map<string, number>} */
+  const childCounts = new Map();
+
+  return {
+    /** @param {number} count
+     * @param {Map<string, {events: unknown[]}>} pages */
+    remember(count, pages) {
+      rootCount = Math.max(rootCount, count);
+
+      for (const [id, page] of pages) {
+        childCounts.set(id, Math.max(childCounts.get(id) ?? 0, page.events.length));
+      }
+    },
+    clear() {
+      rootCount = 0;
+      childCounts.clear();
+    },
+    /** @param {boolean} grouped
+     * @param {number | null | undefined} before
+     * @param {number} count */
+    needsRoot(grouped, before, count) {
+      if (grouped && before != null && count < rootCount) {
+        return true;
+      }
+
+      rootCount = 0;
+
+      return false;
+    },
+    /** @param {string} id
+     * @param {number | null | undefined} before
+     * @param {number} count */
+    needsChild(id, before, count) {
+      if (before != null && count < (childCounts.get(id) ?? 0)) {
+        return true;
+      }
+
+      childCounts.delete(id);
+
+      return false;
+    }
+  };
+}
