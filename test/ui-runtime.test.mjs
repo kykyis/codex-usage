@@ -9,16 +9,7 @@ import { runInNewContext } from "node:vm";
 
 const html = readFileSync(new URL("../dist/ui/index.html", import.meta.url), "utf8");
 
-function fixture() {
-  const nodes = new Map();
-  const messages = [];
-  const scrollTargets = [];
-  const listeners = new Map();
-  const storage = new Map([
-    ["codex-usage.scope", "Global"],
-    ["codex-usage.refresh", "0"]
-  ]);
-
+function createElementFactory(scrollTargets) {
   function element() {
     return {
       children: [],
@@ -35,9 +26,9 @@ function fixture() {
       remove() {
         if (this.parentNode) {
           const siblings = this.parentNode.children;
-
+  
           const index = siblings.indexOf(this);
-
+  
           assert.ok(index >= 0, "Node must belong to its parent");
           siblings.splice(index, 1);
           this.parentNode = null;
@@ -52,18 +43,18 @@ function fixture() {
         if (child === anchor) {
           return;
         }
-
+  
         if (child.fragment) {
           for (const node of [...child.children]) {
             this.insertBefore(node, anchor);
           }
-
+  
           return;
         }
-
+  
         child.remove?.();
         const index = anchor == null ? this.children.length : this.children.indexOf(anchor);
-
+  
         assert.ok(index >= 0, "Anchor must belong to parent");
         this.children.splice(index, 0, child);
         child.parentNode = this;
@@ -72,7 +63,7 @@ function fixture() {
         for (const child of this.children) {
           child.parentNode = null;
         }
-
+  
         this.children = [];
         this.append(...children);
       },
@@ -93,7 +84,7 @@ function fixture() {
       },
       querySelectorAll(selector) {
         const key = selector === "[data-event-id]" ? "eventId" : selector === "[data-script-id]" ? "scriptId" : null;
-
+  
         return this.children.flatMap((child) => [
           ...(key && child.dataset?.[key] != null ? [child] : []),
           ...(child.querySelectorAll?.(selector) ?? [])
@@ -101,16 +92,20 @@ function fixture() {
       },
       querySelector(selector) {
         this.sub ??= new Map();
-
+  
         if (!this.sub.has(selector)) {
           this.sub.set(selector, element());
         }
-
+  
         return this.sub.get(selector);
       }
     };
   }
 
+  return element;
+}
+
+function populateNodes(nodes, element) {
   for (const match of html.matchAll(/id="([^"]+)"/g)) {
     nodes.set(match[1], element());
   }
@@ -132,6 +127,21 @@ function fixture() {
   }
 
   nodes.get("version").dataset.version = html.match(/data-version="([^"]+)"/)[1];
+}
+
+function fixture() {
+  const nodes = new Map();
+  const messages = [];
+  const scrollTargets = [];
+  const listeners = new Map();
+  const storage = new Map([
+    ["codex-usage.scope", "Global"],
+    ["codex-usage.refresh", "0"]
+  ]);
+
+  const element = createElementFactory(scrollTargets);
+
+  populateNodes(nodes, element);
   const parent = {
     postMessage(message) {
       messages.push(message);
