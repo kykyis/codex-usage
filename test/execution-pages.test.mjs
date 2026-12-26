@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { mergePages, mergeRootPage, sameEvents, executionRequest, orderedEvents, mergeDetail, stalledCursor } from "../src/ui/execution-pages.mjs";
+import { mergePages, mergeRootPage, sameEvents, executionRequest, orderedEvents, mergeDetail, stalledCursor, createRequestQueue } from "../src/ui/execution-pages.mjs";
 
 const event = (id, extra = {}) => ({ id: String(id), timestamp: new Date(id * 1000).toISOString(), ...extra });
 
@@ -133,4 +133,39 @@ test("cursor validation rejects nonadvancing event pages only", () => {
   assert.equal(stalledCursor("events", 5, null), false);
   assert.equal(stalledCursor("events", 5, NaN), false);
   assert.equal(stalledCursor("detail", 5, 5), false);
+});
+
+test("priority requests replace each other without consuming queued work", () => {
+  const queue = createRequestQueue();
+  const first = { kind: "detail", eventId: "a" };
+  const second = { kind: "events", parentId: "b" };
+
+  queue.enqueue(first);
+  queue.enqueue(second);
+  queue.prioritize({ kind: "agents" });
+  queue.prioritize({ kind: "events", targetId: "c" });
+
+  assert.deepEqual(queue.take(), { kind: "events", targetId: "c" });
+  assert.equal(queue.hasQueued(), true);
+  assert.deepEqual(queue.take(), first);
+  assert.deepEqual(queue.take(), second);
+  assert.equal(queue.hasPending(), false);
+  assert.deepEqual(queue.take(), { kind: "events" });
+});
+
+test("clearing priority and queued requests are independent", () => {
+  const queue = createRequestQueue();
+
+  queue.enqueue({ kind: "detail", eventId: "a" });
+  queue.prioritize({ kind: "agents" });
+  queue.clearQueued();
+  assert.equal(queue.hasQueued(), false);
+  assert.equal(queue.hasPending(), true);
+  assert.deepEqual(queue.take(), { kind: "agents" });
+
+  queue.enqueue({ kind: "detail", eventId: "b" });
+  queue.prioritize({ kind: "agents" });
+  queue.clearPriority();
+  assert.deepEqual(queue.take(), { kind: "detail", eventId: "b" });
+  assert.equal(queue.hasPending(), false);
 });

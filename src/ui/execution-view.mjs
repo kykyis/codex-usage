@@ -3,7 +3,7 @@ import { createEventRenderer } from "./execution-event-renderer.mjs";
 import { createChildOrder } from "./execution-order.mjs";
 import { createRootRenderer, updateRootPagination } from "./execution-root-renderer.mjs";
 import { createExecutionNavigation } from "./execution-navigation.mjs";
-import { sameEvents, mergePages, mergeRootPage, executionRequest, orderedEvents, mergeDetail, stalledCursor } from "./execution-pages.mjs";
+import { sameEvents, mergePages, mergeRootPage, executionRequest, orderedEvents, mergeDetail, stalledCursor, createRequestQueue } from "./execution-pages.mjs";
 import { renderTerminalSessions, revealExecutionTarget } from "./execution-display.mjs";
 import { $ } from "./dom.mjs";
 
@@ -757,25 +757,4 @@ function bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAge
   $("executionOrder").onchange = changeOrder;
   $("executionOlderBottom").onclick = $("executionOlder").onclick = loadOlder;
   $("executionRefresh").onclick = refreshHistory;
-}
-
-function createRequestQueue() {
-  let priority;
-  const queued = [];
-
-  return {
-    prioritize(intent) { priority = intent; },
-    enqueue(intent) { queued.push(intent); },
-    clearPriority() { priority = undefined; },
-    clearQueued() { queued.length = 0; },
-    hasPending() { return !!priority || queued.length > 0; },
-    hasQueued() { return queued.length > 0; },
-    take() {
-      const next = priority ?? queued.shift() ?? { kind: "events" };
-
-      priority = undefined;
-
-      return next;
-    }
-  };
 }

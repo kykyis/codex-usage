@@ -129,3 +129,41 @@ export function mergeDetail(previous, offset, data) {
 export function stalledCursor(kind, before, nextBefore) {
   return kind === "events" && before != null && nextBefore != null && nextBefore >= before;
 }
+
+export function createRequestQueue() {
+  /** @type {ExecutionIntent | undefined} */
+  let priority;
+  /** @type {ExecutionIntent[]} */
+  const queued = [];
+
+  return {
+    /** @param {ExecutionIntent} intent */
+    prioritize(intent) {
+      priority = intent;
+    },
+    /** @param {ExecutionIntent} intent */
+    enqueue(intent) {
+      queued.push(intent);
+    },
+    clearPriority() {
+      priority = undefined;
+    },
+    clearQueued() {
+      queued.length = 0;
+    },
+    hasPending() {
+      return !!priority || queued.length > 0;
+    },
+    hasQueued() {
+      return queued.length > 0;
+    },
+    /** @returns {ExecutionIntent} */
+    take() {
+      const next = priority ?? queued.shift() ?? { kind: "events" };
+
+      priority = undefined;
+
+      return next;
+    }
+  };
+}
