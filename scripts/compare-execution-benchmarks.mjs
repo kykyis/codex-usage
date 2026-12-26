@@ -23,7 +23,9 @@ function compareExecution(baseline, script, modulePath, args, repetitions) {
 
     for (const label of order) {
       const module = label === "baseline" ? resolve(baseline, modulePath) : undefined;
-      const rows = run(script, args, module).split("\n").map((line) => JSON.parse(line));
+      const rows = run(script, args, module)
+        .split("\n")
+        .map((line) => JSON.parse(line));
 
       samples[label].push(rows);
     }
@@ -53,11 +55,33 @@ assert.ok(Number.isSafeInteger(repetitions) && repetitions >= 3 && repetitions <
 assert.ok(Number.isSafeInteger(count) && count >= 100 && count <= 50000 && count % 100 === 0);
 
 const results = [
-  compareExecution(baseline, "benchmark-execution.mjs", "src/collector/execution-reader.mjs", [String(count)], repetitions),
-  compareExecution(baseline, "benchmark-execution-service.mjs", "src/server/execution-service.mjs", [String(count)], repetitions),
-  compareExecution(baseline, "benchmark-execution-service.mjs", "src/server/execution-service.mjs", [String(count), "--turn"], repetitions)
+  compareExecution(
+    baseline,
+    "benchmark-execution.mjs",
+    "src/collector/execution-reader.mjs",
+    [String(count)],
+    repetitions
+  ),
+  compareExecution(
+    baseline,
+    "benchmark-execution-service.mjs",
+    "src/server/execution-service.mjs",
+    [String(count)],
+    repetitions
+  ),
+  compareExecution(
+    baseline,
+    "benchmark-execution-service.mjs",
+    "src/server/execution-service.mjs",
+    [String(count), "--turn"],
+    repetitions
+  )
 ];
 
 console.log(
-  JSON.stringify({ node: process.version, platform: process.platform, arch: process.arch, repetitions, results }, null, 2)
+  JSON.stringify(
+    { node: process.version, platform: process.platform, arch: process.arch, repetitions, results },
+    null,
+    2
+  )
 );

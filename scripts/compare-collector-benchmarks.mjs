@@ -14,7 +14,13 @@ const samples = { baseline: [], candidate: [] };
 for (let i = 0; i < repetitions; i++) {
   const child = spawnSync(
     process.execPath,
-    ["scripts/benchmark-collector.mjs", baseline, String(sessions), String(records), "src/collector/incremental-collector.mjs"],
+    [
+      "scripts/benchmark-collector.mjs",
+      baseline,
+      String(sessions),
+      String(records),
+      "src/collector/incremental-collector.mjs"
+    ],
     {
       encoding: "utf8",
       timeout: 1200000,
@@ -29,12 +35,26 @@ for (let i = 0; i < repetitions; i++) {
   samples.candidate.push(result.current);
 }
 
-const summary = summarize(
-  collectSamples(samples.baseline, "phase"),
-  collectSamples(samples.candidate, "phase"),
-  ["durationMs", "heap", "rss", "bytesRead"]
-);
+const summary = summarize(collectSamples(samples.baseline, "phase"), collectSamples(samples.candidate, "phase"), [
+  "durationMs",
+  "heap",
+  "rss",
+  "bytesRead"
+]);
 
 console.log(
-  JSON.stringify({ node: process.version, platform: process.platform, arch: process.arch, repetitions, sessions, records, samples, summary }, null, 2)
+  JSON.stringify(
+    {
+      node: process.version,
+      platform: process.platform,
+      arch: process.arch,
+      repetitions,
+      sessions,
+      records,
+      samples,
+      summary
+    },
+    null,
+    2
+  )
 );

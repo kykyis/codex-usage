@@ -53,6 +53,7 @@ try {
       for (const period of periods) {
         const args = { scope, period: period.label, activeId: "a" };
         const result = queryUsage(b, args, now);
+
         if (immediate) {
           assert.deepEqual(result, baselineQuery(a, args, now), label);
           continue;
