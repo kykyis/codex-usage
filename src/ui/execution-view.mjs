@@ -180,47 +180,24 @@ export function createExecutionView(
     render, clearDetails, detailState, diagnostics, refresh, restoreExpanded, jump
   });
 
-  function receiveEvents(req, data) {
-    if (req.args.targetId) {
-      return receiveTarget(req, data);
-    }
-
-    if (req.args.parentId) {
-      return receiveChildPage(req, data);
-    }
-
-    const diagnosticsChanged = diagnostics.update(data);
-
-    return receiveRootPage(req, data, diagnosticsChanged);
-  }
-
-  function receiveAgents(data) {
-    agents = data.agents;
-    renderAgentOptions(agents);
-
-    agentId = data.agents[0]?.id;
-    requests.prioritize({ kind: "events" });
-    refresh();
-
-    return;
-  }
-
-  function receiveDetail(req, data) {
-    const event = data.event;
-
-    detailState.accept(req.args.offset, data);
-    const update = rendering.detailRenderers.get(event.id);
-
-    if (!update) {
-      render();
-    } else if (expanded.has(event.id) || expanded.has("script:" + event.id)) {
-      update();
-    }
-
-    if (requests.hasQueued()) {
-      refresh();
-    }
-  }
+  const { receiveEvents, receiveAgents, receiveDetail } = createExecutionDispatch({
+    receiveTarget,
+    receiveChildPage,
+    receiveRootPage,
+    diagnostics,
+    setAgents: (value) => {
+      agents = value;
+    },
+    setAgentId: (value) => {
+      agentId = value;
+    },
+    requests,
+    refresh,
+    detailState,
+    rendering,
+    render,
+    expanded
+  });
 
   const responses = createExecutionResponseGuard({
     getGeneration: () => generation,
@@ -735,4 +712,53 @@ function bindExecutionViewControls({ setMode, setOrder, getBefore, reset, reques
 
   bindExecutionControls({ changeMode, closeOutsideMenu, render, selectAgent, changeOrder, loadOlder, refreshHistory });
 
+}
+
+function createExecutionDispatch({
+  receiveTarget, receiveChildPage, receiveRootPage, diagnostics, setAgents, setAgentId,
+  requests, refresh, detailState, rendering, render, expanded
+}) {
+  function receiveEvents(req, data) {
+    if (req.args.targetId) {
+      return receiveTarget(req, data);
+    }
+
+    if (req.args.parentId) {
+      return receiveChildPage(req, data);
+    }
+
+    const diagnosticsChanged = diagnostics.update(data);
+
+    return receiveRootPage(req, data, diagnosticsChanged);
+  }
+
+  function receiveAgents(data) {
+    setAgents(data.agents);
+    renderAgentOptions(data.agents);
+
+    setAgentId(data.agents[0]?.id);
+    requests.prioritize({ kind: "events" });
+    refresh();
+
+    return;
+  }
+
+  function receiveDetail(req, data) {
+    const event = data.event;
+
+    detailState.accept(req.args.offset, data);
+    const update = rendering.detailRenderers.get(event.id);
+
+    if (!update) {
+      render();
+    } else if (expanded.has(event.id) || expanded.has("script:" + event.id)) {
+      update();
+    }
+
+    if (requests.hasQueued()) {
+      refresh();
+    }
+  }
+
+  return { receiveEvents, receiveAgents, receiveDetail };
 }
