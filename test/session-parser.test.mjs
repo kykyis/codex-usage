@@ -6,13 +6,16 @@ test("parser processes complete records without filesystem and resumes checkpoin
   const checkpoint = {};
   const create = () => () => ({ kind: "ignored" });
   const first = createSessionParser(create, undefined, checkpoint);
+
   first.accept(JSON.stringify({ type: "session_meta", payload: { id: "a", subagent_history_start_ordinal: 2 } }));
   first.accept("invalid");
   const result = first.finish(100);
+
   assert.equal(result.metadata.id, "a");
   assert.equal(result.gaps, 1);
   assert.equal(checkpoint.offset, 100);
   const next = createSessionParser(create, undefined, checkpoint);
+
   next.accept(JSON.stringify({ type: "turn_context", ordinal: 1, payload: { model: "ignored" } }));
   next.accept(JSON.stringify({ type: "turn_context", ordinal: 2, payload: { model: "active" } }));
   assert.equal(next.finish(200).gaps, 1);
