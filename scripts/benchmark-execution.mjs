@@ -2,7 +2,12 @@ import { mkdtemp, writeFile, appendFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
-import { readExecutionSession } from "../src/collector/execution-reader.mjs";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+const modulePath = process.env.EXECUTION_BENCH_MODULE;
+const { readExecutionSession } = await import(
+  modulePath ? pathToFileURL(resolve(modulePath)).href : "../src/collector/execution-reader.mjs"
+);
 
 const root = await mkdtemp(join(tmpdir(), "execution-bench-"));
 const path = join(root, "rollout-benchmark.jsonl");
