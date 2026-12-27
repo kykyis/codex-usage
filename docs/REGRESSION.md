@@ -86,3 +86,15 @@ Run the execution commands again without the environment override for the candid
 ### Append reuse limitation
 
 Collector and execution snapshot reuse assume append-only rollout histories. Boundary fingerprints sample the beginning and previous complete-record boundary rather than hashing the entire prefix. A simultaneous interior rewrite and append outside those samples may escape detection. This is a pre-existing performance tradeoff, not a full integrity guarantee. Full reload or reopening the panel rebuilds the relevant cached state.
+
+### Repeated benchmark interpretation
+
+Use the comparison runners for acceptance rather than individual single-process measurements:
+
+```bash
+node scripts/compare-collector-benchmarks.mjs "$BASELINE" 8 500 200
+node scripts/compare-collector-benchmarks.mjs "$BASELINE" 6 5000 200
+node scripts/compare-execution-benchmarks.mjs "$BASELINE" 8 50000
+```
+
+Collector supports 1–5000 sessions and 1–200 records per session. Execution comparison supports 100–50000 events in multiples of 100. Both comparison runners support 3–20 repetitions; prefer even counts for balanced execution order. Inspect the overall summary, raw samples and byOrder summaries together. Order stratification detects associations but does not establish their cause. Collector CPU microseconds cover the collection call, excluding explicit GC; elapsed scan duration and CPU time have different measurement boundaries. Heap and RSS are post-GC observations, not peak memory. Execution detail timing includes catalog discovery, source selection, snapshot validation and detail construction, not just text formatting. Investigate reproducible regressions before changing production behavior. Do not flush system caches or weaken filesystem validation to obtain favorable numbers.
