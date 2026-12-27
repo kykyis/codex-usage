@@ -42,10 +42,13 @@ test("benchmark order summaries separate alternating runs", () => {
   const samples = { baseline: runs([10, 30, 12, 32]), candidate: runs([30, 10, 32, 12]) };
   const result = summarizeByOrder(samples, "phase", ["time"]);
 
-  assert.deepEqual(result.map(({ first, repetitions }) => ({ first, repetitions })), [
-    { first: "baseline", repetitions: 2 },
-    { first: "candidate", repetitions: 2 }
-  ]);
+  assert.deepEqual(
+    result.map(({ first, repetitions }) => ({ first, repetitions })),
+    [
+      { first: "baseline", repetitions: 2 },
+      { first: "candidate", repetitions: 2 }
+    ]
+  );
   assert.equal(result[0].summary[0].metrics.time.baseline, 11);
   assert.equal(result[0].summary[0].metrics.time.candidate, 31);
   assert.equal(result[1].summary[0].metrics.time.baseline, 31);

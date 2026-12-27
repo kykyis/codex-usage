@@ -39,7 +39,11 @@ for (let i = 0; i < repetitions; i++) {
 }
 
 const fields = ["durationMs", "cpuMicros", "heap", "rss", "bytesRead"];
-const summary = summarize(collectSamples(samples.baseline, "phase"), collectSamples(samples.candidate, "phase"), fields);
+const summary = summarize(
+  collectSamples(samples.baseline, "phase"),
+  collectSamples(samples.candidate, "phase"),
+  fields
+);
 const byOrder = summarizeByOrder(samples, "phase", fields);
 
 console.log(
