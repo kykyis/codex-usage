@@ -7,16 +7,24 @@ function count(v) {
 }
 function counters(v) {
     const o = obj(v);
-    if (!o)
+    if (!o) {
         return;
+    }
     const { input_tokens, cached_input_tokens, output_tokens, reasoning_output_tokens } = o;
-    if (!count(input_tokens) || !count(cached_input_tokens) || !count(output_tokens) || !count(reasoning_output_tokens))
+    if (!count(input_tokens) || !count(cached_input_tokens) || !count(output_tokens) || !count(reasoning_output_tokens)) {
         return;
-    const raw = { inputTokens: input_tokens, cachedInputTokens: cached_input_tokens, outputTokens: output_tokens, reasoningOutputTokens: reasoning_output_tokens };
+    }
+    const raw = {
+        inputTokens: input_tokens,
+        cachedInputTokens: cached_input_tokens,
+        outputTokens: output_tokens,
+        reasoningOutputTokens: reasoning_output_tokens
+    };
     try {
         const split = splitTokenUsage(raw);
-        if (o.total_tokens !== undefined && o.total_tokens !== split.total)
+        if (o.total_tokens !== undefined && o.total_tokens !== split.total) {
             return;
+        }
         return raw;
     }
     catch {
@@ -25,7 +33,12 @@ function counters(v) {
 }
 const zero = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, reasoningOutputTokens: 0 };
 function difference(a, b) {
-    return { inputTokens: a.inputTokens - b.inputTokens, cachedInputTokens: a.cachedInputTokens - b.cachedInputTokens, outputTokens: a.outputTokens - b.outputTokens, reasoningOutputTokens: a.reasoningOutputTokens - b.reasoningOutputTokens };
+    return {
+        inputTokens: a.inputTokens - b.inputTokens,
+        cachedInputTokens: a.cachedInputTokens - b.cachedInputTokens,
+        outputTokens: a.outputTokens - b.outputTokens,
+        reasoningOutputTokens: a.reasoningOutputTokens - b.reasoningOutputTokens
+    };
 }
 /**
  * One instance per complete session stream, read from its beginning.
@@ -44,13 +57,16 @@ export function createTokenParser() {
         catch {
             return { kind: "invalid" };
         }
-        if (!record)
+        if (!record) {
             return { kind: "invalid" };
+        }
         const payload = obj(record.payload);
-        if (record.type !== "event_msg" || payload?.type !== "token_count")
+        if (record.type !== "event_msg" || payload?.type !== "token_count") {
             return { kind: "ignored" };
-        if (payload.info === null)
+        }
+        if (payload.info === null) {
             return { kind: "ignored" };
+        }
         const current = counters(obj(payload.info)?.total_token_usage);
         const timestamp = typeof record.timestamp === "string" ? Date.parse(record.timestamp) : NaN;
         if (!current || !Number.isFinite(timestamp)) {
@@ -80,12 +96,14 @@ export function createTokenParser() {
 /** Parse a single response, never a turn or thread accumulator. */
 export function parseResponseUsage(record) {
     const o = obj(record);
-    if (o?.type !== "token_usage_record")
+    if (o?.type !== "token_usage_record") {
         return { kind: "ignored" };
+    }
     const raw = counters(obj(o.payload)?.usage);
     const timestamp = typeof o.timestamp === "string" ? Date.parse(o.timestamp) : NaN;
-    if (!raw || !Number.isFinite(timestamp))
+    if (!raw || !Number.isFinite(timestamp)) {
         return { kind: "invalid" };
+    }
     return { kind: "usage", timestamp, tokens: splitTokenUsage(raw) };
 }
 //# sourceMappingURL=token-parser.js.map

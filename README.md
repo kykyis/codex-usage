@@ -1,6 +1,6 @@
-# Codex Usage 1.3.0
+# Codex Usage 1.4.0
 
-Source: https://github.com/kykyis/codex-usage/commit/724b13926e448de1094c3379118f46408500390d
+Source: https://github.com/kykyis/codex-usage/commit/fa6344dd31684cdb70a4bb1cbe770dcde8c4d334
 
 # Codex Usage
 
@@ -64,6 +64,10 @@ Model breakdown highlights outdated models when applicable (Session scope only, 
 
 Reads Codex rollout files in `$CODEX_HOME/sessions` and `archived_sessions` (default `~/.codex`), plus optional read-only `state_5.sqlite` metadata and `models_cache.json`. It does not read credentials, modify Codex files or store conversation text. See [security details](docs/SECURITY.md) for limitations.
 
+## Contributing
+
+See the [contribution guide](docs/CONTRIBUTING.md) and [code style](docs/CODE_STYLE.md) before submitting changes. See the [architecture direction and extension guide](docs/ARCHITECTURE.md) for the target design.
+
 ## Development
 
 ```bash
@@ -75,7 +79,6 @@ node scripts/smoke-package.mjs
 ```
 
 See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md). Releases are published from matching stable `vX.Y.Z` tags after checks and desktop acceptance.
-
 
 ## Execution view (in development)
 
