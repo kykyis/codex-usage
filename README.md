@@ -1,6 +1,8 @@
 # Codex Usage
 
-Local-first token usage dashboard for Codex Desktop.
+Local-first usage analytics and execution inspector for Codex Desktop.
+
+Inspect recorded token consumption, understand model and agent activity, and explore saved execution history directly from the thread side panel.
 
 <p align="center">
   <img src="docs/images/overview.webp" alt="Codex Usage dashboard showing token totals, cache hit ratio, context window and breakdowns" width="640">
@@ -14,19 +16,20 @@ Local-first token usage dashboard for Codex Desktop.
 
 Requires Node.js **22.15.0+** on `PATH`. The prebuilt plugin needs no `npm install` or build.
 
-## Features
+For release candidates, use the `preview` marketplace ref instead.
 
-- **Session / Project / Global** scopes and eight time ranges.
-- Token totals and breakdowns by category, model and agent, with interactive charts.
-- Session context usage when available.
-- Configurable refresh (5s, 30s, 1m, 5m, 15m or Sleep) and saved UI preferences.
-- Local read-only collection; no telemetry or network requests.
+## Usage analytics
+
+- **Session / Project / Global** scopes and eight time ranges, from one hour to all recorded history.
+- Token totals, cache hit ratio, model and agent breakdowns, and session context usage when available.
+- Interactive charts with exact counts, pinned tooltips and saved display preferences.
+- Configurable refresh: 5s, 30s, 1m, 5m, 15m or Sleep.
 
 Usage reflects available local history, **not** authoritative billing, plan limits or complete quota consumption. Deleted or missing history cannot be recovered.
 
-### Chart distribution
+### Chart distributions
 
-Switch between Tokens, Models and Agents without requesting new usage data. Selection is saved locally. Model and agent colors follow total consumption rank across the selected interval, with a deterministic build-time palette.
+Switch between Tokens, Models and Agents without requesting new usage data. Selection is saved locally.
 
 **Tokens**
 
@@ -40,50 +43,72 @@ Switch between Tokens, Models and Agents without requesting new usage data. Sele
 
 ![Agent distribution](docs/images/chart-agents.webp)
 
-Chart legends identify the current distribution. Rolling windows use fixed time boundaries with partial edge buckets; All time changes resolution at discrete history-size thresholds.
-
-### Usage history and interactive details
+### Usage history
 
 ![Agent consumption over time](docs/images/usage-history.webp)
 
-Hover over a bar to inspect its exact token counts, or click to pin the tooltip.
+Hover over a bar to inspect exact token counts, or click to pin the tooltip.
 
 <img src="docs/images/chart-tooltip.webp" alt="Detailed agent consumption tooltip" width="360">
 
-### Outdated model indicators
+### Model awareness
 
-Model breakdown highlights outdated models when applicable (Session scope only, with a selected time range of 7 days or less).
+Outdated model indicators are available in Session scope with a selected time range of seven days or less, when suitable local model metadata is available.
 
 ![Outdated models highlighted in red](docs/images/outdated-models.webp)
 
-## Privacy
+## Execution inspector
 
-Reads Codex rollout files in `$CODEX_HOME/sessions` and `archived_sessions` (default `~/.codex`), plus optional read-only `state_5.sqlite` metadata and `models_cache.json`. It does not read credentials, modify Codex files or store conversation text. See [security details](docs/SECURITY.md) for limitations.
+Explore saved messages, tool calls and outputs, shell commands, MCP operations, file changes, web activity and related agents in the **Execution** tab.
 
-## Contributing
+### Three ways to explore history
 
-See the [contribution guide](docs/CONTRIBUTING.md) and [code style](docs/CODE_STYLE.md) before submitting changes. See the [architecture direction and extension guide](docs/ARCHITECTURE.md) for the target design.
+| View       | Description                                                               |
+| ---------- | ------------------------------------------------------------------------- |
+| By turn    | Organize events by recorded conversation turns and lifecycle information. |
+| By request | Group related calls and results using recorded links and inferred cells.  |
+| By action  | Inspect individual saved events in chronological or reverse order.        |
+
+### Navigation and details
+
+- Filter by event type and select a related agent.
+- Expand groups and load older history with independent root and nested ordering.
+- Follow recorded references across turns, cells and linked agents.
+- Inspect scripts, arguments and results with lazy detail loading, wrapping, JSON formatting and bounded syntax highlighting.
+- Copy original saved text explicitly; display formatting does not modify the source.
+
+Execution is a historical inspector, not a live process monitor or a script runner. Inferred grouping is not a verified runtime call tree. Missing or encrypted content may be unavailable. Recorded turn completion does not imply that every operation succeeded.
+
+## Local-first by design
+
+The plugin reads documented Codex history and optional local metadata. It does not send telemetry, make external runtime network requests, read credentials or modify Codex history. Usage and selected execution snapshots are held in memory; conversation bodies are not persistently cached by the plugin.
+
+Execution output may contain sensitive information. Inspect locally and review screenshots or copied text before sharing. See [security details](docs/SECURITY.md) for filesystem safeguards, read limits and other limitations.
+
+## Performance and architecture
+
+Incremental collection, bounded caches, lazy execution details and idle-aware polling reduce unnecessary work. The collector, core, server and UI are separated by explicit module boundaries.
+
+Comparative regression benchmarks exercise up to one million usage records across 5,000 sessions and 50,000 execution events per session. See [regression checks](docs/REGRESSION.md) for methodology and [architecture](docs/ARCHITECTURE.md) for design and extension guidance.
+
+## Release channels
+
+| Marketplace ref | Channel                                  |
+| --------------- | ---------------------------------------- |
+| `release`       | Stable builds                            |
+| `preview`       | Release candidates, such as v1.4.0-rc.1 |
+
+Change the marketplace ref and refresh the plugin to switch channels. Stable releases are published from main history after acceptance; release candidates support desktop validation before stable publication.
 
 ## Development
 
 ```bash
 npm ci
-npm run check
-npm test
-npm run package
-node scripts/smoke-package.mjs
+npm run verify
 ```
 
-See [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md). Releases are published from matching stable `vX.Y.Z` tags after checks and desktop acceptance.
+The verification command runs formatting, strict lint, type checks, tests, package build and packaged smoke checks.
 
-## Execution view (in development)
+See [contributing](docs/CONTRIBUTING.md), [code style](docs/CODE_STYLE.md), [debug commands](DEBUG.md), [regression checks](docs/REGRESSION.md) and [changelog](CHANGELOG.md).
 
-Choose **Grouped** (default), **Timeline**, or **By turn**. By turn nests Code Cells and standalone events under observed thread-local turns. Headers show recorded lifecycle status, duration, TTFT and model context window when available. Unresolved ownership stays unassigned; cross-turn cell associations remain navigable references rather than duplicate events. Completed describes the turn terminal record, not success of every operation. Missing duration is unknown; error content is not displayed.
-
-The Execution tab displays saved execution history of saved rollout events for the current thread and its agents. Expand rows to inspect recorded scripts, arguments and results. Character counts describe saved text, not token savings. Newest events appear first by default; change the order or filter by event type. Select a related agent to inspect its own history. Details support original-text copying, wrapping, JSON formatting and bounded syntax highlighting. Simple single-line scripts may receive display-only line breaks; complex syntax is left unchanged. Grouped mode uses exact call links and inferred CodeCell membership where supported by recorded lifecycle evidence; ambiguous and unlinked events remain visible. Inferred membership is not a verified runtime call tree. Script details load independently from group children. Refresh restores previously loaded page depth on a compatible source where possible, not an identical event set or scroll position. Process references are static literal references, not recorded polling calls. Observed terminal sessions describe historical snapshots, not live processes. Web and agent operations display saved events; agent navigation requires an allowed thread ID or a unique recorded path. Separate call and activity records are retained when identity is unproven. No script execution. Tool output may contain sensitive data; inspect locally and share carefully. See [security notes](docs/SECURITY.md).
-
-## Preview channel
-
-Release candidates use tags such as `v1.3.0-rc.1` and publish to the packaged `preview` branch after CI. Stable tags publish to `release` from main history only. To test a candidate, change the marketplace `ref` from `release` to `preview` and refresh the plugin. Switch back to `release` for stable builds.
-
-Source manifests retain `0.0.0-local`. Release tags supply the actual version at build time; generated UI, package and plugin metadata use that version. No manual version bump is required.
+Source manifests retain `0.0.0-local`. Release tags supply the actual version at build time.
