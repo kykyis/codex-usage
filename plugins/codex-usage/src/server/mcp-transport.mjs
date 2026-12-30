@@ -8,10 +8,11 @@ export class ProtocolError extends Error {
 }
 
 export async function serve(dispatch, { input = process.stdin, output = process.stdout } = {}) {
-  const send = message => output.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
+  const send = (message) => output.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
 
   for await (const line of createInterface({ input, crlfDelay: Infinity })) {
     let request;
+
     try {
       request = JSON.parse(line);
     } catch {
@@ -23,14 +24,19 @@ export async function serve(dispatch, { input = process.stdin, output = process.
       send({ id: null, error: { code: -32600, message: "Invalid request" } });
       continue;
     }
-    if (!Object.hasOwn(request, "id")) continue;
+
+    if (!Object.hasOwn(request, "id")) {
+      continue;
+    }
 
     try {
       send({ id: request.id, result: await dispatch(request.method, request.params) });
     } catch (error) {
-      const safe = error instanceof ProtocolError ?
-        { code: error.code, message: error.message } :
-        { code: -32603, message: "Internal error" };
+      const safe =
+        error instanceof ProtocolError
+          ? { code: error.code, message: error.message }
+          : { code: -32603, message: "Internal error" };
+
       send({ id: request.id, error: safe });
     }
   }
