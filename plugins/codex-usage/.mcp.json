@@ -2,9 +2,7 @@
   "mcpServers": {
     "codex-usage": {
       "command": "node",
-      "args": [
-        "./src/server/live-preview.mjs"
-      ],
+      "args": ["./src/server/live-preview.mjs"],
       "cwd": "."
     }
   }

@@ -15,9 +15,6 @@
     "developerName": "kykyis",
     "websiteUrl": "https://github.com/kykyis/codex-usage",
     "category": "Developer Tools",
-    "capabilities": [
-      "Interactive",
-      "Read"
-    ]
+    "capabilities": ["Interactive", "Read"]
   }
 }

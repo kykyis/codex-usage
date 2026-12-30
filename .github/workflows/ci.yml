@@ -14,10 +14,13 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - run: npm ci --ignore-scripts
+      - run: npm run format:check
+      - run: npm run lint
       - run: npm run check
+      - run: npm run check:ui
       - run: npm test
       - run: npm run build
       - run: npm run package
@@ -29,6 +32,14 @@ jobs:
           node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/collector-baseline/tsconfig.json"
           node scripts/compare-collector.mjs "$RUNNER_TEMP/collector-baseline"
           node scripts/benchmark-collector.mjs "$RUNNER_TEMP/collector-baseline" 100 100
+      - name: Compare immediate refactor baseline
+        run: |
+          git fetch --depth=1 origin 724b13926e448de1094c3379118f46408500390d
+          git worktree add --detach "$RUNNER_TEMP/refactor-baseline" FETCH_HEAD
+          node node_modules/typescript/bin/tsc -p "$RUNNER_TEMP/refactor-baseline/tsconfig.json"
+          node scripts/compare-collector.mjs "$RUNNER_TEMP/refactor-baseline" --refactor
+          node scripts/compare-collector-benchmarks.mjs "$RUNNER_TEMP/refactor-baseline" 3 100 100
+          node scripts/compare-execution-benchmarks.mjs "$RUNNER_TEMP/refactor-baseline" 3 10000
       - name: Benchmark execution reader
         run: |
           set -o pipefail
@@ -60,3 +71,15 @@ jobs:
           for count in 1000 10000 50000; do
             node --expose-gc scripts/benchmark-execution-service.mjs "$count" --turn | tee -a "$GITHUB_STEP_SUMMARY"
           done
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm test
+      - run: npm run package
+      - run: node scripts/smoke-package.mjs

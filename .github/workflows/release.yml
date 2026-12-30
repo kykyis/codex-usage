@@ -1,9 +1,9 @@
 name: Release
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
     branches: [main]
-    paths: ['package.json', '.github/workflows/release.yml']
+    paths: ["package.json", ".github/workflows/release.yml"]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
+          node-version: "22"
           cache: npm
       - name: Validate source and tag
         run: |
